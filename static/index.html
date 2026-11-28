@@ -401,6 +401,9 @@
     .dz-pop { animation: sheet-up 260ms cubic-bezier(0.22, 1, 0.36, 1); }
     .dz-tx p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
     .dz-tx .gap { color: var(--dz-warn); font-size: 12.5px; font-weight: 700; }
+    .dz-mic-big { width: 76px; height: 76px; border-radius: 9999px; border: 0; background: var(--dz-primary-grad); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 12px 30px -10px rgba(91,91,230,.7); }
+    .dz-mic-big svg { width: 30px; height: 30px; }
+    .dz-mic-big.on { background: var(--dz-red); animation: rec-pulse 1.4s ease-in-out infinite; box-shadow: 0 12px 30px -10px rgba(229,72,77,.7); }
     .dz-progress { display: flex; gap: 6px; margin: 4px 0 18px; }
     .dz-progress span { flex: 1; height: 4px; border-radius: 9999px; background: #DCDFF3; }
     .dz-progress span.on { background: var(--dz-primary); }
@@ -1824,6 +1827,8 @@ function dzIcon(n) {
     plus: `<svg ${a}><path d="M12 5v14M5 12h14"/></svg>`,
     send: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 2.6 2.9 10.1c-.8.3-.8 1.4 0 1.7l6.8 2.5 2.5 6.8c.3.8 1.4.8 1.7 0l7.5-18.5c.3-.8-.5-1.6-1-1Z"/></svg>`,
     list: `<svg ${a}><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>`,
+    speaker: `<svg ${a}><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`,
+    mute: `<svg ${a}><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/></svg>`,
     chat: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></svg>`,
   })[n] || "";
 }
@@ -1852,7 +1857,8 @@ function dzVisit() { return dz && dz.visit; }
 function dzListLabel(v) { return v && v.brief_source === "quick_questions" ? "dans tes réponses" : "dans ton brief"; }
 function dzInit() {
   stopMic(); stopChatMic(false);
-  if (dz) { dzStopListening(); clearInterval(dz.timer); }
+  if (dz) { dzStopListening(); dzAskStop(); clearInterval(dz.timer); }
+  if (window.speechSynthesis) speechSynthesis.cancel();
   dz = { visit: null, screen: "loading", tab: "list", t: 0, timer: null, micMode: dzStore("dz.mode") || "demo", demoIdx: 0,
          chat: [], signalDismissed: false, interim: "", notice: "", busy: false, queue: Promise.resolve(),
          recog: null, listening: false, lastFinalT: 0, error: "", handoffErr: "", consent: { doctor: false, member: false },
@@ -1925,7 +1931,8 @@ function dzClose() {
   openOnboarding();
 }
 function dzExit() {
-  if (dz) { dzStopListening(); clearInterval(dz.timer); }
+  if (dz) { dzStopListening(); dzAskStop(); clearInterval(dz.timer); }
+  if (window.speechSynthesis) speechSynthesis.cancel();
   const el = document.getElementById("during-screen");
   el.className = "hidden"; el.innerHTML = "";
   dz = null; updateDynamicIslandAndOrb();
@@ -1961,7 +1968,7 @@ function dzViewPhases() {
     <p class="dz-sub">Choisis le moment. Tu peux revenir ici à tout moment.</p>
     ${resume}
     ${card("before", "Avant", "Préparer mon rendez-vous", "Raconte ce qui ne va pas avec tes mots. Mo prépare un message clair pour ton spécialiste.", "Mon rendez-vous n'a pas encore eu lieu")}
-    ${card("during", "Pendant", "Je suis en consultation", "Mo écoute, avec l'accord du médecin, et te rappelle ce que tu voulais dire.", "Je suis chez le médecin")}
+    ${card("during", "Pendant", "Je suis à mon rendez-vous", "En salle d'attente, tu revois ce que tu veux dire. En consultation, Mo écoute avec l'accord du médecin et te le rappelle.", "Je suis en salle d'attente ou chez le médecin")}
     ${card("after", "Après", "Revenir sur mon rendez-vous", "Vérifie ce qui a été dit et décidé, et prépare le suivi.", "Ma consultation est terminée")}
   </div>`;
 }
@@ -1998,7 +2005,8 @@ function dzViewQuick(v) {
   const q = dz.quick, step = q.step;
   const bar = `<div class="dz-progress">${[0, 1, 2].map((i) => `<span class="${i <= step ? "on" : ""}"></span>`).join("")}</div>`;
   const intro = step === 0 ? `<div class="dz-info" style="margin-bottom:16px"><div class="dz-row-t">Tu n'as pas préparé ce rendez-vous</div>
-      <div class="dz-row-s">Pas grave. 3 questions rapides et je saurai quoi te rappeler pendant la consultation.</div></div>` : "";
+      <div class="dz-row-s">Pas grave. Réponds à 3 questions rapides avant d'entrer dans le cabinet, en salle d'attente par exemple. Pendant la consultation, tu n'auras rien à écrire.</div>
+      <div class="dz-row-s" style="margin-top:10px;color:var(--dz-text)"><b>La prochaine fois :</b> parle de tes symptômes à Mo dès qu'ils apparaissent. Tu garderas un historique précis de ce qui s'est passé et depuis quand, et ton médecin aussi.</div></div>` : "";
   let body = "";
   if (step === 0) {
     body = `<h1 class="dz-stat" style="font-size:26px">Pourquoi viens-tu voir le médecin aujourd'hui ?</h1>
@@ -2022,6 +2030,7 @@ function dzViewQuick(v) {
                         : `<button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzQuickSubmit()">Voir ma liste</button>`;
   const back = step > 0 ? `<button class="dz-linkbtn" onclick="dzQuickBack()">‹ Retour</button>` : `<span></span>`;
   return dzHead(`<span style="color:var(--dz-muted)">${step + 1} sur 3</span>`) + `<div class="dz-scroll">
+    <div class="dz-overline" style="margin-bottom:8px">En salle d'attente</div>
     ${bar}${intro}${body}
     <p class="dz-live" style="color:var(--dz-warn);font-style:normal">${esc(dz.notice)}</p>
     ${next}
@@ -2032,12 +2041,29 @@ function dzViewQuick(v) {
 }
 function dzViewChecklist(v) {
   const src = { brief: "ton brief « Avant »", demo: "le brief de démo", quick_questions: "tes réponses" }[v.brief_source] || "ton brief";
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   return dzHead() + `<div class="dz-scroll">
+    <div class="dz-overline" style="margin-bottom:8px">En salle d'attente</div>
     <h1 class="dz-stat">${v.checklist.length} points à ne pas oublier</h1>
-    <p class="dz-sub">Je les ai pris dans ${src}. Je n'en ajoute aucun de moi-même.</p>
+    <p class="dz-sub">Je les ai pris dans ${src}. Je n'en ajoute aucun de moi-même. Relis-les avant d'entrer.</p>
     <div class="dz-card">${dzChecklistRows(v, false) || '<p class="dz-sub">Aucun point.</p>'}</div>
+    <div class="dz-overline" style="margin:20px 4px 8px">Avant d'entrer</div>
+    <div class="dz-card">
+      <span class="dz-ph">À valider · interrupteur absent du design system</span>
+      ${dzToggle("member", "J'accepte que Mo traite l'audio de ma consultation")}
+      <div class="dz-row-s" style="padding:8px 4px 2px">Seulement pendant ce rendez-vous, et seulement si le médecin est d'accord aussi.</div>
+    </div>
+    <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin-top:14px"><div class="dz-seg">
+      <button class="${dz.micMode === "speech" ? "on" : ""}" onclick="dzSetMode('speech')">Micro</button>
+      <button class="${dz.micMode === "demo" ? "on" : ""}" onclick="dzSetMode('demo')">Transcript démo</button>
+    </div><div class="dz-seg">
+      <button class="${dz.lang === "fr-FR" ? "on" : ""}" onclick="dzSetLang('fr-FR')">Français</button>
+      <button class="${dz.lang === "en-US" ? "on" : ""}" onclick="dzSetLang('en-US')">English</button>
+    </div></div>
+    ${dz.micMode === "speech" && !SR ? '<p class="dz-sub" style="text-align:center;margin-top:6px">Ce navigateur ne sait pas écouter : passe en démo, ou tu saisiras les phrases à la main.</p>' : ""}
     <div style="height:16px"></div>
-    <button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzGoConsent()">Continuer</button>
+    <button class="dz-btn dz-btn-primary dz-btn-block" ${dz.consent.member ? "" : "disabled"} onclick="dzGoConsent()">J'entre en consultation</button>
+    <p class="dz-sub" style="text-align:center;margin-top:8px">Rien n'est enregistré avant que le médecin soit d'accord.</p>
   </div>`;
 }
 function dzToggle(key, label) {
@@ -2045,32 +2071,15 @@ function dzToggle(key, label) {
     <button class="dz-toggle ${dz.consent[key] ? "on" : ""}" onclick="dzSetConsent('${key}')" role="switch" aria-checked="${dz.consent[key]}" aria-label="${esc(label)}"></button></div>`;
 }
 function dzViewConsent() {
-  const both = dz.consent.doctor && dz.consent.member;
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   return dzHead() + `<div class="dz-scroll">
-    <h1 class="dz-stat">Demande l'accord du médecin</h1>
-    <p class="dz-sub">Rien ne démarre sans son accord et le tien. Tu peux arrêter à tout moment.</p>
-    <div class="dz-info" style="margin-bottom:14px"><div class="dz-overline">Tu peux lui dire</div>
-      <div class="dz-row-t" style="margin-top:6px">« J'utilise Mo, l'assistant d'Alan, pour ne rien oublier de ce que je voulais vous dire. Il peut écouter notre échange, ça vous va ? »</div>
-      <div class="dz-row-s">S'il refuse, aucun souci : tu me diras tes points après.</div></div>
-    <div class="dz-card">
-      <span class="dz-ph">À valider · interrupteur absent du design system</span>
-      ${dzToggle("doctor", "Le médecin est d'accord")}
-      ${dzToggle("member", "Je suis d'accord pour le traitement de l'audio")}
-    </div>
-    <div style="height:14px"></div>
-    <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:4px"><div class="dz-seg">
-      <button class="${dz.micMode === "speech" ? "on" : ""}" onclick="dzSetMode('speech')">Micro</button>
-      <button class="${dz.micMode === "demo" ? "on" : ""}" onclick="dzSetMode('demo')">Transcript démo</button>
-    </div><div class="dz-seg">
-      <button class="${dz.lang === "fr-FR" ? "on" : ""}" onclick="dzSetLang('fr-FR')">Français</button>
-      <button class="${dz.lang === "en-US" ? "on" : ""}" onclick="dzSetLang('en-US')">English</button>
-    </div></div>
-    ${dz.micMode === "speech" && !SR ? '<p class="dz-sub" style="text-align:center;margin-top:6px">Ce navigateur ne sait pas écouter : passe en démo ou saisis les phrases à la main.</p>' : ""}
-    <div style="height:14px"></div>
-    <button class="dz-btn dz-btn-primary dz-btn-block" ${both ? "" : "disabled"} onclick="dzStartListening()">Commencer l'écoute</button>
+    <div class="dz-overline" style="margin-bottom:8px">En consultation</div>
+    <h1 class="dz-stat">Le médecin est d'accord pour que Mo écoute ?</h1>
+    <div class="dz-info" style="margin:14px 0 18px"><div class="dz-overline">Tu peux lui dire</div>
+      <div class="dz-row-t" style="margin-top:6px">« J'utilise Mo, l'assistant d'Alan, pour ne rien oublier de ce que je voulais vous dire. Il peut écouter notre échange, ça vous va ? »</div></div>
+    <button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzStartListening()">Oui, commencer l'écoute</button>
     <div style="height:10px"></div>
-    <button class="dz-btn dz-btn-secondary dz-btn-block" onclick="dzRefused()">Le médecin refuse</button>
+    <button class="dz-btn dz-btn-secondary dz-btn-block" onclick="dzRefused()">Non, il refuse</button>
+    <p class="dz-sub" style="text-align:center;margin-top:12px">S'il refuse, aucun souci : tu me diras tes points après. Tu pourras arrêter l'écoute à tout moment.</p>
   </div>`;
 }
 function dzViewListen(v) {
@@ -2154,7 +2163,7 @@ function dzAnswerBubbles(ans) {
   } else {
     out.push("Je n'ai pas de point en attente dans ta liste.");
   }
-  if (ans.items.length) out.push(ans.can_still_say ? "Tu peux encore le dire au médecin avant de partir." : "Tu as quitté le cabinet : écris-moi le point et je l'ajoute à ton suivi pour le médecin.");
+  if (ans.items.length) out.push(ans.can_still_say ? "Tu peux encore le dire au médecin avant de partir." : "Tu as quitté le cabinet : dis-moi le point et je l'ajoute à ton suivi pour le médecin.");
   ans.gaps.forEach((g) => out.push(`Je n'ai rien entendu entre ${g.from} et ${g.to} : je ne peux pas dire si c'était dedans.`));
   out.push("Ce que je ne peux pas vérifier : " + ans.limits.map(esc).join(" "));
   return out;
@@ -2163,21 +2172,28 @@ function dzViewAsk(v) {
   const msgs = dz.chat.map((m) => m.role === "me"
     ? `<div class="dz-bubble me">${esc(m.text)}</div><div class="dz-lu">lu ✓✓</div>`
     : `<div class="dz-bubble mo">${m.html}</div>`).join("");
-  const chips = ["Ai-je oublié quelque chose ?", "Il en a parlé", "Ajouter un point"].concat(v.left_office ? [] : ["J'ai quitté le cabinet"])
-    .map((c) => `<button class="dz-chip on" onclick="dzAskChip('${c}')">${c}</button>`).join("");
-  const choices = dz.choices && dz.choices.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px">${dz.choices.map((c) => `<button class="dz-chip" onclick="dzPickCovered('${c.id}')">${esc(c.text)}</button>`).join("")}</div>` : "";
   const now = new Date(); const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  return dzHead(`<button class="dz-btn dz-btn-secondary" style="padding:8px 14px;font-size:13px" onclick="dzHandoff()">Terminer</button>`) +
-    `<div class="dz-scroll" data-autoscroll style="padding-bottom:150px">
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const listening = dz.askListening;
+  const status = listening ? (dz.askInterim ? esc(dz.askInterim) : "Je t'écoute…")
+    : dz.askNotice ? esc(dz.askNotice) : "Appuie et parle";
+  const voice = SR ? `<div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+      <button class="dz-mic-big ${listening ? "on" : ""}" onclick="dzAskMic()" aria-label="${listening ? "Arrêter" : "Parler à Mo"}">${dzIcon("mic")}</button>
+      <div class="dz-live" style="margin:0;text-align:center;font-style:${dz.askInterim ? "italic" : "normal"}">${status}</div>
+      ${dz.askType ? "" : `<button class="dz-linkbtn" style="color:var(--dz-muted)" onclick="dzAskTypeMode()">Écrire plutôt</button>`}
+    </div>` : "";
+  const typed = !SR || dz.askType ? `<form class="dz-composer" style="margin-top:10px" onsubmit="dzAskSubmit(event)">
+      <input id="dz-ask" class="dz-field" placeholder="Ton message" autocomplete="off" />
+      <button class="dz-send" aria-label="Envoyer">${dzIcon("send")}</button></form>` : "";
+  const speakBtn = `<button class="dz-icon-btn" onclick="dzToggleSpeak()" aria-label="${dz.speak ? "Couper la voix de Mo" : "Activer la voix de Mo"}">${dzIcon(dz.speak ? "speaker" : "mute")}</button>`;
+  return dzHead(`${speakBtn}<button class="dz-btn dz-btn-secondary" style="padding:8px 14px;font-size:13px" onclick="dzHandoff()">Terminer</button>`) +
+    `<div class="dz-scroll" data-autoscroll style="padding-bottom:${dz.askType || !SR ? 260 : 210}px">
       <div class="dz-sep">Aujourd'hui à ${hhmm}</div>
-      <div class="dz-bubble mo">Je suis là. Tu veux que je vérifie si tu as oublié quelque chose ?</div>
-      ${msgs}${choices}
+      <div class="dz-bubble mo">Je suis là. Demande-moi à voix haute : « Est-ce que j'ai oublié quelque chose ? »</div>
+      ${msgs}
       ${dz.handoffErr ? `<div class="dz-alert" style="margin-top:10px"><div class="dz-alert-title">${dzIcon("warn")}<span>Je n'ai pas pu préparer le résumé</span></div><p>${esc(dz.handoffErr)}</p><p><button class="dz-btn dz-btn-primary" onclick="dzHandoff()">Réessayer</button> <button class="dz-btn dz-btn-secondary" onclick="dzClose()">Plus tard</button></p></div>` : ""}
     </div>
-    <div class="dz-dock"><div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none">${chips}</div>
-      <form class="dz-composer" onsubmit="dzAskSubmit(event)"><span class="plus">${dzIcon("plus")}</span>
-        <input id="dz-ask" class="dz-field" placeholder="Ton message" autocomplete="off" />
-        <span class="mic">${dzIcon("mic")}</span></form></div>`;
+    <div class="dz-dock">${voice}${typed}</div>`;
 }
 function dzViewDone() {
   return dzHead() + `<div class="dz-scroll"><h1 class="dz-stat">C'est enregistré</h1>
@@ -2231,7 +2247,7 @@ async function dzRefused() {
 }
 async function dzStartListening() {
   dzSafe(async () => {
-    await dzApi("/consent", { doctor: true, member: true, mic_available: true });
+    await dzApi("/consent", { doctor: true, member: dz.consent.member, mic_available: true });  // member consent given in the waiting room
     dz.visit = (await dzApi("/listen/start", {})).visit;   // D1: the server refuses without consent
     dz.screen = "listen"; dz.t = 0; dz.demoIdx = 0; dz.tab = "list";
     dz.timer = setInterval(dzTick, 1000);
@@ -2322,21 +2338,63 @@ async function dzNoAudioDone() {
   dzSafe(async () => { dz.visit = (await dzApi("/no-audio", { points: [] })).visit; dz.screen = "recap"; dzRender(); });
 }
 
-// ---- ASK_MO ----------------------------------------------------------------
-function dzGoAsk() { dz.screen = "ask"; dz.choices = []; dzRender(); }
-async function dzLeftOffice() {
-  dzSafe(async () => {
-    dz.visit = (await dzApi("/left-office", {})).visit;
-    dz.chat.push({ role: "me", text: "J'ai quitté le cabinet" });
-    dz.chat.push({ role: "mo", html: "D'accord. Ce que tu ajoutes maintenant ira dans ton message de suivi pour le médecin." });
-    dzRender();
-  });
+// ---- ASK_MO (spoken: no buttons to pick during the consultation) ------------
+function dzGoAsk() {
+  dz.screen = "ask"; dz.askType = false; dz.askNotice = "";
+  if (dz.speak === undefined) dz.speak = dzStore("dz.speak") !== "off";
+  dzRender();
+  dzAskListen();                     // called from her tap: the browser allows the mic right away
 }
-function dzAskChip(c) {
-  if (c === "J'ai quitté le cabinet") return dzLeftOffice();
-  if (c === "Ajouter un point") { const i = document.getElementById("dz-ask"); i.placeholder = "Écris le point à ajouter"; i.focus(); return; }
-  if (c === "Il en a parlé") { dzAsk("Il en a parlé"); return; }
-  dzAsk(c);
+function dzAskTypeMode() { dz.askType = true; dzAskStop(); dzRender(); const i = document.getElementById("dz-ask"); if (i) i.focus(); }
+function dzToggleSpeak() {
+  dz.speak = !dz.speak; dzStore("dz.speak", dz.speak ? "on" : "off");
+  if (!dz.speak && window.speechSynthesis) speechSynthesis.cancel();
+  dzRender();
+}
+function dzAskMic() { if (dz.askListening) dzAskStop(); else dzAskListen(); }
+function dzAskStop() {
+  dz.askListening = false; dz.askInterim = "";
+  if (dz.askRec) { try { dz.askRec.onend = null; dz.askRec.abort(); } catch (_) {} dz.askRec = null; }
+}
+function dzAskListen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !dz || dz.screen !== "ask") return;
+  if (window.speechSynthesis) speechSynthesis.cancel();     // do not record Mo's own voice
+  dzAskStop();
+  const rec = new SR();
+  rec.lang = dz.lang; rec.continuous = false; rec.interimResults = true;
+  dz.askRec = rec; dz.askListening = true; dz.askNotice = "";
+  let finalText = "";
+  rec.onresult = (e) => {
+    let interim = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript;
+    }
+    dz.askInterim = (finalText + " " + interim).trim();
+    const live = document.querySelector("#during-screen .dz-dock .dz-live");
+    if (live) live.textContent = dz.askInterim || "Je t'écoute…";
+  };
+  rec.onerror = (e) => {
+    dz.askNotice = e.error === "no-speech" ? "Je n'ai rien entendu. Appuie sur le micro pour réessayer."
+      : e.error === "not-allowed" ? "Micro bloqué : tu peux écrire à la place." : "Micro : " + e.error;
+    if (e.error === "not-allowed") dz.askType = true;
+  };
+  rec.onend = () => {
+    if (dz.askRec !== rec) return;
+    dz.askListening = false; dz.askRec = null; dz.askInterim = "";
+    const text = finalText.trim();
+    if (text) dzAsk(text); else dzRender();              // her question goes as soon as she stops talking
+  };
+  try { rec.start(); } catch (err) { dz.askListening = false; dz.askNotice = err.message; }
+  dzRender();
+}
+function dzSpeak(htmlParts, then) {
+  if (!dz.speak || !window.speechSynthesis) { if (then) then(); return; }
+  const text = htmlParts.map((h) => { const d = document.createElement("div"); d.innerHTML = h; return d.textContent; }).join(" ");
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = dz.lang; u.rate = 1.05;
+  if (then) u.onend = then;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
 }
 async function dzAskSubmit(ev) {
   ev.preventDefault();
@@ -2351,19 +2409,14 @@ async function dzAsk(text) {
   dzRender();
   dzSafe(async () => {
     const r = await dzApi("/ask", { text });           // D9: never appended to the visit transcript
-    dz.visit = r.visit; dz.choices = [];
+    dz.visit = r.visit;
     const rep = r.reply;
-    if (rep.kind === "forgotten_check") dzAnswerBubbles(rep.answer).forEach((h) => dz.chat.push({ role: "mo", html: h }));
-    else (rep.messages || []).forEach((m) => dz.chat.push({ role: "mo", html: esc(m) }));
-    if (rep.kind === "clarify") dz.choices = rep.choices || [];
+    const parts = rep.kind === "forgotten_check" ? dzAnswerBubbles(rep.answer) : (rep.messages || []).map(esc);
+    parts.forEach((h) => dz.chat.push({ role: "mo", html: h }));
     dzRender();
-  });
-}
-async function dzPickCovered(id) {
-  dzSafe(async () => {
-    dz.visit = (await dzApi("/covered-by-member/" + id, {})).visit; dz.choices = [];
-    dz.chat.push({ role: "mo", html: "Noté : je le marque comme abordé." });
-    dzRender();
+    // When Mo asks her something back, the mic reopens once he has finished speaking.
+    const reopen = rep.kind === "clarify" && !dz.askType ? () => { if (dz && dz.screen === "ask") dzAskListen(); } : null;
+    if (dz.speak) dzSpeak(parts, reopen); else if (reopen) reopen();
   });
 }
 async function dzHandoff() {

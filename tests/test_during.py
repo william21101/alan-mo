@@ -183,3 +183,22 @@ def test_step7_left_office_routes_points_to_followup():
     r = during.route_question(v, "demander pour le sport en salle")
     assert "quitté le cabinet" in r["messages"][0]
     assert during.answer_forgotten_check(v)["can_still_say"] is False
+
+
+def test_step7_is_fully_spoken_no_buttons():
+    v = new_visit()
+    during.match_span(v, LONG, 30)
+    during.finish_listening(v)
+    # vague -> one clarifying question, the spoken answer becomes a point
+    assert during.route_question(v, "J'ai oublié un truc")["kind"] == "clarify"
+    assert during.route_question(v, "demander un arrêt de travail")["kind"] == "point_added"
+    # "il en a parlé" naming the point -> covered directly
+    r = during.route_question(v, "Il en a parlé, de la fatigue")
+    assert r["kind"] == "covered" and item(v, "épuisée")["status"] == "covered_by_member"
+    # without naming it -> Mo asks which one, she answers orally
+    assert during.route_question(v, "Le médecin en a parlé")["kind"] == "clarify"
+    r = during.route_question(v, "la durée, depuis des mois")
+    assert r["kind"] == "covered" and item(v, "plusieurs mois")["status"] == "covered_by_member"
+    # leaving the office is said, not tapped
+    assert during.route_question(v, "Je suis sortie du cabinet")["kind"] == "left_office" and v["left_office"]
+    assert during.route_question(v, "Est-ce que j'ai oublié quelque chose ?")["kind"] == "forgotten_check"
