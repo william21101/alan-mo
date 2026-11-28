@@ -17,6 +17,7 @@ from agent import (
     summarize_doctor_visit,
     toggle_memory_status,
     build_followup_payloads,
+    draft_followup_emails,
     due_commitments,
     resolve_confirmation,
 )
@@ -146,6 +147,21 @@ def api_followups(visit_id: str):
     if visit is None:
         raise HTTPException(status_code=404, detail="Visit not found")
     return {"followups": build_followup_payloads(state, visit)}
+
+
+class DraftRequest(BaseModel):
+    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+
+
+@app.post("/api/visits/{visit_id}/followups/draft")
+def api_draft_followups(visit_id: str, req: DraftRequest):
+    """Phrase the two follow-up emails. Rules chose the content; this writes it."""
+    try:
+        return draft_followup_emails(visit_id, req.model)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Visit not found")
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.get("/api/commitments/due")

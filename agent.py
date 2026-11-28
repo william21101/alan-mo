@@ -741,6 +741,71 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
     }
 
 
+FOLLOWUP_SYSTEM_PROMPT = """You write two short follow-up emails after a medical appointment.
+
+You are given a structured payload and NOTHING else. You never see the transcript. Every sentence you write must come from that payload.
+
+HARD RULES
+- Add no clinical content that is not in the payload. No advice, no interpretation, no reassurance, no caution, no explanation of why something matters.
+- Never name a condition, a diagnosis or a risk.
+- Do not invent dates, doses or instructions. If a commitment has no date, say the timing as it was spoken and that no date was set.
+- Plain language in the patient email. Clinical register in the doctor email.
+- Short. The patient email is at most 120 words, the doctor email at most 100.
+- Write in the language of the payload content.
+
+THE TWO EMAILS ARE DIFFERENT DOCUMENTS
+- patient: what was decided, what to do, by when. Anything still unconfirmed is flagged as needing their check, not stated as fact.
+- doctor: NOT a copy. Only what the doctor does not already know: what the transcription got wrong and the patient corrected, and the history questions the visit did not answer. A doctor does not need their own plan read back.
+
+Return ONLY valid JSON, no code fence:
+{"patient": {"subject": "...", "body": "..."}, "doctor": {"subject": "...", "body": "..."}}
+"""
+
+
+def draft_followup_emails(visit_id: str, model: str = "claude-sonnet") -> dict[str, Any]:
+    """Rules pick the content, the model only phrases it.
+
+    The model is handed the payload alone, never the transcript, so it cannot
+    smuggle in anything the rules did not select.
+    """
+    state = load_state()
+    visit = next((v for v in state.get("visits", []) if v["id"] == visit_id), None)
+    if visit is None:
+        raise KeyError(visit_id)
+
+    payload = build_followup_payloads(state, visit)
+    client = _get_client()
+    response = client.messages.create(
+        model=ALLOWED_MODELS.get(model, "claude-sonnet"),
+        max_tokens=1200,
+        system=FOLLOWUP_SYSTEM_PROMPT,
+        messages=[{
+            "role": "user",
+            "content": (
+                f"Appointment: {visit.get('date_display','')} with {visit.get('doctor_name','the doctor')}"
+                f"{' (' + visit['specialty'] + ')' if visit.get('specialty') else ''}.\n\n"
+                f"PAYLOAD:\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
+            ),
+        }],
+    )
+    text = "".join(b.text for b in response.content if b.type == "text").strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```[a-z]*\n|\n```$", "", text)
+    try:
+        drafts = json.loads(text)
+    except json.JSONDecodeError:
+        # Phrasing failed; the payload itself is still the useful artefact.
+        drafts = {
+            "patient": {"subject": "After your appointment", "body": text or "(could not draft)"},
+            "doctor": {"subject": "Patient follow-up note", "body": text or "(could not draft)"},
+        }
+
+    visit["followup_drafts"] = drafts
+    visit["followup_payload"] = payload
+    save_state(state)
+    return {"drafts": drafts, "payload": payload, "state": state}
+
+
 def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str] | None:
     """First unfilled slot, in EPISODE_SLOTS order, for the most recently updated open episode.
 
