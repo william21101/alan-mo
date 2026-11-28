@@ -1237,16 +1237,16 @@ def summarize_doctor_visit(
     visit_session_proxy = {**session, "date_label": date_display}
 
     for step in range(6):
+        # No tool_choice at all. Bedrock behind the LiteLLM gateway rejects
+        # "any" and "tool", and omitting the parameter is the most portable
+        # option: the SDK default is already auto. The summary is requested in
+        # the prompt, and if the model answers in prose anyway there is an
+        # explicit retry after this loop.
         response = client.messages.create(
             model=model_id,
             max_tokens=2400,
             system=system_prompt,
             tools=visit_tools,
-            # Bedrock behind the LiteLLM gateway rejects tool_choice "any" and
-            # "tool"; only "auto" is accepted. The summary is requested in the
-            # prompt instead, and there is a prose fallback below if the model
-            # answers without calling record_visit_summary.
-            tool_choice={"type": "auto"},
             messages=working_messages,
         )
         total_in += getattr(response.usage, "input_tokens", 0) or 0
@@ -1304,6 +1304,37 @@ def summarize_doctor_visit(
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     reply_text = "\n\n".join(t.strip() for t in final_text_parts if t.strip()).strip()
+
+    # The model sometimes answers in prose instead of calling the tool. Without
+    # tool_choice there is nothing forcing it, so ask once more, plainly, with
+    # only the summary tool on the table. An empty summary is the one failure a
+    # member would actually notice.
+    if recorded_summary is None:
+        try:
+            retry = client.messages.create(
+                model=model_id,
+                max_tokens=2000,
+                system=system_prompt,
+                tools=[RECORD_VISIT_TOOL],
+                messages=working_messages
+                + [{
+                    "role": "user",
+                    "content": (
+                        "You have not recorded the visit yet. Call record_visit_summary now, "
+                        "grounded strictly in the transcript above. Do not reply in prose."
+                    ),
+                }],
+            )
+            total_in += getattr(retry.usage, "input_tokens", 0) or 0
+            total_out += getattr(retry.usage, "output_tokens", 0) or 0
+            for block in retry.content:
+                if block.type == "tool_use" and block.name == "record_visit_summary":
+                    recorded_summary = block.input
+                    tool_calls_trace.append({"name": block.name, "input": block.input, "retry": True})
+                    break
+        except Exception:
+            # The fallback below still produces a usable record.
+            pass
 
     # Fallback summary if the model replied in prose without calling record_visit_summary
     if recorded_summary is None:
