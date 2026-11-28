@@ -1,194 +1,431 @@
-"""Seed a longitudinal history for the demo persona, Camille Martin.
+"""Seed a longitudinal health history for Camille Martin from the team's FigJam story.
 
-Run once against a stopped server, then start the app:
+Run once to overwrite state.json with Camille's pre-diagnosis history:
 
     python3 seed_camille.py
-    .venv/bin/uvicorn app:app --reload --host 127.0.0.1 --port 8000
 
-Overwrites state.json. Everything here is fictional demo data for a product
-demo, built to exercise the rules rather than to be clinically exhaustive:
-one episode still open with unfilled slots, one taken over by the oncologist,
-memories that have evolved and one that has resolved, a dated commitment and
-an undated one, and a dose held for confirmation that was misheard.
+Also imported by agent.py so fresh/container deployments start with Camille's
+longitudinal memory already populated.
+
+Story source (FigJam board):
+- Camille, 34, project manager, insured by Alan through her employer.
+- Changed doctors twice in three years and sees several specialists, so nobody
+  holds her full story ("Every new doctor, I start from zero").
+- Keeps photos of results in her phone/emails, writes dates & treatments from
+  memory before visits, and delays booking with a new doctor.
+- Over the past months, she has gone to the pharmacy and called out sick at work
+  a few times. What started out as minor back pain has progressed in intensity,
+  and she is noticing more symptoms like weight loss and loss of appetite. She
+  also experiences several mild symptoms such as fatigue and a persistent cough,
+  but ignores them as they usually resolve quickly although frequently.
+- She has been talking to Mo all this time.
 """
-from datetime import datetime, timezone
-
-import agent
-from agent import _make_session, save_state
+from typing import Any
 
 
-def iso(day: str) -> str:
-    return f"{day}T09:00:00Z"
+def _iso(day: str, hhmm: str = "09:00") -> str:
+    return f"{day}T{hhmm}:00Z"
 
 
-S = [
-    ("Jan 12", "sess_1"),
-    ("Feb 04", "sess_2"),
-    ("Mar 18", "sess_3"),
-    ("Apr 02", "sess_4"),
-    ("Jun 15", "sess_5"),
-]
-
-state = {
-    "sessions": [
-        {**_make_session(i + 1, label), "id": sid, "created_at": iso("2026-01-01")}
-        for i, (label, sid) in enumerate(S)
-    ],
-    "active_session_id": "sess_5",
-    "next_memory_num": 1,
-    "next_visit_num": 1,
-    "memories": [],
-    "visits": [],
-    "skipped_memories": [],
-    "episodes": [],
-    "pending_confirmations": [],
-    "commitments": [],
-    "escalations": [],
-    "traces": [],
-    "totals": {"turns": 14, "input_tokens": 48210, "output_tokens": 9840},
-}
-
-
-def mem(fact, category, salience, noted, sid, *, temporary=False, status="active", history=None):
-    mid = f"mem_{state['next_memory_num']}"
-    state["next_memory_num"] += 1
-    state["memories"].append({
-        "id": mid, "fact": fact, "category": category, "salience": salience,
-        "is_temporary": temporary, "status": status, "noted_date": noted,
-        "source_session": sid, "created_at": iso("2026-01-12"),
-        "last_updated_at": iso("2026-06-15"), "history": history or [],
-    })
-    return mid
-
-
-# --- Who she is ----------------------------------------------------------
-mem("58 years old, secondary school teacher in Lyon", "profile", "medium", "Jan 12", "sess_1")
-mem("Former smoker, stopped 2019, about 20 pack-years", "lifestyle", "high", "Jan 12", "sess_1")
-mem("Lives with her partner Helene; daughter at university in Nantes", "profile", "low", "Jan 12", "sess_1")
-mem("Prefers short, plain answers", "preference", "medium", "Jan 12", "sess_1")
-
-# --- Her care team -------------------------------------------------------
-mem("Followed at Centre Leon Berard under Dr Lucas Picard, oncologist", "profile", "high", "Mar 18", "sess_3")
-mem("Medecin traitant is Dr Amine Berrada in Villeurbanne", "profile", "high", "Mar 18", "sess_3")
-mem("Bloods drawn at home by an infirmiere liberale", "preference", "medium", "Apr 02", "sess_4")
-mem("ALD 30 exemption granted April 2026", "profile", "medium", "Apr 02", "sess_4")
-
-# --- The arc of the illness ---------------------------------------------
-mem("Dry cough since December 2025, worse lying down", "symptom_pattern", "high", "Jan 12", "sess_1")
-mem("4 kg unintentional weight loss and exertional dyspnoea, Jan to Feb 2026", "symptom_pattern", "high", "Feb 04", "sess_2")
-mem("CT 14 Feb 2026: 3.2 cm right upper lobe mass with ipsilateral mediastinal nodes", "condition_or_lab", "high", "Feb 04", "sess_2")
-mem("PET and EBUS-TBNA late Feb 2026; RCP 11 Mar 2026", "condition_or_lab", "medium", "Mar 18", "sess_3")
-mem("Unresectable stage IIIA lung adenocarcinoma (T2aN2M0), diagnosed 18 Mar 2026", "condition_or_lab", "high", "Mar 18", "sess_3")
-mem("EGFR exon 19 deletion; PD-L1 15%", "condition_or_lab", "high", "Mar 18", "sess_3")
-
-# --- Treatment -----------------------------------------------------------
-mem("Definitive concurrent chemoradiotherapy April to May 2026: cisplatin-vinorelbine with 60 Gy in 30 fractions",
-    "medication", "high", "Mar 18", "sess_3")
-mem("Consolidation osimertinib 80 mg once daily from 10 Jun 2026, per LAURA", "medication", "high", "Jun 15", "sess_5")
-
-# --- On treatment --------------------------------------------------------
-mem("Grade 1 acneiform rash since starting treatment", "symptom_pattern", "medium", "Apr 02", "sess_4")
-mem("Intermittent loose stools, manageable without medication", "symptom_pattern", "medium", "Apr 02", "sess_4")
-mem("Radiation oesophagitis during May 2026, settled after radiotherapy ended", "acute_episode", "medium", "Jun 15", "sess_5",
-    temporary=True, status="resolved",
-    history=[{"at": iso("2026-06-15"), "note": "resolved: settled once radiotherapy finished"}])
-mem("Fatigue led her to drop to four teaching days a week", "lifestyle", "medium", "Jun 15", "sess_5")
-mem("Monitoring on osimertinib: FBC, LFTs, creatinine, and ECG for QTc at baseline and periodically",
-    "condition_or_lab", "high", "Jun 15", "sess_5")
-
-# --- Episodes: one open with gaps, one the oncologist has taken over ------
-state["episodes"] = [
-    {
-        "id": "ep_cough", "label": "cough", "status": "under_care",
-        "slots": {
-            "onset": {"member_said": "since just before Christmas", "session_date": "Jan 12", "recorded_at": iso("2026-01-12")},
-            "time_course": {"member_said": "every day, worse when I lie down", "session_date": "Jan 12", "recorded_at": iso("2026-01-12")},
-            "site": {"member_said": "deep in my chest on the right", "session_date": "Feb 04", "recorded_at": iso("2026-02-04")},
-            "severity": {"member_said": "it wakes me most nights", "session_date": "Feb 04", "recorded_at": iso("2026-02-04")},
-            "character": {"member_said": "dry, nothing comes up", "session_date": "Mar 18", "recorded_at": iso("2026-03-18")},
-            "associated": {"member_said": "losing weight, and short of breath on the stairs", "session_date": "Mar 18", "recorded_at": iso("2026-03-18")},
-            "prior": {"member_said": "never anything like this", "session_date": "Mar 18", "recorded_at": iso("2026-03-18")},
-            "modifiers": {"member_said": "sitting up helps a bit", "session_date": "Mar 18", "recorded_at": iso("2026-03-18")},
+def default_specialists() -> list[dict[str, Any]]:
+    """Alan-approved specialist directory (address & GDPR consent known upstream)."""
+    return [
+        {
+            "id": "sp_picard",
+            "name": "Dr. Lucas Picard",
+            "specialty": "Oncologist",
+            "city": "Paris",
+            "hospital": "Saint Louis Hospital",
+            "alan_approved": True,
+            "gdpr_consented": True,
         },
-        "opened_session": "Jan 12", "under_care_since": "2026-03-18",
-        "created_at": iso("2026-01-12"), "updated_at": iso("2026-03-18"),
-    },
-    {
-        # Still open, deliberately incomplete: this is what Mo asks about next.
-        "id": "ep_ankle", "label": "ankle swelling", "status": "open",
-        "slots": {
-            "onset": {"member_said": "I noticed it about ten days ago", "session_date": "Jun 15", "recorded_at": iso("2026-06-15")},
-            "time_course": {"member_said": "worse by the evening, better in the morning", "session_date": "Jun 15", "recorded_at": iso("2026-06-15")},
+        {
+            "id": "sp_martin_lyon",
+            "name": "Dr. Claire Martin",
+            "specialty": "Cardiologist",
+            "city": "Lyon",
+            "hospital": "Clinique du Parc",
+            "alan_approved": True,
+            "gdpr_consented": True,
         },
-        "opened_session": "Jun 15",
-        "created_at": iso("2026-06-15"), "updated_at": iso("2026-06-15"),
-    },
-]
+        {
+            "id": "sp_martin_paris",
+            "name": "Dr. Claire Martin",
+            "specialty": "Dermatologist",
+            "city": "Paris",
+            "hospital": "Centre Médical Monceau",
+            "alan_approved": True,
+            "gdpr_consented": True,
+        },
+        {
+            "id": "sp_bernard",
+            "name": "Dr. Antoine Bernard",
+            "specialty": "General Practitioner",
+            "city": "Paris",
+            "hospital": "Cabinet République",
+            "alan_approved": True,
+            "gdpr_consented": True,
+        },
+        {
+            "id": "sp_moreau",
+            "name": "Dr. Sophie Moreau",
+            "specialty": "Pulmonologist",
+            "city": "Paris",
+            "hospital": "Hôpital Bichat",
+            "alan_approved": True,
+            "gdpr_consented": True,
+        },
+    ]
 
-# --- Commitments: one dated, one deliberately unparseable ----------------
-state["commitments"] = [
-    {
-        "id": "cm_1", "label": "bloods before next cycle", "interval_text": "in four weeks",
-        "expected_evidence": "lab_value", "transcript_quote": "bloods again in four weeks before we go on",
-        "due_date": "2026-04-15", "scheduled_from": "2026-03-18", "status": "scheduled",
-        "surfaced_count": 0, "session_date": "Mar 18", "created_at": iso("2026-03-18"),
-    },
-    {
-        # "periodically" does not parse, and is left undated rather than guessed.
-        "id": "cm_2", "label": "FBC, LFTs, creatinine and ECG for QTc", "interval_text": "at baseline and periodically",
-        "expected_evidence": "lab_value", "transcript_quote": "we'll check bloods and an ECG at baseline and periodically",
-        "due_date": None, "scheduled_from": "2026-06-10", "status": "scheduled",
-        "surfaced_count": 0, "session_date": "Jun 15", "created_at": iso("2026-06-15"),
-    },
-]
 
-# --- A dose held for confirmation, misheard by the transcriber -----------
-state["pending_confirmations"] = [{
-    "id": "pc_1", "kind": "dose",
-    "proposed_text": "osimertinib 18 mg once daily",
-    "transcript_quote": "we'll start you on osimertinib, eighty milligrams, one tablet a day",
-    "status_in_visit": "prescribed", "route": "pending", "status": "pending",
-    "final_text": "osimertinib 18 mg once daily", "corrected_by_member": False,
-    "session_date": "Mar 18", "created_at": iso("2026-03-18"),
-}]
+def default_appointments(mode: str = "one") -> list[dict[str, Any]]:
+    """Stubbed upcoming Alan appointments for Camille (supports 1 / 2 / 0 demo modes)."""
+    apt_1 = {
+        "id": "apt_1",
+        "specialist_id": "sp_picard",
+        "date": "2027-01-13",
+        "specialty": "Oncologist",
+        "location": "Saint Louis Hospital, Paris",
+        "status": "scheduled",
+    }
+    apt_2 = {
+        "id": "apt_2",
+        "specialist_id": "sp_moreau",
+        "date": "2027-01-22",
+        "specialty": "Pulmonologist",
+        "location": "Hôpital Bichat, Paris",
+        "status": "scheduled",
+    }
+    if mode == "two":
+        return [apt_1, apt_2]
+    if mode == "none":
+        return []
+    return [apt_1]
 
-state["skipped_memories"] = [
-    {"id": "sk_1", "snippet": "Talked about her daughter's exam results", "reason": "personal news, not health-relevant",
-     "session_date": "Feb 04", "source_session": "sess_2", "created_at": iso("2026-02-04")},
-    {"id": "sk_2", "snippet": "Read that turmeric shrinks tumours", "reason": "unverified claim from the internet, not a clinical fact about her",
-     "session_date": "Apr 02", "source_session": "sess_4", "created_at": iso("2026-04-02")},
-    {"id": "sk_3", "snippet": "Doctor and patient discussed the weather and parking",
-     "reason": "small talk during the appointment", "session_date": "Mar 18", "source_session": "sess_3", "created_at": iso("2026-03-18")},
-]
 
-state["visits"] = [{
-    "id": "visit_1", "appointment_date": "2026-03-18", "date_display": "18 Mar",
-    "doctor_name": "Dr Lucas Picard", "specialty": "Oncology",
-    "title": "Diagnosis and start of targeted treatment",
-    "summary": ("Dr Picard explained the biopsy and molecular results, confirmed a stage IIIA adenocarcinoma "
-                "of the right upper lobe with an EGFR exon 19 deletion, and started a daily targeted tablet. "
-                "Blood tests were arranged before the next cycle and a repeat scan was discussed."),
-    "key_findings": ["Stage IIIA adenocarcinoma, right upper lobe", "EGFR exon 19 deletion"],
-    "plan_and_medications": ["Start daily targeted therapy", "Bloods before the next cycle"],
-    "follow_ups": ["Blood test in four weeks", "Repeat CT after the summer"],
-    "transcript": ("Dr Picard: The biopsy confirms an adenocarcinoma, and the molecular testing found an EGFR mutation.\n"
-                   "Camille: Is that bad?\n"
-                   "Dr Picard: It means there is a tablet that targets it directly. We'll start you on osimertinib, "
-                   "eighty milligrams, one tablet a day.\n"
-                   "Camille: Any side effects?\n"
-                   "Dr Picard: A rash and loose stools are common. If the rash is bad we could add a topical antibiotic, "
-                   "but let's see how you go.\n"
-                   "Dr Picard: Bloods again in four weeks before we go on, and we'll rescan you after the summer holidays.\n"
-                   "Camille: Parking here is impossible.\n"
-                   "Dr Picard: It always is. See you in four weeks."),
-    "saved_memory_ids": ["mem_8", "mem_9"], "updated_memory_ids": [], "skipped_count": 1,
-    "pending_confirmation_ids": ["pc_1"], "scheduled_commitment_ids": ["cm_1", "cm_2"],
-    "episodes_under_care": ["cough"], "unsourced_quantities": [],
-    "session_id": "sess_3", "created_at": iso("2026-03-18"),
-}]
+def default_before_state() -> dict[str, Any]:
+    """Initial Before-phase state machine & draft persistence (agent-before.md §4)."""
+    return {
+        "phase": "onboarding",
+        "state": "CHOOSE_PHASE",
+        "member_consent": False,
+        "draft_text": "",
+        "selected_appointment_id": None,
+        "selected_specialist_id": None,
+        "brief": None,
+        "sent_briefs": [],
+        "urgent_exit": None,
+        "last_error": None,
+        "next_brief_num": 1,
+        "appointment_demo_mode": "one",
+    }
 
-save_state(state)
-print(f"Seeded {agent.STATE_FILE}")
-print(f"  {len(state['memories'])} memories, {len(state['sessions'])} sessions, "
-      f"{len(state['episodes'])} episodes, {len(state['commitments'])} commitments, "
-      f"{len(state['pending_confirmations'])} pending confirmation")
+
+def build_camille_state() -> dict[str, Any]:
+    """Return a fresh copy of Camille's pre-diagnosis longitudinal state."""
+    sessions_meta = [
+        ("Jul 14", "sess_1", "2026-07-14"),
+        ("Aug 19", "sess_2", "2026-08-19"),
+        ("Sep 22", "sess_3", "2026-09-22"),
+        ("Oct 16", "sess_4", "2026-10-16"),
+        ("Nov 08", "sess_5", "2026-11-08"),
+        ("Nov 28", "sess_6", "2026-11-28"),
+    ]
+
+    state: dict[str, Any] = {
+        "sessions": [
+            {
+                "id": sid,
+                "number": i + 1,
+                "date_label": label,
+                "messages": [],
+                "llm_history": [],
+                "created_at": _iso(day),
+            }
+            for i, (label, sid, day) in enumerate(sessions_meta)
+        ],
+        "active_session_id": "sess_6",
+        "next_memory_num": 1,
+        "next_visit_num": 1,
+        "memories": [],
+        "visits": [],
+        "skipped_memories": [],
+        "episodes": [],
+        "pending_confirmations": [],
+        "commitments": [],
+        "escalations": [],
+        "traces": [],
+        "totals": {"turns": 5, "input_tokens": 18420, "output_tokens": 3190},
+        "specialists": default_specialists(),
+        "appointments": default_appointments("one"),
+        "before": default_before_state(),
+    }
+
+    def mem(
+        fact: str,
+        category: str,
+        salience: str,
+        noted: str,
+        sid: str,
+        created_day: str,
+        updated_day: str | None = None,
+        *,
+        temporary: bool = False,
+        status: str = "active",
+        history: list[dict[str, Any]] | None = None,
+    ) -> str:
+        mid = f"mem_{state['next_memory_num']}"
+        state["next_memory_num"] += 1
+        state["memories"].append({
+            "id": mid,
+            "fact": fact,
+            "category": category,
+            "salience": salience,
+            "is_temporary": temporary,
+            "status": status,
+            "noted_date": noted,
+            "source_session": sid,
+            "created_at": _iso(created_day),
+            "last_updated_at": _iso(updated_day or created_day),
+            "history": history or [],
+        })
+        return mid
+
+    # --- Profile, care continuity & preferences ------------------------------
+    m_profile = mem(
+        "Camille, 34 · Project manager · Alan member",
+        "profile", "medium", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_doctors = mem(
+        "Switched doctors twice in 3 years; sees multiple specialists",
+        "profile", "high", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_pref = mem(
+        "Delays new doctors; hates repeating her full medical story",
+        "preference", "medium", "Jul 14", "sess_1", "2026-07-14",
+    )
+
+    # --- Progressing back pain, pharmacy visits & sick days ------------------
+    m_back = mem(
+        "Back pain — started mild in July, steadily getting worse",
+        "symptom_pattern", "high", "Jul 14", "sess_1", "2026-07-14", "2026-11-08",
+        history=[
+            {
+                "date": "Sep 22",
+                "from_status": "active",
+                "to_status": "active",
+                "prev_fact": "Minor back pain starting in July",
+                "reason": "Progressed in intensity; visited pharmacy for relief",
+            },
+            {
+                "date": "Nov 08",
+                "from_status": "active",
+                "to_status": "active",
+                "prev_fact": "Worsening back pain since July",
+                "reason": "More intense again; contributed to calling out sick",
+            },
+        ],
+    )
+    m_pharmacy = mem(
+        "Several pharmacy trips for back pain & cough relief",
+        "medication", "medium", "Aug 19", "sess_2", "2026-08-19", "2026-11-08",
+    )
+    m_sick = mem(
+        "Called out sick from work several times in recent months",
+        "lifestyle", "medium", "Aug 19", "sess_2", "2026-08-19", "2026-11-08",
+    )
+
+    # --- Mild recurring symptoms she tends to brush off ----------------------
+    m_cough = mem(
+        "Persistent cough — resolves quickly, keeps returning",
+        "symptom_pattern", "high", "Aug 19", "sess_2", "2026-08-19", "2026-10-16",
+        history=[
+            {
+                "date": "Oct 16",
+                "from_status": "active",
+                "to_status": "active",
+                "prev_fact": "Mild cough on and off in August",
+                "reason": "Keeps coming back frequently despite settling quickly",
+            },
+        ],
+    )
+    m_throat_resolved = mem(
+        "Brief throat irritation after train AC in August",
+        "acute_episode", "low", "Aug 19", "sess_2", "2026-08-19", "2026-09-22",
+        temporary=True, status="resolved",
+        history=[
+            {
+                "date": "Sep 22",
+                "from_status": "active",
+                "to_status": "resolved",
+                "prev_fact": "Brief throat irritation after train AC in August",
+                "reason": "Cleared within days; separate from recurring cough",
+            },
+        ],
+    )
+    m_fatigue = mem(
+        "Recurring fatigue — mild spells that keep coming back",
+        "symptom_pattern", "high", "Sep 22", "sess_3", "2026-09-22", "2026-11-08",
+    )
+
+    # --- Newer constitutional symptoms ---------------------------------------
+    m_appetite = mem(
+        "Noticeable loss of appetite over recent weeks",
+        "symptom_pattern", "high", "Oct 16", "sess_4", "2026-10-16",
+    )
+    m_weight = mem(
+        "Unintentional weight loss over recent months",
+        "symptom_pattern", "high", "Nov 08", "sess_5", "2026-11-08",
+    )
+
+    # --- Brief past session logs (sess_6 stays empty for a fresh demo start) -
+    past_exchanges = [
+        (
+            0, "2026-07-14",
+            "Hey Mo — I'm Camille, 34, project manager with Alan. I've switched doctors twice in the last three years and see a few specialists, so I'm exhausted from starting from zero every time. Also started getting some minor back pain this week, plus work deadlines have been chaos.",
+            "Nice to meet you, Camille. I'll keep track of things over time so you don't have to piece dates together from scratch. I've noted your minor back pain starting in July — let me know how it behaves over the next couple of weeks.",
+            [m_profile, m_doctors, m_pref, m_back], [], 1,
+        ),
+        (
+            1, "2026-08-19",
+            "Had to call out sick from work yesterday and stopped by the pharmacy. My back was acting up again, I've had this mild cough on and off, and my throat felt scratchy after a freezing train ride.",
+            "Sorry you had to miss work. I've logged the pharmacy trip, the sick day, and that mild cough alongside your back pain. Hopefully the scratchy throat from the train settles quickly.",
+            [m_pharmacy, m_sick, m_cough, m_throat_resolved], [], 0,
+        ),
+        (
+            2, "2026-09-22",
+            "That scratchy throat from August cleared up right away. My back pain is definitely more intense than it was in July though — went back to the pharmacy for it. I've also been getting waves of fatigue, though they usually pass pretty quickly. Maybe I just need a new mattress?",
+            "Glad the throat cleared up — I'll mark that resolved. I updated your back pain since it's progressed since July, and noted the recurring fatigue too so we don't lose track of how often it comes back.",
+            [m_fatigue], [m_back, m_throat_resolved], 1,
+        ),
+        (
+            3, "2026-10-16",
+            "Called out sick again this week and canceled dinner with friends. That mild cough keeps coming back even though it clears up fast each time, so I mostly ignore it. Lately I've also noticed I just don't have much of an appetite.",
+            "I'm keeping track of all of these together for you: the cough returning frequently, the loss of appetite, and another sick day. You don't have to guess which ones matter on your own — we have the full timeline here whenever you're ready to see a doctor.",
+            [m_appetite], [m_cough, m_sick], 1,
+        ),
+        (
+            4, "2026-11-08",
+            "My back pain has gotten noticeably worse again — another pharmacy run and another day off work. The fatigue is still popping up, and honestly I've noticed I'm losing weight too with this loss of appetite. I keep putting off booking with a new doctor because I dread explaining everything from scratch.",
+            "Thank you for telling me, Camille. Putting the last few months side by side, your back pain has steadily progressed, and now there's unintentional weight loss and loss of appetite alongside the recurring fatigue, persistent cough, and multiple sick days. Whenever you're ready, I can pull everything into a clear brief so you don't have to start from zero with a doctor.",
+            [m_weight], [m_back, m_pharmacy, m_sick, m_fatigue], 0,
+        ),
+    ]
+
+    for idx, day, user_txt, mo_txt, saved_ids, updated_ids, skipped_cnt in past_exchanges:
+        sess = state["sessions"][idx]
+        sess["messages"] = [
+            {
+                "id": f"msg_{idx + 1}u",
+                "role": "user",
+                "text": user_txt,
+                "created_at": _iso(day, "09:05"),
+            },
+            {
+                "id": f"msg_{idx + 1}a",
+                "role": "assistant",
+                "text": mo_txt,
+                "model": "claude-sonnet",
+                "saved_ids": saved_ids,
+                "updated_ids": updated_ids,
+                "skipped_count": skipped_cnt,
+                "escalation_ids": [],
+                "created_at": _iso(day, "09:06"),
+            },
+        ]
+        sess["llm_history"] = [
+            {"role": "user", "content": user_txt},
+            {"role": "assistant", "content": mo_txt},
+        ]
+
+    # --- Open episodes tracked by deterministic slot rules -------------------
+    # Back pain is most recently updated with onset + time_course filled, so the
+    # slot table deterministically asks for `site` next ("Where exactly do you feel it?").
+    state["episodes"] = [
+        {
+            "id": "ep_back_pain",
+            "label": "back pain",
+            "status": "open",
+            "slots": {
+                "onset": {
+                    "member_said": "started out as minor back pain in July and has progressed in intensity",
+                    "session_date": "Jul 14",
+                    "recorded_at": _iso("2026-07-14"),
+                },
+                "time_course": {
+                    "member_said": "kept coming back and has gotten noticeably worse over the past months",
+                    "session_date": "Nov 08",
+                    "recorded_at": _iso("2026-11-08"),
+                },
+            },
+            "opened_session": "Jul 14",
+            "created_at": _iso("2026-07-14"),
+            "updated_at": _iso("2026-11-08"),
+        },
+        {
+            "id": "ep_cough",
+            "label": "persistent cough",
+            "status": "open",
+            "slots": {
+                "onset": {
+                    "member_said": "mild cough on and off since August",
+                    "session_date": "Aug 19",
+                    "recorded_at": _iso("2026-08-19"),
+                },
+                "time_course": {
+                    "member_said": "usually resolves quickly so I ignore it, although it comes back frequently",
+                    "session_date": "Oct 16",
+                    "recorded_at": _iso("2026-10-16"),
+                },
+            },
+            "opened_session": "Aug 19",
+            "created_at": _iso("2026-08-19"),
+            "updated_at": _iso("2026-10-16"),
+        },
+    ]
+
+    # --- Explicitly skipped non-clinical noise -------------------------------
+    state["skipped_memories"] = [
+        {
+            "id": "sk_3",
+            "snippet": "Canceled dinner plans with friends",
+            "reason": "Personal social plans",
+            "session_date": "Oct 16",
+            "source_session": "sess_4",
+            "created_at": _iso("2026-10-16"),
+        },
+        {
+            "id": "sk_2",
+            "snippet": "Wondered if back pain is from her mattress",
+            "reason": "Casual speculation, not clinical",
+            "session_date": "Sep 22",
+            "source_session": "sess_3",
+            "created_at": _iso("2026-09-22"),
+        },
+        {
+            "id": "sk_1",
+            "snippet": "Vented about work deadlines",
+            "reason": "Day-to-day work chatter",
+            "session_date": "Jul 14",
+            "source_session": "sess_1",
+            "created_at": _iso("2026-07-14"),
+        },
+    ]
+
+    return state
+
+
+if __name__ == "__main__":
+    import agent
+
+    seeded = build_camille_state()
+    agent.save_state(seeded)
+    active_count = sum(1 for m in seeded["memories"] if m["status"] == "active")
+    resolved_count = sum(1 for m in seeded["memories"] if m["status"] != "active")
+    print(f"Seeded {agent.STATE_FILE}")
+    print(
+        f"  {active_count} active memories ({resolved_count} resolved), "
+        f"{len(seeded['sessions'])} sessions (active: {seeded['active_session_id']}), "
+        f"{len(seeded['episodes'])} open episodes, "
+        f"{len(seeded['skipped_memories'])} skipped items"
+    )

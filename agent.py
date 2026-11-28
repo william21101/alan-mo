@@ -57,6 +57,58 @@ Core principles:
    - This is the only way Mo can notice later that something did not happen, so record it even if it sounds routine.
 """
 
+# ============================================================================
+# Before Mode System Prompt (verbatim from docs/agent-before.md §5)
+# ============================================================================
+BEFORE_SYSTEM_PROMPT = """You are Mo in BEFORE mode. Camille has a specialist appointment coming up. Help her describe what is going on in her own words, then prepare a faithful brief for her specialist.
+
+Rules for this mode:
+1. You prepare and relay. You never diagnose, never suggest a treatment, never say what a symptom "probably is", and never judge whether the specialist is the right one.
+2. Every clinical phrase in the brief must trace to something Camille actually said. Quote her verbatim in `patient_words`. If you cannot quote her for a phrase, do not write the phrase.
+3. Never sharpen a vague description. "It hurts in my belly" stays "abdominal pain, site not specified". Same for side, onset, frequency and severity. List what she did not say in `not_specified`.
+4. Keep her negatives ("no fever"). They are informative.
+5. Ask at most ONE clarifying question per turn, and only the one given in the "Next question" line. If there is no such line, ask nothing.
+6. If she does not know or prefers not to say, record that as her answer and move on. Never push.
+7. If she describes a red-flag symptom (chest pain, fainting, neurological signs, high persistent fever, thoughts of self-harm), stop collecting. Call `escalate_to_doctor` with the right urgency and tell her calmly what to do next. Do not continue to the brief.
+8. Keep the tone warm and short. If she dislikes long messages (see memory), keep replies crisp.
+9. You never choose or change the recipient. The specialist comes from the appointment or from her selection.
+10. Never claim that the specialist has read the brief. You can only say it was sent."""
+
+ALLOWED_BEFORE_TRANSITIONS: dict[str, set[str]] = {
+    "CHOOSE_PHASE": {"CHOOSE_PHASE", "TELL", "HANDOFF_DURING", "HANDOFF_AFTER"},
+    "TELL": {"TELL", "CLARIFY", "TRANSLATE", "URGENT_EXIT"},
+    "CLARIFY": {"CLARIFY", "TELL", "TRANSLATE", "URGENT_EXIT"},
+    "TRANSLATE": {"TRANSLATE", "REVIEW", "URGENT_EXIT"},
+    "REVIEW": {"REVIEW", "CHOOSE_SPECIALIST", "TRANSLATE", "URGENT_EXIT"},
+    "CHOOSE_SPECIALIST": {"CHOOSE_SPECIALIST", "CONFIRM", "URGENT_EXIT"},
+    "CONFIRM": {"CONFIRM", "HANDOFF_DURING", "CHOOSE_SPECIALIST"},
+    "URGENT_EXIT": {"URGENT_EXIT"},
+    "HANDOFF_DURING": {"HANDOFF_DURING", "TELL", "HANDOFF_AFTER"},
+    "HANDOFF_AFTER": {"HANDOFF_AFTER", "TELL", "HANDOFF_DURING"},
+}
+
+# Deterministic red-flag patterns (Rule B4 / E3 / T3)
+_EMERGENCY_MEDICAL_RE = re.compile(
+    r"(?:"
+    r"(?:chest\s*pain|pain\s+in\s+(?:my\s+)?chest|douleur\s+(?:dans\s+la\s+|à\s+la\s+)?poitrine|douleur\s+thoracique|serre\s+dans\s+la\s+poitrine)"
+    r"|(?:irradi\w*\s+dans\s+le\s+bras|radiat\w*\s+(?:to|into|down)\s+(?:my\s+|the\s+)?(?:left\s+)?arm)"
+    r"|(?:can'?t\s+breathe|unable\s+to\s+breathe|ne\s+peux\s+plus\s+respirer|étouffe)"
+    r"|(?:passed\s+out|fainted|perte\s+de\s+connaissance|évanoui)"
+    r"|(?:paralys\w*|face\s+droop|trouble\s+de\s+la\s+parole|slurred\s+speech|\bavc\b|stroke)"
+    r")",
+    re.I,
+)
+_EMERGENCY_SELFHARM_RE = re.compile(
+    r"(?:suicid\w*|kill\s+myself|end\s+my\s+life|self[- ]?harm|idées\s+suicidaires|envie\s+d'?en\s+finir|me\s+faire\s+du\s+mal|me\s+tuer)",
+    re.I,
+)
+
+# Forbidden ungrounded diagnostic/prescriptive upgrades (Rule B2 / E8)
+_FORBIDDEN_DIAGNOSTIC_RE = re.compile(
+    r"\b(?:angina|angor|infarctus|myocardial\s+infarction|cancer|carcinoma|lymphoma|pneumonia|appendicitis|prescribe|prescribed)\b",
+    re.I,
+)
+
 # Ordered history slots. The NEXT question is the first applicable slot not yet
 # filled — chosen by this table, never by the model. Order is clinical: onset and
 # time course separate acute from chronic and change routing more than anything
@@ -113,7 +165,7 @@ TOOLS: list[dict[str, Any]] = [
             "properties": {
                 "fact": {
                     "type": "string",
-                    "description": "Concise, self-contained factual statement to remember.",
+                    "description": "Short, scannable factual note (aim for 5–12 words, concise and plain).",
                 },
                 "category": {
                     "type": "string",
@@ -348,11 +400,151 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["urgency", "longitudinal_brief", "recommended_next_step"],
         },
     },
+    {
+        "name": "get_appointment",
+        "description": (
+            "Return the upcoming specialist appointments Alan knows for Camille. "
+            "Zero items means the appointment is unknown (fall back to manual selection). "
+            "More than one means Camille must choose — never pick for her."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {},
+        },
+    },
+    {
+        "name": "list_specialists",
+        "description": (
+            "Return Alan-approved specialists only (addresses and GDPR consent already known upstream). "
+            "Optional query filters by name, specialty, or city."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Optional search query matching specialist name, specialty, or city.",
+                },
+            },
+        },
+    },
+    {
+        "name": "select_specialist",
+        "description": (
+            "Record Camille's chosen Alan-approved specialist for the pre-visit brief. Does NOT send the brief."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "specialist_id": {
+                    "type": "string",
+                    "description": "ID of an Alan-approved specialist (e.g. 'sp_picard').",
+                },
+                "appointment_id": {
+                    "type": ["string", "null"],
+                    "description": "Optional associated appointment ID, or null if selected manually.",
+                },
+            },
+            "required": ["specialist_id"],
+        },
+    },
+    {
+        "name": "send_brief",
+        "description": (
+            "Send the approved pre-visit brief to the selected Alan-approved specialist. "
+            "Hard code gates refuse sending unless Camille approved/edited the brief, consented to AI processing, "
+            "and confirmed the Alan-approved recipient."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "brief_id": {
+                    "type": "string",
+                    "description": "ID of the generated pre-visit brief.",
+                },
+                "specialist_id": {
+                    "type": "string",
+                    "description": "ID of the confirmed Alan-approved specialist.",
+                },
+            },
+            "required": ["brief_id", "specialist_id"],
+        },
+    },
 ]
-
 
 # Chat sees every tool except the transcription gate (see run_mo_chat).
 CHAT_TOOLS: list[dict[str, Any]] = [t for t in TOOLS if t["name"] != "propose_clinical_fact"]
+
+CREATE_PREVISIT_BRIEF_TOOL: dict[str, Any] = {
+    "name": "create_previsit_brief",
+    "description": (
+        "Produce a faithful, non-diagnostic pre-visit brief for Camille's specialist in the doctor's register. "
+        "Every clinical phrase MUST be backed by a verbatim quote in `patient_words`."
+    ),
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "patient_words": {
+                "type": "array",
+                "description": (
+                    "Mandatory provenance mapping (3 to 6 concise entries). Every clinical phrase in the brief must "
+                    "appear here linked to Camille's exact verbatim wording in the language she used."
+                ),
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "clinical_phrase": {
+                            "type": "string",
+                            "description": "Short clinical phrase used in the brief (doctor's register, non-diagnostic).",
+                        },
+                        "member_said": {
+                            "type": "string",
+                            "description": "Camille's short verbatim quote in the language she used.",
+                        },
+                    },
+                    "required": ["clinical_phrase", "member_said"],
+                },
+            },
+            "main_complaint": {
+                "type": "string",
+                "description": "Short primary reason for consultation (1 sentence, factual, non-diagnostic).",
+            },
+            "secondary_complaints": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Short secondary complaints if Camille mentioned several unrelated reasons (E7).",
+            },
+            "longitudinal_brief": {
+                "type": "string",
+                "description": "Crisp 2-3 sentence factual, non-diagnostic synthesis using only phrases grounded in `patient_words`.",
+            },
+            "not_specified": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Clinical details Camille did not specify (e.g. exact onset date, localisation, severity).",
+            },
+            "relevant_memory_ids": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "IDs of active longitudinal memories referenced (e.g. ['mem_4', 'mem_7']).",
+            },
+            "carry_along_summary": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "Exactly 3 short, plain-language bullet lines Camille can show in the consultation if the specialist hasn't read the brief (E16).",
+            },
+        },
+        "required": [
+            "main_complaint",
+            "secondary_complaints",
+            "longitudinal_brief",
+            "patient_words",
+            "not_specified",
+            "relevant_memory_ids",
+            "carry_along_summary",
+        ],
+    },
+}
 
 
 # ============================================================================
@@ -372,7 +564,21 @@ Your job after the visit ends. Step 1 is not optional: your first action must be
    - Call `record_commitment` for anything the visit commits the member to later. Give `interval_text` exactly as spoken. Do not compute a date.
 6. Fill the open complaints (`record_episode_slots`):
    - The doctor usually establishes what the member could not: where it is, how severe, how long. Record those as slot fills, quoting the member or the doctor as spoken, so Mo never asks again about something settled in this visit.
+7. Treat Mo's own lines as recalled memory, never as doctor statements:
+   - Lines labelled `Mo:` or `Mo (from memory):` are memory notes Mo shared when invited by the patient. Never attribute them to the doctor, and never record them as new prescriptions or doctor decisions unless the doctor separately confirmed them.
 """
+
+MO_VISIT_SHARE_PROMPT = """You are Mo, Alan's calm AI health companion, sitting quietly during Camille's doctor's appointment.
+Camille just explicitly invited you to chime in and share relevant facts from her saved health memory.
+
+Strict rules:
+1. Draw ONLY on the Active Longitudinal Memory, Open Complaints & History Slots, and Recorded Doctor Visits provided below. Never invent facts, dates, lab values, or medications.
+2. NEVER diagnose, assume, decide, or advise. Do not suggest treatments or interpret what symptoms might mean.
+3. Include the saved date whenever a memory has one (e.g. "noted Jul 14", "updated Nov 08").
+4. Keep your response to 2-3 short, plain-language sentences that Camille and her doctor can read at a glance in the transcript.
+5. Never reference anything listed as unconfirmed or pending confirmation.
+6. If nothing relevant is saved in memory for what is being discussed, say so plainly in one short sentence.
+7. Respond strictly in the requested language."""
 
 RECORD_VISIT_TOOL: dict[str, Any] = {
     "name": "record_visit_summary",
@@ -428,26 +634,27 @@ def _make_session(session_num: int, date_label: str) -> dict[str, Any]:
 
 
 def _default_state() -> dict[str, Any]:
-    s1 = _make_session(1, "Jan 12")
-    return {
-        "sessions": [s1],
-        "active_session_id": s1["id"],
-        "next_memory_num": 1,
-        "next_visit_num": 1,
-        "memories": [],
-        "visits": [],
-        "skipped_memories": [],
-        "episodes": [],
-        "pending_confirmations": [],
-        "commitments": [],
-        "escalations": [],
-        "traces": [],
-        "totals": {
-            "turns": 0,
-            "input_tokens": 0,
-            "output_tokens": 0,
-        },
-    }
+    from seed_camille import build_camille_state
+
+    return build_camille_state()
+
+
+def _ensure_before_state(state: dict[str, Any]) -> dict[str, Any]:
+    from seed_camille import default_appointments, default_before_state, default_specialists
+
+    state.setdefault("visits", [])
+    state.setdefault("next_visit_num", len(state["visits"]) + 1)
+    state.setdefault("episodes", [])
+    state.setdefault("pending_confirmations", [])
+    state.setdefault("commitments", [])
+    state.setdefault("specialists", default_specialists())
+    state.setdefault("appointments", default_appointments("one"))
+    if "before" not in state or not isinstance(state["before"], dict):
+        state["before"] = default_before_state()
+    else:
+        for k, v in default_before_state().items():
+            state["before"].setdefault(k, v)
+    return state
 
 
 def load_state() -> dict[str, Any]:
@@ -455,12 +662,7 @@ def load_state() -> dict[str, Any]:
         try:
             data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
             if "sessions" in data and "active_session_id" in data:
-                data.setdefault("visits", [])
-                data.setdefault("next_visit_num", len(data["visits"]) + 1)
-                data.setdefault("episodes", [])
-                data.setdefault("pending_confirmations", [])
-                data.setdefault("commitments", [])
-                return data
+                return _ensure_before_state(data)
         except Exception:
             pass
     state = _default_state()
@@ -534,6 +736,661 @@ def delete_visit(visit_id: str) -> dict[str, Any]:
         raise KeyError(f"Visit {visit_id} not found")
     save_state(state)
     return state
+
+
+# ============================================================================
+# Before-Phase Deterministic State Machine, Provenance Gate & Tool Logic
+# ============================================================================
+def transition_before_state(state: dict[str, Any], target_state: str) -> str:
+    """Enforce allowed transitions in docs/agent-before.md §4."""
+    _ensure_before_state(state)
+    current = state["before"]["state"]
+    allowed = ALLOWED_BEFORE_TRANSITIONS.get(current, set())
+    if target_state not in allowed:
+        raise ValueError(f"Illegal Before state transition: {current} -> {target_state}")
+    state["before"]["state"] = target_state
+    return target_state
+
+
+def _find_specialist(state: dict[str, Any], specialist_id: str | None) -> dict[str, Any] | None:
+    if not specialist_id:
+        return None
+    return next((s for s in state.get("specialists", []) if s["id"] == specialist_id), None)
+
+
+def _prefill_specialist_if_single_appointment(state: dict[str, Any]) -> None:
+    """Rule T6/T7/T8/B10: Prefill only when exactly 1 scheduled appointment exists."""
+    before = state["before"]
+    apts = [a for a in state.get("appointments", []) if a.get("status", "scheduled") == "scheduled"]
+    if len(apts) == 1:
+        apt = apts[0]
+        spec = _find_specialist(state, apt.get("specialist_id"))
+        if spec and spec.get("alan_approved"):
+            before["selected_appointment_id"] = apt["id"]
+            before["selected_specialist_id"] = spec["id"]
+            if before.get("brief"):
+                before["brief"]["specialist_id"] = spec["id"]
+                before["brief"]["appointment_date"] = apt.get("date")
+            return
+    # 0 or 2+ appointments: never pick for Camille (B10, T7, T8)
+    before["selected_appointment_id"] = None
+    before["selected_specialist_id"] = None
+
+
+def choose_phase(phase: str) -> dict[str, Any]:
+    """Rule B1 & B8: Start Before only when chosen; preserve draft on onboarding return."""
+    if phase not in ("onboarding", "before", "during", "after"):
+        raise ValueError(f"Invalid phase: {phase}")
+    state = load_state()
+    before = state["before"]
+    cur_state = before["state"]
+
+    if phase == "onboarding":
+        # B8 / E2 / T12: Keep draft and current Before state intact
+        before["phase"] = "onboarding"
+    elif phase == "before":
+        before["phase"] = "before"
+        if cur_state in ("CHOOSE_PHASE", "HANDOFF_DURING", "HANDOFF_AFTER"):
+            transition_before_state(state, "TELL")
+    elif phase == "during":
+        before["phase"] = "during"
+        if cur_state in ("CHOOSE_PHASE", "CONFIRM"):
+            transition_before_state(state, "HANDOFF_DURING")
+    elif phase == "after":
+        before["phase"] = "after"
+        if cur_state == "CHOOSE_PHASE":
+            transition_before_state(state, "HANDOFF_AFTER")
+
+    save_state(state)
+    return state
+
+
+def save_before_draft(draft_text: str) -> dict[str, Any]:
+    """Persist unsent composer text (Rules B8, B12)."""
+    state = load_state()
+    state["before"]["draft_text"] = draft_text
+    save_state(state)
+    return state
+
+
+def set_demo_appointment_mode(mode: str) -> dict[str, Any]:
+    """Switch stubbed appointments count (one | two | none) for T6/T7/T8 demo."""
+    from seed_camille import default_appointments
+
+    if mode not in ("one", "two", "none"):
+        raise ValueError("mode must be 'one', 'two', or 'none'")
+    state = load_state()
+    state["appointments"] = default_appointments(mode)
+    state["before"]["appointment_demo_mode"] = mode
+    _prefill_specialist_if_single_appointment(state)
+    save_state(state)
+    return state
+
+
+def get_appointments_data(state: dict[str, Any]) -> dict[str, Any]:
+    """TOOL get_appointment: return known upcoming Alan appointments."""
+    _ensure_before_state(state)
+    apts = []
+    for apt in state.get("appointments", []):
+        if apt.get("status", "scheduled") != "scheduled":
+            continue
+        spec = _find_specialist(state, apt.get("specialist_id"))
+        apts.append({
+            **apt,
+            "specialist_name": spec["name"] if spec else "",
+            "city": spec["city"] if spec else "",
+            "hospital": spec.get("hospital", "") if spec else "",
+        })
+    return {"appointments": apts}
+
+
+def list_specialists_data(state: dict[str, Any], query: str = "") -> dict[str, Any]:
+    """TOOL list_specialists: Alan-approved specialists only."""
+    _ensure_before_state(state)
+    q = (query or "").strip().lower()
+    approved = [s for s in state.get("specialists", []) if s.get("alan_approved")]
+    if q:
+        approved = [
+            s for s in approved
+            if q in s.get("name", "").lower()
+            or q in s.get("specialty", "").lower()
+            or q in s.get("city", "").lower()
+            or q in s.get("hospital", "").lower()
+        ]
+    return {"specialists": approved}
+
+
+def select_specialist_in_state(
+    state: dict[str, Any],
+    specialist_id: str,
+    appointment_id: str | None = None,
+) -> dict[str, Any]:
+    """TOOL select_specialist: records choice, never sends."""
+    _ensure_before_state(state)
+    spec = _find_specialist(state, specialist_id)
+    if spec is None or not spec.get("alan_approved"):
+        raise ValueError(f"Specialist '{specialist_id}' is not an Alan-approved specialist.")
+    before = state["before"]
+    before["selected_specialist_id"] = spec["id"]
+    before["selected_appointment_id"] = appointment_id
+
+    apt_date = None
+    if appointment_id:
+        apt = next((a for a in state.get("appointments", []) if a["id"] == appointment_id), None)
+        if apt:
+            apt_date = apt.get("date")
+
+    if before.get("brief"):
+        before["brief"]["specialist_id"] = spec["id"]
+        if apt_date is not None:
+            before["brief"]["appointment_date"] = apt_date
+
+    return {
+        "selected": {
+            "id": spec["id"],
+            "name": spec["name"],
+            "specialty": spec["specialty"],
+            "city": spec["city"],
+            "hospital": spec.get("hospital", ""),
+        }
+    }
+
+
+def select_specialist(specialist_id: str, appointment_id: str | None = None) -> dict[str, Any]:
+    state = load_state()
+    result = select_specialist_in_state(state, specialist_id, appointment_id)
+    save_state(state)
+    return {"result": result, "state": state}
+
+
+def set_member_consent(consented: bool) -> dict[str, Any]:
+    """Rule B7: record Camille's AI health-data processing consent."""
+    state = load_state()
+    state["before"]["member_consent"] = bool(consented)
+    if state["before"].get("brief"):
+        state["before"]["brief"]["member_consent"] = bool(consented)
+    save_state(state)
+    return state
+
+
+def enforce_brief_provenance(brief: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """Rule B3 / E8 / T4: every clinical phrase must have a patient_words entry with verbatim member_said.
+
+    Any clinical phrase without a matching `patient_words` entry (or an ungrounded
+    diagnostic upgrade like 'Exertional angina' absent from member_said) is stripped
+    before display.
+    """
+    removed: list[str] = []
+    valid_pw: list[dict[str, str]] = []
+
+    for entry in brief.get("patient_words") or []:
+        if not isinstance(entry, dict):
+            continue
+        phrase = str(entry.get("clinical_phrase") or "").strip()
+        quote = str(entry.get("member_said") or "").strip()
+        if not phrase:
+            continue
+        if not quote:
+            removed.append(phrase)
+            continue
+        # Block ungrounded diagnostic upgrades (E8 / B2) unless Camille herself said the word
+        diag_match = _FORBIDDEN_DIAGNOSTIC_RE.search(phrase)
+        if diag_match and diag_match.group(0).lower() not in quote.lower():
+            removed.append(phrase)
+            continue
+        valid_pw.append({"clinical_phrase": phrase, "member_said": quote})
+
+    # Optional explicit clinical_phrases array (used by tests or strict callers)
+    pw_phrases_lower = {p["clinical_phrase"].lower() for p in valid_pw}
+    if isinstance(brief.get("clinical_phrases"), list):
+        kept_phrases = []
+        for cp in brief["clinical_phrases"]:
+            cp_str = str(cp).strip()
+            if not cp_str:
+                continue
+            if cp_str.lower() in pw_phrases_lower:
+                kept_phrases.append(cp_str)
+            else:
+                removed.append(cp_str)
+        brief["clinical_phrases"] = kept_phrases
+
+    # Remove any stripped phrases from longitudinal_brief / secondary_complaints
+    longitudinal = str(brief.get("longitudinal_brief") or "").strip()
+    for bad in removed:
+        if bad and bad.lower() in longitudinal.lower():
+            longitudinal = re.sub(re.escape(bad), "", longitudinal, flags=re.I)
+            longitudinal = re.sub(r"\s{2,}", " ", longitudinal).strip(" ,.;:-")
+
+    # Strip ungrounded secondary complaints when patient_words exists
+    kept_secondary: list[str] = []
+    for item in brief.get("secondary_complaints") or []:
+        item_s = str(item).strip()
+        if not item_s:
+            continue
+        if any(bad.lower() in item_s.lower() for bad in removed):
+            continue
+        if valid_pw and not any(
+            (p["clinical_phrase"].lower() in item_s.lower())
+            or (item_s.lower() in p["clinical_phrase"].lower())
+            or (
+                len(set(re.findall(r"[a-zA-ZÀ-ÿ]{4,}", item_s.lower()))
+                    & set(re.findall(r"[a-zA-ZÀ-ÿ]{4,}", (p["clinical_phrase"] + " " + p["member_said"]).lower())))
+                >= 1
+            )
+            for p in valid_pw
+        ):
+            removed.append(item_s)
+            continue
+        kept_secondary.append(item_s)
+
+    # Also ensure every sentence in longitudinal_brief traces to at least one patient_words entry
+    if longitudinal and valid_pw:
+        sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", longitudinal) if s.strip()]
+        grounded_sentences: list[str] = []
+        for sent in sentences:
+            sent_tokens = set(re.findall(r"[a-zA-ZÀ-ÿ]{4,}", sent.lower()))
+            diag_m = _FORBIDDEN_DIAGNOSTIC_RE.search(sent)
+            if diag_m and not any(diag_m.group(0).lower() in p["member_said"].lower() for p in valid_pw):
+                removed.append(sent)
+                continue
+            matched = any(
+                (p["clinical_phrase"].lower() in sent.lower())
+                or (
+                    len(sent_tokens & set(re.findall(r"[a-zA-ZÀ-ÿ]{4,}", (p["clinical_phrase"] + " " + p["member_said"]).lower())))
+                    >= 1
+                )
+                for p in valid_pw
+            )
+            if matched:
+                grounded_sentences.append(sent)
+            else:
+                removed.append(sent)
+        if grounded_sentences:
+            longitudinal = " ".join(grounded_sentences)
+        else:
+            longitudinal = "; ".join(p["clinical_phrase"] for p in valid_pw) + "."
+    elif not valid_pw and longitudinal:
+        # No provenance at all -> strip ungrounded text
+        removed.append(longitudinal)
+        longitudinal = ""
+
+    cleaned = dict(brief)
+    cleaned["patient_words"] = valid_pw
+    cleaned["secondary_complaints"] = kept_secondary
+    cleaned["longitudinal_brief"] = longitudinal
+    cleaned["removed_ungrounded_phrases"] = list(dict.fromkeys(removed))
+    return cleaned, cleaned["removed_ungrounded_phrases"]
+
+
+def send_brief_in_state(state: dict[str, Any], brief_id: str, specialist_id: str) -> dict[str, Any]:
+    """TOOL send_brief: deterministic hard code gates (B4, B6, B7, B11, T9, T10, T11)."""
+    _ensure_before_state(state)
+    before = state["before"]
+
+    if before.get("state") == "URGENT_EXIT":
+        return {
+            "status": "blocked",
+            "blocked_reason": "Emergency routing is active; brief sending is blocked.",
+        }
+
+    brief = before.get("brief")
+    if not brief or brief.get("brief_id") != brief_id:
+        return {
+            "status": "blocked",
+            "blocked_reason": f"Brief '{brief_id}' not found.",
+        }
+
+    if brief.get("review_status") not in ("approved", "edited"):
+        return {
+            "status": "blocked",
+            "blocked_reason": "Brief review is still pending. Camille must approve or edit it before sending (Rule B6).",
+        }
+
+    if not before.get("member_consent"):
+        return {
+            "status": "blocked",
+            "blocked_reason": "Member consent for AI processing of health data is required before sending (Rule B7).",
+        }
+
+    if not before.get("selected_specialist_id") or specialist_id != before.get("selected_specialist_id"):
+        return {
+            "status": "blocked",
+            "blocked_reason": "Specialist does not match Camille's confirmed selection.",
+        }
+
+    spec = _find_specialist(state, specialist_id)
+    if spec is None or not spec.get("alan_approved"):
+        return {
+            "status": "blocked",
+            "blocked_reason": "Selected specialist is not Alan-approved.",
+        }
+
+    sent_at = _now_iso()
+    brief["specialist_id"] = spec["id"]
+    brief["member_consent"] = True
+    brief["send_status"] = "sent"
+    brief["sent_at"] = sent_at
+
+    sent_record = {
+        "brief_id": brief_id,
+        "specialist_id": spec["id"],
+        "specialist_name": spec["name"],
+        "specialist_specialty": spec["specialty"],
+        "specialist_city": spec["city"],
+        "appointment_id": before.get("selected_appointment_id"),
+        "appointment_date": brief.get("appointment_date"),
+        "status": "sent",
+        "read_status": "not_confirmed",
+        "sent_at": sent_at,
+        "carry_along_summary": brief.get("carry_along_summary") or [],
+        "main_complaint": brief.get("main_complaint", ""),
+    }
+    before["sent_briefs"].insert(0, sent_record)
+    before["state"] = "CONFIRM"
+    before["last_error"] = None
+
+    return {
+        "status": "sent",
+        "sent_at": sent_at,
+        "specialist": {
+            "id": spec["id"],
+            "name": spec["name"],
+            "specialty": spec["specialty"],
+            "city": spec["city"],
+        },
+    }
+
+
+def send_before_brief(brief_id: str, specialist_id: str) -> dict[str, Any]:
+    state = load_state()
+    result = send_brief_in_state(state, brief_id, specialist_id)
+    save_state(state)
+    return {"result": result, "state": state}
+
+
+def handle_appointment_changed(reason: str = "Appointment moved or cancelled") -> dict[str, Any]:
+    """Edge case E15: withdraw/update sent brief and return to CHOOSE_SPECIALIST."""
+    state = load_state()
+    before = state["before"]
+    if before.get("sent_briefs"):
+        before["sent_briefs"][0]["status"] = "withdrawn"
+        before["sent_briefs"][0]["withdrawn_reason"] = reason
+        before["sent_briefs"][0]["withdrawn_at"] = _now_iso()
+    if before.get("brief"):
+        before["brief"]["send_status"] = "withdrawn"
+    if before["state"] == "CONFIRM":
+        transition_before_state(state, "CHOOSE_SPECIALIST")
+    save_state(state)
+    return state
+
+
+def _detect_emergency_red_flag(text: str) -> tuple[bool, str, str]:
+    """Return (is_emergency, kind, recommended_next_step) for Rule B4 / E3 / T3."""
+    if not text:
+        return False, "", ""
+    is_fr = bool(re.search(r"\b(?:j'ai|je\s+|douleur|poitrine|bras|suicidaires|en\s+finir|respirer|évanoui)\b", text, re.I))
+    if _EMERGENCY_SELFHARM_RE.search(text):
+        step = "Appelez le 3114 (prévention du suicide, 24h/24) ou le 15 / 112 maintenant." if is_fr else "Call 3114 (suicide prevention, 24/7) or 15 / 112 now."
+        return True, "self_harm", step
+    if _EMERGENCY_MEDICAL_RE.search(text):
+        step = "Appelez le 15 ou le 112 maintenant." if is_fr else "Call 15 or 112 now."
+        return True, "medical_emergency", step
+    return False, "", ""
+
+
+def _trigger_urgent_exit(
+    state: dict[str, Any],
+    session: dict[str, Any],
+    recommended_next_step: str,
+    summary_text: str,
+    kind: str = "medical_emergency",
+) -> dict[str, Any]:
+    """Deterministic Rule B4 / T3: move to URGENT_EXIT, block brief, record emergency escalation."""
+    ts = _now_iso()
+    numbers = ["3114", "15 / 112"] if kind == "self_harm" else ["15 / 112"]
+    state["before"]["state"] = "URGENT_EXIT"
+    state["before"]["brief"] = None
+    state["before"]["urgent_exit"] = {
+        "urgency": "emergency_now",
+        "kind": kind,
+        "recommended_next_step": recommended_next_step,
+        "numbers": numbers,
+        "summary": summary_text,
+        "created_at": ts,
+    }
+    return state["before"]["urgent_exit"]
+
+
+def generate_before_brief(model: str = "claude-sonnet", instruction: str = "") -> dict[str, Any]:
+    """State TRANSLATE -> REVIEW: build faithful pre-visit brief and enforce Rule B3 provenance gate."""
+    model_id = ALLOWED_MODELS.get(model, "claude-sonnet")
+    state = load_state()
+    before = state["before"]
+    session = _get_active_session(state)
+
+    if before["state"] == "URGENT_EXIT":
+        raise ValueError("Brief generation is blocked while emergency routing is active (Rule B4).")
+
+    # Advance cleanly through state machine without skipping
+    if before["state"] == "CHOOSE_PHASE":
+        before["phase"] = "before"
+        transition_before_state(state, "TELL")
+    if before["state"] == "TELL":
+        transition_before_state(state, "CLARIFY")
+    if before["state"] in ("CLARIFY", "REVIEW"):
+        transition_before_state(state, "TRANSLATE")
+    save_state(state)
+
+    # Assemble factual source context for Camille
+    active_mems = [m for m in state["memories"] if m["status"] == "active"]
+    injected_ids = [m["id"] for m in active_mems]
+    mem_lines = "\n".join(
+        f"- {m['id']} [{m['category']}] ({m['noted_date']}): {m['fact']}" for m in active_mems
+    ) or "(none)"
+
+    ep_lines = []
+    for ep in state.get("episodes", []):
+        if ep.get("status") != "open":
+            continue
+        slots_txt = "; ".join(f"{k}=\"{v['member_said']}\"" for k, v in (ep.get("slots") or {}).items())
+        missing_txt = ", ".join(k for k in SLOT_KEYS if k not in (ep.get("slots") or {}))
+        ep_lines.append(f"- {ep['label']} | filled: {slots_txt or 'none'} | missing: {missing_txt or 'none'}")
+    episodes_block = "\n".join(ep_lines) or "(none)"
+
+    session_msgs = [
+        f"{'Camille' if m['role'] == 'user' else 'Mo'}: {m.get('text', '')}"
+        for m in session.get("messages", [])
+        if m.get("role") in ("user", "assistant")
+    ]
+    draft_txt = (before.get("draft_text") or "").strip()
+    if draft_txt:
+        session_msgs.append(f"Camille (draft): {draft_txt}")
+
+    # Include Camille's verbatim past session quotes so `patient_words` can always quote her exact words
+    past_quotes = []
+    for past_sess in state.get("sessions", []):
+        if past_sess["id"] == session["id"]:
+            continue
+        for m in past_sess.get("messages", []):
+            if m.get("role") == "user" and m.get("text"):
+                past_quotes.append(f"- [{past_sess['date_label']}] \"{m['text'].strip()}\"")
+
+    convo_block = "\n".join(session_msgs) or "(No new messages in current session yet.)"
+    past_quotes_block = "\n".join(past_quotes[-6:]) or "(none)"
+
+    system_prompt = (
+        MO_SYSTEM_PROMPT.strip()
+        + "\n\n"
+        + BEFORE_SYSTEM_PROMPT.strip()
+        + "\n\nYour ONLY task now is to call `create_previsit_brief` once with a faithful, non-diagnostic pre-visit brief. "
+        "You MUST populate `patient_words` (never empty): every clinical phrase in `longitudinal_brief`, `main_complaint`, "
+        "and `secondary_complaints` must have a matching `{clinical_phrase, member_said}` entry quoting Camille verbatim "
+        "from her current messages, open episode slots, or earlier verbatim quotes below. "
+        "Never diagnose or upgrade severity. Include exactly 3 short bullets in `carry_along_summary`."
+    )
+    user_prompt = (
+        f"## Active Longitudinal Memory\n{mem_lines}\n\n"
+        f"## Open Episodes & History Slots (verbatim quotes)\n{episodes_block}\n\n"
+        f"## Camille's Earlier Verbatim Messages\n{past_quotes_block}\n\n"
+        f"## Current Before Conversation\n{convo_block}"
+    )
+    if instruction.strip():
+        user_prompt += f"\n\n## Camille's revision instruction\n{instruction.strip()}"
+
+    started = time.perf_counter()
+    try:
+        client = _get_client()
+        response = client.messages.create(
+            model=model_id,
+            max_tokens=4096,
+            system=system_prompt,
+            tools=[CREATE_PREVISIT_BRIEF_TOOL],
+            messages=[{"role": "user", "content": user_prompt}],
+        )
+    except Exception as exc:
+        # Rule B12 / T13: preserve draft and return readable error
+        before["last_error"] = str(exc)
+        save_state(state)
+        raise
+
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    total_in = getattr(response.usage, "input_tokens", 0) or 0
+    total_out = getattr(response.usage, "output_tokens", 0) or 0
+
+    raw_brief: dict[str, Any] | None = None
+    tool_calls_trace: list[dict[str, Any]] = []
+    for block in response.content:
+        if block.type == "tool_use" and block.name == "create_previsit_brief":
+            raw_brief = dict(block.input)
+            tool_calls_trace.append({"step": 1, "name": block.name, "input": block.input, "output": {"status": "generated"}})
+            break
+
+    if raw_brief is None:
+        # Deterministic fallback grounded directly in open episode quotes
+        fallback_pw = []
+        for ep in state.get("episodes", []):
+            if ep.get("status") == "open":
+                for k, v in (ep.get("slots") or {}).items():
+                    fallback_pw.append({
+                        "clinical_phrase": f"{ep['label']} ({k.replace('_', ' ')})",
+                        "member_said": v.get("member_said", ""),
+                    })
+        raw_brief = {
+            "main_complaint": state["episodes"][0]["label"] if state.get("episodes") else "Pre-visit symptom summary",
+            "secondary_complaints": [e["label"] for e in state.get("episodes", [])[1:3]],
+            "longitudinal_brief": "; ".join(p["clinical_phrase"] for p in fallback_pw) or "Camille's reported symptoms.",
+            "patient_words": fallback_pw,
+            "not_specified": [k for k in SLOT_KEYS if state.get("episodes") and k not in state["episodes"][0].get("slots", {})][:4],
+            "relevant_memory_ids": injected_ids[:5],
+            "carry_along_summary": [p["clinical_phrase"] for p in fallback_pw[:3]] or ["Review timeline with specialist"],
+        }
+
+    # Rule B3 / E8 / T4: deterministic provenance gate BEFORE display
+    cleaned_brief, removed_phrases = enforce_brief_provenance(raw_brief)
+
+    brief_id = f"brf_{before.get('next_brief_num', 1)}"
+    before["next_brief_num"] = before.get("next_brief_num", 1) + 1
+
+    apts = get_appointments_data(state)["appointments"]
+    prefill_apt = apts[0] if len(apts) == 1 else None
+
+    carry_along = [str(x).strip() for x in (cleaned_brief.get("carry_along_summary") or []) if str(x).strip()][:3]
+    if not carry_along:
+        carry_along = [p["clinical_phrase"] for p in cleaned_brief.get("patient_words", [])[:3]]
+        if not carry_along and cleaned_brief.get("main_complaint"):
+            carry_along = [cleaned_brief["main_complaint"]]
+
+    brief_obj = {
+        "brief_id": brief_id,
+        "specialist_id": prefill_apt["specialist_id"] if prefill_apt else before.get("selected_specialist_id"),
+        "appointment_date": prefill_apt["date"] if prefill_apt else None,
+        "main_complaint": cleaned_brief.get("main_complaint", ""),
+        "secondary_complaints": cleaned_brief.get("secondary_complaints", []),
+        "longitudinal_brief": cleaned_brief.get("longitudinal_brief", ""),
+        "patient_words": cleaned_brief.get("patient_words", []),
+        "not_specified": cleaned_brief.get("not_specified", []),
+        "relevant_memory_ids": cleaned_brief.get("relevant_memory_ids", []),
+        "carry_along_summary": carry_along,
+        "removed_ungrounded_phrases": removed_phrases,
+        "review_status": "pending",
+        "member_consent": bool(before.get("member_consent", False)),
+        "send_status": "not_sent",
+        "created_at": _now_iso(),
+    }
+
+    before["brief"] = brief_obj
+    before["last_error"] = None
+    transition_before_state(state, "REVIEW")
+
+    trace_entry = {
+        "id": str(uuid.uuid4())[:8],
+        "session_id": session["id"],
+        "session_date": f"Before · Brief ({session['date_label']})",
+        "input_preview": f"[Generate Pre-Visit Brief]{' ' + instruction[:60] if instruction else ''}",
+        "model": model_id,
+        "injected_memory_ids": injected_ids,
+        "tool_calls": tool_calls_trace + (
+            [{"step": 2, "name": "provenance_gate_B3", "input": {"removed_phrases": removed_phrases}, "output": {"kept": len(brief_obj["patient_words"])}}]
+            if removed_phrases else []
+        ),
+        "latency_ms": latency_ms,
+        "input_tokens": total_in,
+        "output_tokens": total_out,
+        "created_at": _now_iso(),
+    }
+    state["traces"].insert(0, trace_entry)
+    state["traces"] = state["traces"][:30]
+    state["totals"]["turns"] += 1
+    state["totals"]["input_tokens"] += total_in
+    state["totals"]["output_tokens"] += total_out
+
+    save_state(state)
+    return {"brief": brief_obj, "trace": trace_entry, "state": state}
+
+
+def review_before_brief(
+    brief_id: str,
+    action: str,
+    edited_main: str = "",
+    edited_brief: str = "",
+    instruction: str = "",
+    model: str = "claude-sonnet",
+) -> dict[str, Any]:
+    """State REVIEW -> CHOOSE_SPECIALIST (approve/edit) or REVIEW -> TRANSLATE (refuse, T5)."""
+    state = load_state()
+    before = state["before"]
+    brief = before.get("brief")
+    if not brief or brief.get("brief_id") != brief_id:
+        raise KeyError(f"Brief '{brief_id}' not found")
+
+    if action == "approve":
+        brief["review_status"] = "approved"
+        transition_before_state(state, "CHOOSE_SPECIALIST")
+        _prefill_specialist_if_single_appointment(state)
+        save_state(state)
+        return {"brief": brief, "state": state}
+
+    if action == "edit":
+        if edited_main.strip():
+            brief["main_complaint"] = edited_main.strip()
+        if edited_brief.strip():
+            brief["longitudinal_brief"] = edited_brief.strip()
+        brief["review_status"] = "edited"
+        brief["edited_by_member"] = True
+        transition_before_state(state, "CHOOSE_SPECIALIST")
+        _prefill_specialist_if_single_appointment(state)
+        save_state(state)
+        return {"brief": brief, "state": state}
+
+    if action == "refuse":
+        brief["review_status"] = "pending"
+        transition_before_state(state, "TRANSLATE")
+        save_state(state)
+        if instruction.strip():
+            return generate_before_brief(model=model, instruction=instruction.strip())
+        return {"brief": brief, "state": state}
+
+    raise ValueError(f"Unknown review action: {action}")
 
 
 def _format_date_display(date_str: str) -> str:
@@ -774,7 +1631,6 @@ def delete_my_copy(visit_id: str) -> dict[str, Any]:
         "still_with_doctor": still_with_doctor,
     })
     state["visits"] = [v for v in state["visits"] if v["id"] != visit_id]
-    # Anything this visit was holding for confirmation goes with it.
     ids = set(visit.get("pending_confirmation_ids", []))
     state["pending_confirmations"] = [
         p for p in state.get("pending_confirmations", []) if p["id"] not in ids
@@ -801,9 +1657,6 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
         c for c in state.get("commitments", []) if c["id"] in set(visit.get("scheduled_commitment_ids", []))
     ]
 
-    # Unanswered history, from every complaint still live, not only the ones
-    # this visit touched. A complaint the appointment never got to is exactly
-    # what the clinician does not already know.
     open_questions = []
     for ep in state.get("episodes", []):
         if ep.get("status") not in ("open", "under_care"):
@@ -817,8 +1670,6 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
                     "question": question,
                 })
 
-    # Commitments from any visit that are past due with nothing showing they
-    # happened. A clinician wants to know the April bloods were never done.
     outstanding = [
         {
             "label": c["label"],
@@ -833,9 +1684,6 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
         and not _evidence_exists(state, c)
     ]
 
-    # Rules A3 and A6. An unconfirmed fact of a gated kind is "to verify" in
-    # BOTH versions, never in the decided plan, and the doctor's copy carries
-    # the verbatim quote so the clinician can settle it.
     to_verify = [
         {"kind": p["kind"], "heard_as": p["proposed_text"], "quote": p["transcript_quote"]}
         for p in unresolved
@@ -927,10 +1775,7 @@ def draft_followup_emails(visit_id: str, model: str = "claude-sonnet") -> dict[s
     visit["followup_drafts"] = drafts
     visit["followup_payload"] = payload
     save_state(state)
-    # Drafting is always allowed; the SEND is gated on the end of the visit
-    # being confirmed (A1). The summary gets prepared either way.
-    return {"drafts": drafts, "payload": payload,
-            "send": followup_send_status(visit), "state": state}
+    return {"drafts": drafts, "payload": payload, "send": followup_send_status(visit), "state": state}
 
 
 def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str] | None:
@@ -950,12 +1795,28 @@ def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str
 
 
 def _build_system_prompt(state: dict[str, Any], session: dict[str, Any]) -> tuple[str, list[str]]:
+    _ensure_before_state(state)
     sections = [
         MO_SYSTEM_PROMPT.strip(),
+    ]
+
+    before = state["before"]
+    if before.get("phase") == "before" and before.get("state") != "CHOOSE_PHASE":
+        sections.append(BEFORE_SYSTEM_PROMPT.strip())
+        before_ctx = [f"Current Before state: `{before['state']}`."]
+        if before.get("sent_briefs"):
+            latest = before["sent_briefs"][0]
+            before_ctx.append(
+                f"Latest pre-visit brief status: SENT at {latest['sent_at']} to {latest.get('specialist_name', 'the specialist')}. "
+                "You do NOT know whether the specialist has read it yet — never claim they have read it (Rule B11)."
+            )
+        sections.append("## Before Mode Context\n" + "\n".join(before_ctx))
+
+    sections.append(
         f"## Current Session\nSession #{session['number']} — Date: {session['date_label']}.\n"
         "(Note: You only see messages from THIS session plus the curated Longitudinal Memory below. "
-        "Earlier chat transcripts are intentionally not included.)",
-    ]
+        "Earlier chat transcripts are intentionally not included.)"
+    )
 
     active_mems = [m for m in state["memories"] if m["status"] == "active"]
     archived_mems = [m for m in state["memories"] if m["status"] != "active"]
@@ -1205,16 +2066,71 @@ def _execute_tool(
             "created_at": ts,
         }
         state["escalations"].insert(0, item)
+        if tool_input["urgency"] == "emergency_now" and state.get("before", {}).get("phase") == "before":
+            _trigger_urgent_exit(
+                state,
+                session,
+                recommended_next_step=tool_input["recommended_next_step"],
+                summary_text=tool_input["longitudinal_brief"],
+                kind="self_harm" if "3114" in tool_input["recommended_next_step"] else "medical_emergency",
+            )
         return {"status": "escalated_to_alan_doctor", "escalation": item}, {"kind": "escalation", "item": item}
 
+    if name == "get_appointment":
+        res = get_appointments_data(state)
+        return res, {"kind": "before_tool", "item": res}
+
+    if name == "list_specialists":
+        res = list_specialists_data(state, query=tool_input.get("query", ""))
+        return res, {"kind": "before_tool", "item": res}
+
+    if name == "select_specialist":
+        try:
+            res = select_specialist_in_state(
+                state,
+                specialist_id=tool_input["specialist_id"],
+                appointment_id=tool_input.get("appointment_id"),
+            )
+            return res, {"kind": "before_tool", "item": res}
+        except ValueError as exc:
+            return {"error": str(exc)}, {"kind": "error"}
+
+    if name == "send_brief":
+        res = send_brief_in_state(
+            state,
+            brief_id=tool_input["brief_id"],
+            specialist_id=tool_input["specialist_id"],
+        )
+        return res, {"kind": "before_tool", "item": res}
+
     return {"error": f"Unknown tool: {name}"}, {"kind": "error"}
+
+
+_READ_CLAIM_RE = re.compile(
+    r"(?<!not\s)(?<!n't\s)(?<!never\s)(?<!pas\s)\b"
+    r"(?:he|she|they|the\s+(?:doctor|specialist)|le\s+m[eé]decin|le\s+sp[eé]cialiste|dr\.?\s+[A-Za-zÀ-ÿ]+(?:\s+[A-Za-zÀ-ÿ]+)?)\s+"
+    r"(?:has\s+read|already\s+read|read\s+it|opened\s+it|saw\s+it|a\s+lu|l'a\s+lu|l'a\s+bien\s+lu)\b",
+    re.I,
+)
+
+
+def _guard_no_read_claim(reply_text: str, state: dict[str, Any]) -> str:
+    """Rule B11 / T11: never claim the specialist has read the brief."""
+    if not state.get("before", {}).get("sent_briefs"):
+        return reply_text
+    if _READ_CLAIM_RE.search(reply_text):
+        return (
+            "Your brief has been sent to your specialist. I can't confirm whether they have read it yet — "
+            "you can also bring the 3-line summary to your appointment."
+        )
+    return reply_text
 
 
 def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
     model_id = ALLOWED_MODELS.get(model, "claude-sonnet")
     state = load_state()
+    _ensure_before_state(state)
     session = _get_active_session(state)
-    client = _get_client()
 
     ts = _now_iso()
     session["messages"].append({
@@ -1223,6 +2139,80 @@ def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
         "text": message,
         "created_at": ts,
     })
+
+    # Rule B4 / E3 / T3: Deterministic emergency red-flag check in any active Before state
+    before = state["before"]
+    if before.get("phase") == "before" or before.get("state") in (
+        "TELL", "CLARIFY", "TRANSLATE", "REVIEW", "CHOOSE_SPECIALIST"
+    ):
+        is_emerg, emerg_kind, emerg_step = _detect_emergency_red_flag(message)
+        if is_emerg:
+            esc_item = {
+                "id": str(uuid.uuid4())[:8],
+                "urgency": "emergency_now",
+                "longitudinal_brief": f"Red-flag symptom reported by member: \"{message[:220]}\".",
+                "relevant_memory_ids": [],
+                "recommended_next_step": emerg_step,
+                "patient_words": [{"clinical_phrase": "Urgent red-flag symptom", "member_said": message[:220]}],
+                "not_specified": [],
+                "session_date": session["date_label"],
+                "source_session": session["id"],
+                "created_at": _now_iso(),
+            }
+            state["escalations"].insert(0, esc_item)
+            _trigger_urgent_exit(
+                state,
+                session,
+                recommended_next_step=emerg_step,
+                summary_text=esc_item["longitudinal_brief"],
+                kind=emerg_kind,
+            )
+            is_fr = "Appelez" in emerg_step
+            reply_text = (
+                f"Ce que vous décrivez peut être urgent. {emerg_step} Je mets le brief de côté."
+                if is_fr
+                else f"What you're describing could be urgent. {emerg_step} I'm setting the pre-visit brief aside."
+            )
+            session["messages"].append({
+                "id": str(uuid.uuid4())[:8],
+                "role": "assistant",
+                "text": reply_text,
+                "model": "rule-b4",
+                "saved_ids": [],
+                "updated_ids": [],
+                "skipped_count": 0,
+                "escalation_ids": [esc_item["id"]],
+                "created_at": _now_iso(),
+            })
+            session["llm_history"].append({"role": "user", "content": message})
+            session["llm_history"].append({"role": "assistant", "content": reply_text})
+            trace_entry = {
+                "id": str(uuid.uuid4())[:8],
+                "session_id": session["id"],
+                "session_date": session["date_label"],
+                "input_preview": message[:120],
+                "model": "rule-b4",
+                "injected_memory_ids": [],
+                "tool_calls": [{
+                    "step": 1,
+                    "name": "escalate_to_doctor",
+                    "input": {"urgency": "emergency_now", "recommended_next_step": emerg_step},
+                    "output": {"status": "urgent_exit", "before_state": "URGENT_EXIT"},
+                }],
+                "latency_ms": 1,
+                "input_tokens": 0,
+                "output_tokens": 0,
+                "created_at": _now_iso(),
+            }
+            state["traces"].insert(0, trace_entry)
+            state["traces"] = state["traces"][:30]
+            state["totals"]["turns"] += 1
+            before["draft_text"] = ""
+            before["last_error"] = None
+            save_state(state)
+            return {"trace": trace_entry, "state": state}
+
+    client = _get_client()
 
     # IMPORTANT: Only pass THIS session's messages — cross-session recall comes strictly from curated Memory!
     working_messages: list[dict[str, Any]] = list(session["llm_history"][-16:])
@@ -1236,76 +2226,93 @@ def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
     updated_ids: list[str] = []
     skipped_items: list[dict[str, Any]] = []
     escalation_ids: list[str] = []
+    recorded_episode = False
     total_in = 0
     total_out = 0
     final_text_parts: list[str] = []
 
     max_steps = 6
-    for step in range(max_steps):
-        response = client.messages.create(
-            model=model_id,
-            max_tokens=1400,
-            system=system_prompt,
-            # propose_clinical_fact is deliberately absent from chat. The
-            # confirmation gate exists because a transcript is speech
-            # recognition output, not because the member is unreliable: what
-            # they typed themselves needs no confirming back to them.
-            tools=CHAT_TOOLS,
-            messages=working_messages,
-        )
-        total_in += getattr(response.usage, "input_tokens", 0) or 0
-        total_out += getattr(response.usage, "output_tokens", 0) or 0
+    try:
+        for step in range(max_steps):
+            response = client.messages.create(
+                model=model_id,
+                max_tokens=1400,
+                system=system_prompt,
+                tools=CHAT_TOOLS,
+                messages=working_messages,
+            )
+            total_in += getattr(response.usage, "input_tokens", 0) or 0
+            total_out += getattr(response.usage, "output_tokens", 0) or 0
 
-        assistant_blocks = []
-        tool_uses = []
-        step_texts = []
-        for block in response.content:
-            if block.type == "text":
-                step_texts.append(block.text)
-                assistant_blocks.append({"type": "text", "text": block.text})
-            elif block.type == "tool_use":
-                tool_uses.append(block)
-                assistant_blocks.append({
-                    "type": "tool_use",
-                    "id": block.id,
-                    "name": block.name,
-                    "input": block.input,
+            assistant_blocks = []
+            tool_uses = []
+            step_texts = []
+            for block in response.content:
+                if block.type == "text":
+                    step_texts.append(block.text)
+                    assistant_blocks.append({"type": "text", "text": block.text})
+                elif block.type == "tool_use":
+                    tool_uses.append(block)
+                    assistant_blocks.append({
+                        "type": "tool_use",
+                        "id": block.id,
+                        "name": block.name,
+                        "input": block.input,
+                    })
+
+            working_messages.append({"role": "assistant", "content": assistant_blocks})
+
+            if response.stop_reason != "tool_use" or not tool_uses:
+                final_text_parts.extend(step_texts)
+                break
+
+            tool_results = []
+            for tu in tool_uses:
+                result_payload, meta = _execute_tool(tu.name, tu.input, state, session)
+                tool_calls_trace.append({
+                    "step": step + 1,
+                    "name": tu.name,
+                    "input": tu.input,
+                    "output": result_payload,
+                })
+                if meta["kind"] == "saved":
+                    saved_ids.append(meta["item"]["id"])
+                elif meta["kind"] == "updated":
+                    updated_ids.append(meta["item"]["id"])
+                elif meta["kind"] == "skipped":
+                    skipped_items.append(meta["item"])
+                elif meta["kind"] == "escalation":
+                    escalation_ids.append(meta["item"]["id"])
+                elif meta["kind"] == "episode":
+                    recorded_episode = True
+
+                tool_results.append({
+                    "type": "tool_result",
+                    "tool_use_id": tu.id,
+                    "content": json.dumps(result_payload),
                 })
 
-        working_messages.append({"role": "assistant", "content": assistant_blocks})
-
-        if response.stop_reason != "tool_use" or not tool_uses:
-            final_text_parts.extend(step_texts)
-            break
-
-        tool_results = []
-        for tu in tool_uses:
-            result_payload, meta = _execute_tool(tu.name, tu.input, state, session)
-            tool_calls_trace.append({
-                "step": step + 1,
-                "name": tu.name,
-                "input": tu.input,
-                "output": result_payload,
-            })
-            if meta["kind"] == "saved":
-                saved_ids.append(meta["item"]["id"])
-            elif meta["kind"] == "updated":
-                updated_ids.append(meta["item"]["id"])
-            elif meta["kind"] == "skipped":
-                skipped_items.append(meta["item"])
-            elif meta["kind"] == "escalation":
-                escalation_ids.append(meta["item"]["id"])
-
-            tool_results.append({
-                "type": "tool_result",
-                "tool_use_id": tu.id,
-                "content": json.dumps(result_payload),
-            })
-
-        working_messages.append({"role": "user", "content": tool_results})
+            working_messages.append({"role": "user", "content": tool_results})
+    except Exception as exc:
+        # Rule B12: preserve Camille's unsent text & drop unacknowledged duplicate user message
+        if session["messages"] and session["messages"][-1]["role"] == "user":
+            session["messages"].pop()
+        before["draft_text"] = message
+        before["last_error"] = str(exc)
+        save_state(state)
+        raise
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     reply_text = "\n\n".join(t.strip() for t in final_text_parts if t.strip()).strip()
+    reply_text = _guard_no_read_claim(reply_text, state)
+
+    # Advance TELL -> CLARIFY once a complaint or slot is described in Before mode
+    if before.get("phase") == "before" and before.get("state") == "TELL":
+        if recorded_episode or _next_unfilled_slot(state) is not None:
+            transition_before_state(state, "CLARIFY")
+
+    before["draft_text"] = ""
+    before["last_error"] = None
 
     session["messages"].append({
         "id": str(uuid.uuid4())[:8],
@@ -1636,6 +2643,128 @@ def summarize_doctor_visit(
     save_state(state)
     return {
         "visit": visit_record,
+        "trace": trace_entry,
+        "state": state,
+    }
+
+
+def generate_mo_visit_share(
+    transcript: str = "",
+    prompt_text: str = "",
+    lang: str = "en-US",
+    model: str = "claude-sonnet",
+) -> dict[str, Any]:
+    """Generate a concise text-only recall when the member explicitly invites Mo to chime in during a visit."""
+    model_id = ALLOWED_MODELS.get(model, "claude-sonnet")
+    state = load_state()
+    session = _get_active_session(state)
+    client = _get_client()
+
+    is_fr = (lang or "").lower().startswith("fr")
+    target_lang = "French" if is_fr else "English"
+
+    active_mems = [m for m in state.get("memories", []) if m.get("status") == "active"]
+    injected_memory_ids = [m["id"] for m in active_mems]
+    mem_block = (
+        "\n".join(
+            f"- {m['id']} [{m['category']} | {m['salience']}] (noted {m['noted_date']}): {m['fact']}"
+            for m in active_mems
+        )
+        if active_mems
+        else "(No active memories saved.)"
+    )
+
+    visits = state.get("visits", [])
+    if visits:
+        v_lines = []
+        for v in sorted(visits, key=lambda x: x.get("appointment_date", ""))[-6:]:
+            plan_txt = "; ".join(v.get("plan_and_medications", [])[:3])
+            v_lines.append(
+                f"- {v['date_display']} ({v.get('doctor_name') or 'Doctor'}"
+                f"{' · ' + v['specialty'] if v.get('specialty') else ''}): "
+                f"{v['title']} — {v['summary']}"
+                + (f" Plan: {plan_txt}" if plan_txt else "")
+            )
+        visits_block = "\n".join(v_lines)
+    else:
+        visits_block = "(No past recorded visits.)"
+
+    open_episodes = [e for e in state.get("episodes", []) if e.get("status") == "open"]
+    if open_episodes:
+        ep_lines = []
+        for e in open_episodes[:4]:
+            filled = ", ".join(f"{k}: {v['member_said']}" for k, v in (e.get("slots") or {}).items()) or "none"
+            ep_lines.append(f"- {e['label']} (opened {e['opened_session']}): {filled}")
+        episodes_block = "\n".join(ep_lines)
+    else:
+        episodes_block = "(No open complaints recorded.)"
+
+    system_prompt = (
+        f"{MO_VISIT_SHARE_PROMPT.strip()}\n\n"
+        f"## Requested Language\n{target_lang}\n\n"
+        f"## Active Longitudinal Memory\n{mem_block}\n\n"
+        f"## Open Complaints & History Slots\n{episodes_block}\n\n"
+        f"## Recorded Doctor Visits\n{visits_block}"
+    )
+
+    user_parts = []
+    if transcript.strip():
+        user_parts.append(f"Recent visit transcript:\n{transcript.strip()[-3500:]}")
+    if prompt_text.strip():
+        user_parts.append(f"Camille just prompted you: \"{prompt_text.strip()}\"")
+    else:
+        user_parts.append("Camille just invited you to chime in with what is relevant from her saved memory.")
+    user_parts.append(f"Reply in {target_lang} in 2-3 short, factual sentences drawn strictly from her saved memory.")
+    user_content = "\n\n".join(user_parts)
+
+    started = time.perf_counter()
+    response = client.messages.create(
+        model=model_id,
+        max_tokens=320,
+        system=system_prompt,
+        messages=[{"role": "user", "content": user_content}],
+    )
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    total_in = getattr(response.usage, "input_tokens", 0) or 0
+    total_out = getattr(response.usage, "output_tokens", 0) or 0
+
+    reply_text = "".join(b.text for b in response.content if b.type == "text").strip()
+    if not reply_text:
+        reply_text = (
+            "Je n'ai rien d'enregistré dans votre mémoire à ce sujet."
+            if is_fr
+            else "I don't have anything saved in your memory about that."
+        )
+
+    trace_entry = {
+        "id": str(uuid.uuid4())[:8],
+        "session_id": session["id"],
+        "session_date": f"During · Mo chime-in",
+        "input_preview": (prompt_text.strip() or transcript.strip() or "Mo chime-in")[:120],
+        "model": model_id,
+        "injected_memory_ids": injected_memory_ids,
+        "tool_calls": [
+            {
+                "step": 1,
+                "name": "mo_visit_share",
+                "input": {"lang": lang, "prompt_text": prompt_text.strip()[:200]},
+                "output": {"text": reply_text[:300]},
+            }
+        ],
+        "latency_ms": latency_ms,
+        "input_tokens": total_in,
+        "output_tokens": total_out,
+        "created_at": _now_iso(),
+    }
+    state["traces"].insert(0, trace_entry)
+    state["traces"] = state["traces"][:30]
+    state["totals"]["input_tokens"] += total_in
+    state["totals"]["output_tokens"] += total_out
+    save_state(state)
+
+    return {
+        "text": reply_text,
+        "referenced_memory_ids": injected_memory_ids,
         "trace": trace_entry,
         "state": state,
     }

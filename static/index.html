@@ -3,38 +3,53 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Mo" />
-  <meta name="theme-color" content="#fbfaf8" />
-  <title>Mo — iOS Demo</title>
+  <meta name="theme-color" content="#F5F8FE" />
+  <title>Mo — Alan Health Companion</title>
   <link rel="manifest" href="/static/manifest.json" />
   <link rel="icon" href="/static/mo-avatar.png" type="image/png" />
   <link rel="apple-touch-icon" href="/static/mo-avatar.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
-      --ios-bg: #fbfaf8;
+      /* Alan Design System tokens measured from screens/01–06 */
+      --alan-primary: #5B5BE6;
+      --alan-primary-top: #7D84F7;
+      --alan-primary-bot: #5F5EF3;
+      --alan-text-strong: #1F2340;
+      --alan-text-muted: #6E7491;
+      --alan-text-soft: #8A8FB0;
+      --alan-bg-chat: #F5F8FE;
+      --alan-bg-sheet: #F5F8FD;
+      --alan-card-blue: #EBF4FF;
+      --alan-card-lav: #F0F3FE;
+      --alan-alert-bg: #FEF3E5;
+      --alan-alert-icon: #EE6C3A;
+      --alan-dot-red: #ED4E4E;
+      --alan-border: #E8ECF8;
     }
+
     html, body {
       height: 100%;
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", sans-serif;
       -webkit-font-smoothing: antialiased;
-      background: radial-gradient(circle at 50% 0%, #f3f1ec 0%, #e9e6df 100%);
-      color: #18181b;
+      background: radial-gradient(circle at 50% 0%, #EEF2FF 0%, #E5EAF8 100%);
+      color: var(--alan-text-strong);
     }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
 
-    /* Desktop iPhone 16 Pro Titanium Bezel (exact 393x852 inner screen, scaled proportionally to fit viewport) */
+    /* Desktop iPhone 16 Pro Shell (393x852 inner screen) */
     .iphone-stage {
       height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 14px 16px;
-      gap: 12px;
+      padding: 12px 16px;
+      gap: 10px;
       overflow: hidden;
     }
     .iphone-scale-box {
@@ -55,12 +70,11 @@
       padding: 11px;
       background: linear-gradient(145deg, #3a3a3f 0%, #1c1c1f 45%, #2e2e33 100%);
       box-shadow:
-        0 30px 70px -15px rgba(24, 24, 27, 0.35),
-        0 10px 25px -8px rgba(24, 24, 27, 0.2),
+        0 30px 70px -15px rgba(31, 35, 64, 0.28),
+        0 10px 25px -8px rgba(31, 35, 64, 0.14),
         inset 0 0 0 1.5px rgba(255, 255, 255, 0.18),
         inset 0 0 0 3px #09090b;
     }
-    /* Titanium hardware side buttons */
     .iphone-frame::before {
       content: "";
       position: absolute;
@@ -88,10 +102,96 @@
       width: 100%;
       height: 100%;
       border-radius: 44px;
-      background: var(--ios-bg);
+      background: #FFFFFF;
       overflow: hidden;
       display: flex;
       flex-direction: column;
+    }
+
+    /* Alan Tab Gradient Surfaces (§3.2) */
+    .alan-bg-sky   { background: linear-gradient(180deg, #DAEAFF 0%, #E5F1FF 52%, #FFFFFF 100%); }
+    .alan-bg-peach { background: linear-gradient(180deg, #FFEAD6 0%, #FEEBD7 48%, #FFFFFF 100%); }
+    .alan-bg-lav   { background: linear-gradient(180deg, #E1E5FE 0%, #EEF0FF 48%, #FFFFFF 100%); }
+    .alan-bg-chat  { background: var(--alan-bg-chat); }
+
+    /* Alan Buttons (§5) */
+    .alan-btn-primary {
+      background: linear-gradient(180deg, var(--alan-primary-top) 0%, var(--alan-primary-bot) 100%);
+      color: #FFFFFF;
+      border-radius: 9999px;
+      font-weight: 600;
+      transition: transform 150ms ease, filter 150ms ease, opacity 150ms ease;
+      box-shadow: 0 4px 14px rgba(91, 91, 230, 0.22);
+    }
+    .alan-btn-primary:hover:not(:disabled) { filter: brightness(1.04); }
+    .alan-btn-primary:active:not(:disabled) { transform: scale(0.98); }
+    .alan-btn-primary:disabled { opacity: 0.42; cursor: not-allowed; }
+
+    .alan-btn-secondary {
+      background: #FFFFFF;
+      color: var(--alan-primary);
+      border-radius: 9999px;
+      font-weight: 600;
+      border: 1px solid var(--alan-border);
+      box-shadow: 0 2px 8px rgba(31, 35, 64, 0.035);
+      transition: background 150ms ease, border-color 150ms ease;
+    }
+    .alan-btn-secondary:hover:not(:disabled) { background: #F7F8FF; border-color: #D2D8FA; }
+
+    .alan-icon-btn {
+      background: rgba(255, 255, 255, 0.92);
+      color: var(--alan-text-strong);
+      border: 1px solid rgba(232, 236, 248, 0.95);
+      box-shadow: 0 2px 8px rgba(31, 35, 64, 0.05);
+      transition: background 150ms ease;
+    }
+    .alan-icon-btn:hover { background: #FFFFFF; }
+
+    /* Alan Cards (§4) */
+    .alan-card {
+      background: #FFFFFF;
+      border-radius: 24px;
+      border: 1px solid var(--alan-border);
+      box-shadow: 0 3px 16px rgba(31, 35, 64, 0.04);
+    }
+    .alan-card-blue {
+      background: var(--alan-card-blue);
+      border-radius: 24px;
+      border: 1px solid #DDECFD;
+    }
+    .alan-card-alert {
+      background: var(--alan-alert-bg);
+      border-radius: 24px;
+      border: 1px solid #F9DEC2;
+    }
+    .alan-card-lav {
+      background: var(--alan-card-lav);
+      border-radius: 24px;
+      border: 1px solid #E3E7FD;
+    }
+
+    /* Alan Chat Bubbles (§4.8) */
+    .alan-user-bubble {
+      background: linear-gradient(180deg, #7D84F7 0%, #5F5EF3 100%);
+      color: #FFFFFF;
+      border-radius: 22px 22px 6px 22px;
+      box-shadow: 0 4px 12px rgba(95, 94, 243, 0.20);
+    }
+    .alan-mo-bubble {
+      background: #FFFFFF;
+      color: var(--alan-text-strong);
+      border-radius: 22px 22px 22px 6px;
+      border: 1px solid var(--alan-border);
+      box-shadow: 0 2px 10px rgba(31, 35, 64, 0.035);
+    }
+
+    /* Alan Floating Frosted-Glass Bottom Bar (§4.7) */
+    .alan-glass-nav {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(228, 233, 248, 0.95);
+      box-shadow: 0 10px 26px rgba(31, 35, 64, 0.09);
     }
 
     /* Dynamic Island */
@@ -122,9 +222,8 @@
       padding: 0 14px;
     }
 
-    /* Real mobile / narrow screen: go native edge-to-edge */
     @media (max-width: 500px) {
-      html, body { background: var(--ios-bg); }
+      html, body { background: #FFFFFF; }
       .iphone-stage { padding: 0; gap: 0; height: 100dvh; }
       .iphone-scale-box { width: 100% !important; height: 100dvh !important; }
       .iphone-frame {
@@ -142,38 +241,45 @@
       .ios-status-bar, .dynamic-island, .desktop-controls { display: none !important; }
     }
 
-    /* Muse-inspired living liquid plasma orb + expressive Mo mascot animations */
+    /* Living Mo orb + mascot animations (object-bottom flush, no orbiting dots) */
     @keyframes mo-spin-morph {
       0%   { transform: rotate(0deg) scale(1);      border-radius: 56% 44% 58% 42% / 44% 58% 42% 56%; }
-      33%  { transform: rotate(120deg) scale(1.12); border-radius: 42% 58% 44% 56% / 58% 42% 56% 44%; }
+      33%  { transform: rotate(120deg) scale(1.09); border-radius: 42% 58% 44% 56% / 58% 42% 56% 44%; }
       66%  { transform: rotate(240deg) scale(0.96); border-radius: 58% 42% 52% 48% / 46% 54% 46% 54%; }
       100% { transform: rotate(360deg) scale(1);    border-radius: 56% 44% 58% 42% / 44% 58% 42% 56%; }
     }
     @keyframes mo-spin-ring { to { transform: rotate(360deg); } }
     @keyframes mo-ripple {
-      0%   { transform: scale(0.95); opacity: 0.58; }
-      100% { transform: scale(1.52); opacity: 0; }
+      0%   { transform: scale(0.95); opacity: 0.48; }
+      100% { transform: scale(1.46); opacity: 0; }
     }
     @keyframes mo-bounce {
-      0%, 100% { transform: translateY(11%) rotate(-4deg) scaleX(1.18) scaleY(1.12); }
-      25%      { transform: translateY(3%)  rotate(3deg)  scaleX(1.12) scaleY(1.20); }
-      50%      { transform: translateY(10%) rotate(5deg)  scaleX(1.17) scaleY(1.13); }
-      75%      { transform: translateY(4%)  rotate(-3deg) scaleX(1.13) scaleY(1.19); }
+      0%, 100% { transform: translateY(10%) rotate(-3deg) scaleX(1.16) scaleY(1.12); }
+      25%      { transform: translateY(3%)  rotate(3deg)  scaleX(1.12) scaleY(1.18); }
+      50%      { transform: translateY(9%)  rotate(4deg)  scaleX(1.15) scaleY(1.13); }
+      75%      { transform: translateY(4%)  rotate(-2deg) scaleX(1.13) scaleY(1.17); }
     }
     @keyframes mo-hero-bounce {
-      0%, 100% { transform: translateY(10%) rotate(-4deg) scaleX(1.16) scaleY(1.11); }
-      30%      { transform: translateY(2%)  rotate(4deg)  scaleX(1.11) scaleY(1.18); }
-      60%      { transform: translateY(9%)  rotate(3deg)  scaleX(1.15) scaleY(1.12); }
-      82%      { transform: translateY(3%)  rotate(-3deg) scaleX(1.12) scaleY(1.17); }
+      0%, 100% { transform: translateY(9%) rotate(-3deg) scaleX(1.14) scaleY(1.10); }
+      30%      { transform: translateY(2%) rotate(3deg)  scaleX(1.10) scaleY(1.16); }
+      60%      { transform: translateY(8%) rotate(3deg)  scaleX(1.14) scaleY(1.11); }
+      82%      { transform: translateY(3%) rotate(-2deg) scaleX(1.11) scaleY(1.15); }
     }
     @keyframes mo-think-bob {
-      0%, 100% { transform: translateY(10%) rotate(-7deg) scale(1.18); }
-      50%      { transform: translateY(2%)  rotate(7deg)  scale(1.22); }
+      0%, 100% { transform: translateY(9%) rotate(-6deg) scale(1.16); }
+      50%      { transform: translateY(2%) rotate(6deg)  scale(1.20); }
+    }
+    @keyframes mo-wave {
+      0%, 100% { transform: translateY(8%) rotate(0deg) scale(1.15); }
+      20%      { transform: translateY(2%) rotate(-10deg) scale(1.18); }
+      40%      { transform: translateY(3%) rotate(10deg) scale(1.18); }
+      60%      { transform: translateY(2%) rotate(-8deg) scale(1.17); }
+      80%      { transform: translateY(4%) rotate(7deg) scale(1.16); }
     }
     @keyframes mo-pop {
       0%   { transform: scale(1); }
-      35%  { transform: scale(1.18) rotate(-6deg); }
-      65%  { transform: scale(0.94) rotate(4deg); }
+      35%  { transform: scale(1.14) rotate(-5deg); }
+      65%  { transform: scale(0.95) rotate(3deg); }
       100% { transform: scale(1) rotate(0deg); }
     }
     @keyframes mo-dot {
@@ -188,8 +294,7 @@
       from { transform: translateY(100%); }
       to   { transform: translateY(0); }
     }
-
-    .sheet-animate { animation: sheet-up 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .sheet-animate { animation: sheet-up 250ms cubic-bezier(0.22, 1, 0.36, 1); }
 
     .mo-orb {
       position: relative;
@@ -198,19 +303,18 @@
       justify-content: center;
       border-radius: 9999px;
       cursor: pointer;
-      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .mo-orb:hover { transform: scale(1.06); }
-    .mo-orb.is-popping { animation: mo-pop 460ms cubic-bezier(0.22, 1, 0.36, 1); }
-
+    .mo-orb:hover { transform: scale(1.04); }
+    .mo-orb.is-popping { animation: mo-pop 420ms cubic-bezier(0.22, 1, 0.36, 1); }
     .mo-orb::before {
       content: "";
       position: absolute;
       inset: -5px;
-      background: conic-gradient(from 0deg, #4f46e5, #06b6d4, #a855f7, #ec4899, #4f46e5);
+      background: conic-gradient(from 0deg, #5B5BE6, #7D84F7, #60A5FA, #A78BFA, #5B5BE6);
       filter: blur(10px);
-      opacity: 0.65;
-      animation: mo-spin-morph 3.6s ease-in-out infinite;
+      opacity: 0.50;
+      animation: mo-spin-morph 4s ease-in-out infinite;
       pointer-events: none;
     }
     .mo-orb::after {
@@ -218,83 +322,87 @@
       position: absolute;
       inset: -2px;
       border-radius: 9999px;
-      background: conic-gradient(from 0deg, #4f46e5, #22d3ee, #c084fc, #f472b6, #4f46e5);
-      animation: mo-spin-ring 2.6s linear infinite;
+      background: conic-gradient(from 0deg, #5B5BE6, #93C5FD, #818CF8, #C4B5FD, #5B5BE6);
+      animation: mo-spin-ring 3s linear infinite;
       pointer-events: none;
     }
     .mo-ripple {
       position: absolute;
       inset: -3px;
       border-radius: 9999px;
-      border: 1.5px solid rgba(99, 102, 241, 0.45);
-      animation: mo-ripple 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+      border: 1.5px solid rgba(91, 91, 230, 0.34);
+      animation: mo-ripple 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
       pointer-events: none;
     }
     .mo-orb-inner {
       position: relative;
       z-index: 2;
       border-radius: 9999px;
-      background: radial-gradient(circle at 50% 25%, #ffffff 0%, #eef2ff 70%, #d8dcff 100%);
+      background: radial-gradient(circle at 50% 25%, #FFFFFF 0%, #EEF2FF 70%, #D9E2FF 100%);
       overflow: hidden;
       display: flex;
       align-items: flex-end;
       justify-content: center;
     }
     .mo-mascot {
-      animation: mo-bounce 2.4s ease-in-out infinite;
+      animation: mo-bounce 2.6s ease-in-out infinite;
       transform-origin: center bottom;
       will-change: transform;
     }
     .mo-hero-mascot {
-      animation: mo-hero-bounce 2.8s ease-in-out infinite;
+      animation: mo-hero-bounce 3s ease-in-out infinite;
       transform-origin: center bottom;
       will-change: transform;
     }
-    .mo-orb.state-thinking::before {
-      inset: -8px;
-      filter: blur(13px);
-      opacity: 0.92;
-      animation-duration: 1.1s;
-    }
+    .mo-orb.state-thinking::before { inset: -8px; filter: blur(13px); opacity: 0.85; animation-duration: 1.1s; }
     .mo-orb.state-thinking::after { animation-duration: 0.9s; }
-    .mo-orb.state-thinking .mo-ripple { border-color: rgba(168, 85, 247, 0.75); animation-duration: 1s; }
     .mo-orb.state-thinking .mo-mascot,
     .mo-orb.state-thinking .mo-hero-mascot { animation: mo-think-bob 0.65s ease-in-out infinite; }
-
     .mo-orb.state-listening::before,
     .mo-orb.state-listening::after {
-      background: conic-gradient(from 0deg, #0ea5e9, #10b981, #6366f1, #22d3ee, #0ea5e9);
-      animation-duration: 1.5s;
+      background: conic-gradient(from 0deg, #5B5BE6, #38BDF8, #10B981, #7D84F7, #5B5BE6);
+      animation-duration: 1.4s;
     }
-    .mo-orb.state-listening .mo-ripple { border-color: rgba(14, 165, 233, 0.75); animation-duration: 1.2s; }
-
+    .mo-orb.state-speaking::before,
+    .mo-orb.state-speaking::after {
+      background: conic-gradient(from 0deg, #ED4E4E, #F97316, #FB7185, #EF4444, #ED4E4E);
+      animation-duration: 1.1s;
+    }
+    .mo-orb.state-speaking::before {
+      inset: -8px;
+      filter: blur(13px);
+      opacity: 0.85;
+    }
+    .mo-orb.state-speaking .mo-ripple {
+      border-color: rgba(237, 78, 78, 0.55);
+      animation-duration: 1.4s;
+    }
+    .mo-orb.state-speaking .mo-mascot {
+      animation: mo-wave 0.9s ease-in-out infinite;
+    }
     .mo-orb.state-alert::before,
     .mo-orb.state-alert::after {
-      background: conic-gradient(from 0deg, #f43f5e, #fb923c, #fda4af, #e11d48, #f43f5e);
-      animation-duration: 1.6s;
+      background: conic-gradient(from 0deg, #EE6C3A, #ED4E4E, #FDBA74, #EE6C3A);
+      animation-duration: 1.5s;
     }
-    .mo-orb.state-alert .mo-ripple { border-color: rgba(244, 63, 94, 0.7); animation-duration: 1.3s; }
-
     .mo-orb.state-remembered::before,
     .mo-orb.state-remembered::after {
-      background: conic-gradient(from 0deg, #10b981, #22d3ee, #6366f1, #34d399, #10b981);
+      background: conic-gradient(from 0deg, #10B981, #5B5BE6, #60A5FA, #34D399, #10B981);
       animation-duration: 2.2s;
     }
-    .mo-orb.state-remembered .mo-ripple { border-color: rgba(16, 185, 129, 0.65); }
 
     .mo-dot {
       display: inline-block;
       width: 5px;
       height: 5px;
       border-radius: 9999px;
-      background: #6366f1;
+      background: var(--alan-primary);
       animation: mo-dot 1.2s ease-in-out infinite;
     }
     .mo-dot:nth-child(2) { animation-delay: 0.16s; }
     .mo-dot:nth-child(3) { animation-delay: 0.32s; }
     .rec-dot { animation: rec-pulse 1.1s ease-in-out infinite; }
 
-    /* Hide scrollbars cleanly inside iPhone screen */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -307,235 +415,429 @@
 </head>
 <body>
   <div class="iphone-stage">
-    <!-- iPhone 16 Pro Shell (proportionally scaled to fit any laptop screen) -->
     <div class="iphone-scale-box">
       <div class="iphone-frame">
-      <div class="iphone-screen">
+        <div id="iphone-screen" class="iphone-screen">
 
-        <!-- Reactive Dynamic Island -->
-        <div id="dynamic-island" class="dynamic-island" aria-hidden="true">
-          <span id="di-dot" class="hidden w-2 h-2 rounded-full"></span>
-          <span id="di-label" class="hidden tracking-tight"></span>
-        </div>
-
-        <!-- iOS Status Bar -->
-        <div class="ios-status-bar px-7 pt-3.5 pb-1.5 flex items-center justify-between text-[13px] font-semibold text-zinc-900 select-none shrink-0">
-          <span id="ios-clock">14:30</span>
-          <div class="flex items-center gap-1.5 text-zinc-900">
-            <!-- Cellular bars -->
-            <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="2.5" height="4" rx="0.8"/><rect x="4" y="5" width="2.5" height="6" rx="0.8"/><rect x="8" y="2.5" width="2.5" height="8.5" rx="0.8"/><rect x="12" y="0" width="2.5" height="11" rx="0.8"/></svg>
-            <!-- Wi-Fi -->
-            <svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.8 5.8 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/></svg>
-            <!-- Battery -->
-            <div class="flex items-center gap-0.5">
-              <div class="w-[21px] h-[11px] rounded-[3px] border border-zinc-900/70 p-[1.5px] flex items-center">
-                <div class="w-[82%] h-full rounded-[1.5px] bg-zinc-900"></div>
-              </div>
-              <div class="w-[1.5px] h-[4px] rounded-r bg-zinc-900/60"></div>
-            </div>
+          <!-- Reactive Dynamic Island -->
+          <div id="dynamic-island" class="dynamic-island" aria-hidden="true">
+            <span id="di-dot" class="hidden w-2 h-2 rounded-full"></span>
+            <span id="di-label" class="hidden tracking-tight"></span>
           </div>
-        </div>
 
-        <!-- Native iOS App Header -->
-        <header class="px-4 pt-2 pb-2.5 flex items-center justify-between border-b border-zinc-200/60 bg-[#fbfaf8]/90 backdrop-blur shrink-0">
-          <div class="flex items-center gap-2.5 min-w-0">
-            <div id="mo-header-orb" onclick="popMo(this)" class="mo-orb w-8 h-8 shrink-0">
-              <span class="mo-ripple"></span>
-              <div class="mo-orb-inner w-8 h-8">
-                <img src="/static/mo-avatar.png" alt="Mo" class="mo-mascot w-full h-full object-contain object-bottom" />
+          <!-- iOS Status Bar -->
+          <div id="ios-status-bar" class="ios-status-bar relative z-20 px-7 pt-3.5 pb-1.5 flex items-center justify-between text-[13px] font-semibold text-[#1F2340] select-none shrink-0">
+            <span id="ios-clock">16:30</span>
+            <div class="flex items-center gap-1.5 text-[#1F2340]">
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="2.5" height="4" rx="0.8"/><rect x="4" y="5" width="2.5" height="6" rx="0.8"/><rect x="8" y="2.5" width="2.5" height="8.5" rx="0.8"/><rect x="12" y="0" width="2.5" height="11" rx="0.8"/></svg>
+              <svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.8 5.8 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/></svg>
+              <div class="flex items-center gap-0.5">
+                <div class="w-[21px] h-[11px] rounded-[3px] border border-[#1F2340]/70 p-[1.5px] flex items-center">
+                  <div class="w-[86%] h-full rounded-[1.5px] bg-[#1F2340]"></div>
+                </div>
+                <div class="w-[1.5px] h-[4px] rounded-r bg-[#1F2340]/60"></div>
               </div>
             </div>
-            <div class="min-w-0">
-              <div id="ios-nav-title" class="text-[15px] font-semibold tracking-tight text-zinc-900 leading-tight">Mo</div>
-              <div id="ios-nav-sub" class="text-[11px] text-zinc-400 leading-tight truncate">Alan Health Companion</div>
-            </div>
           </div>
 
-          <!-- Compact Date Switcher (shown on Chat view) -->
-          <div id="header-chat-actions" class="flex items-center gap-1 shrink-0">
-            <button onclick="openSessionPicker()" id="active-date-pill"
-              class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 transition flex items-center gap-1">
-              <span id="active-date-text">Jan 12</span>
-              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
-            </button>
-          </div>
-        </header>
-
-        <!-- VIEW 1: CHAT -->
-        <div id="view-chat" class="flex-1 flex flex-col min-h-0">
-          <div id="timeline" class="flex-1 overflow-y-auto no-scrollbar px-4 py-3"></div>
-
-          <!-- iOS Bottom Chat Bar -->
-          <div class="px-3.5 pb-2.5 pt-1.5 bg-[#fbfaf8] shrink-0">
-            <p id="chat-mic-notice" class="hidden text-[11px] text-rose-500 text-center mb-1 px-2"></p>
-            <form id="chat-form" onsubmit="sendChat(event)" class="flex items-center gap-1.5 bg-white rounded-full border border-zinc-200/90 shadow-sm focus-within:border-indigo-300 transition pl-1.5 pr-1.5 py-1">
-              <button id="chat-mic-btn" type="button" onclick="toggleChatMic()" title="Dictate message"
-                class="w-8 h-8 rounded-full text-zinc-500 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition shrink-0"
-                aria-label="Dictate message">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-              </button>
-              <input id="chat-input" type="text" autocomplete="off" placeholder="Message Mo..."
-                class="flex-1 text-[14px] bg-transparent text-zinc-900 placeholder:text-zinc-400 focus:outline-none py-1 min-w-0" />
-              <button id="chat-btn" type="submit"
-                class="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center hover:bg-indigo-600 disabled:opacity-30 transition shrink-0"
-                aria-label="Send">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-              </button>
-            </form>
-          </div>
-        </div>
-
-        <!-- VIEW 2: MEDICAL HISTORY TIMELINE -->
-        <div id="view-timeline" class="hidden flex-1 flex-col min-h-0">
-          <div class="px-4 pt-3 pb-2 flex items-center justify-between shrink-0">
-            <span class="text-[11px] font-medium text-zinc-400 uppercase tracking-wide">Appointments</span>
-            <button onclick="openVisitSheet()" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
-              <span>+ Listen to visit</span>
-            </button>
-          </div>
-          <div id="visits-list" class="flex-1 overflow-y-auto no-scrollbar px-4 pb-4 space-y-3 text-xs"></div>
-        </div>
-
-        <!-- VIEW 3: MEMORY VAULT & JUDGMENT -->
-        <div id="view-memory" class="hidden flex-1 flex-col min-h-0">
-          <div class="px-4 pt-3 pb-2 shrink-0">
-            <div class="grid grid-cols-3 bg-zinc-200/70 p-0.5 rounded-xl text-[11px] font-medium">
-              <button onclick="setMemSubTab('active')" id="msub-active" class="py-1.5 rounded-[10px] transition">Memory</button>
-              <button onclick="setMemSubTab('skipped')" id="msub-skipped" class="py-1.5 rounded-[10px] transition">Skipped <span id="cnt-skip" class="opacity-60">0</span></button>
-              <button onclick="setMemSubTab('briefs')" id="msub-briefs" class="py-1.5 rounded-[10px] transition">Briefs <span id="cnt-esc" class="opacity-60">0</span></button>
-            </div>
-          </div>
-          <div id="memory-list" class="flex-1 overflow-y-auto no-scrollbar px-4 pb-4 space-y-2.5 text-xs"></div>
-        </div>
-
-        <!-- Native iOS Bottom Tab Bar -->
-        <nav class="border-t border-zinc-200/70 bg-white/90 backdrop-blur px-6 pt-2 pb-1 grid grid-cols-3 shrink-0 select-none">
-          <button onclick="setMainTab('chat')" id="nav-chat" class="flex flex-col items-center gap-0.5 transition">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            <span class="text-[10px] font-medium">Mo</span>
-          </button>
-          <button onclick="setMainTab('timeline')" id="nav-timeline" class="relative flex flex-col items-center gap-0.5 transition">
-            <div class="relative">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
-              <span id="badge-visits" class="hidden absolute -top-1 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-indigo-600 text-white text-[9px] font-semibold flex items-center justify-center">0</span>
-            </div>
-            <span class="text-[10px] font-medium">Timeline</span>
-          </button>
-          <button onclick="setMainTab('memory')" id="nav-memory" class="relative flex flex-col items-center gap-0.5 transition">
-            <div class="relative">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>
-              <span id="badge-mem" class="hidden absolute -top-1 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-zinc-900 text-white text-[9px] font-semibold flex items-center justify-center">0</span>
-            </div>
-            <span class="text-[10px] font-medium">Memory</span>
-          </button>
-        </nav>
-
-        <!-- iOS Home Indicator -->
-        <div class="bg-white/90 pb-2 pt-1 flex justify-center shrink-0">
-          <div class="w-32 h-[4px] rounded-full bg-zinc-900/20"></div>
-        </div>
-
-        <!-- IN-PHONE iOS SHEET: Doctor's Visit Listening -->
-        <div id="visit-sheet" class="hidden absolute inset-0 z-30 bg-zinc-900/30 backdrop-blur-[2px] flex-col justify-end">
-          <div class="sheet-animate bg-[#fbfaf8] rounded-t-[30px] shadow-2xl flex flex-col max-h-[88%] overflow-hidden">
-            <!-- Grab handle -->
-            <div class="pt-2.5 pb-1 flex justify-center shrink-0">
-              <div class="w-9 h-1 rounded-full bg-zinc-300"></div>
-            </div>
-            <!-- Header -->
-            <div class="px-5 py-2 flex items-center justify-between shrink-0">
-              <div class="flex items-center gap-1.5 text-[11px] text-zinc-500">
-                <span id="visit-rec-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 rec-dot"></span>
-                <span id="visit-status-label">Doctor's visit · Saint Louis Hospital · 13 January 2027</span>
+          <!-- ===============================================================
+               VIEW 0: HOME (Serene Alan sky arch · Doctor Visit + User History)
+               =============================================================== -->
+          <div id="view-onboarding" class="flex-1 flex flex-col min-h-0 overflow-y-auto no-scrollbar pb-24">
+            <div class="alan-bg-sky relative pt-3 pb-0 shrink-0">
+              <!-- Minimalist Top Row -->
+              <div class="px-5 flex items-center justify-between">
+                <span class="text-[13px] font-semibold text-[#5B5BE6]">Mo</span>
+                <button onclick="openSessionPicker()"
+                  class="text-[12px] font-medium text-[#6E7491] hover:text-[#1F2340] flex items-center gap-1 transition">
+                  <span id="onb-date-text">Nov 28</span>
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
               </div>
-              <button onclick="closeVisitSheet()" class="text-xs font-medium text-zinc-400 hover:text-zinc-800">Cancel</button>
-            </div>
 
-            <!-- Content -->
-            <div class="px-5 pb-4 space-y-3.5 overflow-y-auto no-scrollbar">
-              <div class="flex flex-col items-center pt-1">
-                <div id="mo-visit-orb" onclick="toggleMic()" class="mo-orb w-20 h-20 mb-3">
+              <!-- Centered Mo Hero on Sky Gradient -->
+              <div class="relative mt-5 flex flex-col items-center">
+                <div id="mo-hero-orb" onclick="popMo(this)" class="mo-orb w-28 h-28 z-10">
                   <span class="mo-ripple"></span>
-                  <div class="mo-orb-inner w-20 h-20">
-                    <img src="/static/mo-avatar.png" alt="Mo listening" class="mo-mascot w-full h-full object-contain object-bottom" />
+                  <div class="mo-orb-inner w-28 h-28">
+                    <img src="/static/mo-hero.png" alt="Mo" class="mo-hero-mascot w-full h-full object-contain object-bottom" />
                   </div>
                 </div>
-                <div class="flex items-center gap-2">
-                  <button id="mic-toggle-btn" type="button" onclick="toggleMic()"
-                    class="text-xs px-4 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center gap-1.5">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                    <span id="mic-btn-label">Start listening</span>
-                  </button>
-                  <button type="button" onclick="toggleSpeechLang()" id="lang-btn"
-                    class="text-[11px] px-2.5 py-1.5 rounded-full border border-zinc-200 bg-white text-zinc-600 mono">
-                    EN
+                <svg class="w-full h-9 -mt-5 block" viewBox="0 0 393 38" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M0,28 Q196.5,-6 393,28 L393,38 L0,38 Z" fill="#FFFFFF" />
+                </svg>
+              </div>
+            </div>
+
+            <!-- Quiet, Airy Content Body -->
+            <div class="bg-white flex-1 px-5 pt-2 pb-6 flex flex-col justify-between gap-5">
+              <div class="space-y-5">
+                <div class="text-center space-y-1">
+                  <h1 class="text-[22px] font-semibold tracking-tight text-[#1F2340]">Hi Camille</h1>
+                  <p id="onb-subtitle" class="text-[13px] text-[#6E7491]">10 notes in your history · Next visit Jan 13</p>
+                </div>
+
+                <!-- Optional quiet resume chip when a Before draft exists (B8) -->
+                <div id="onb-resume-banner"></div>
+
+                <!-- Primary Focus 1: Live Doctor Visit Conversation -->
+                <div class="alan-card-blue p-5 space-y-4">
+                  <div class="space-y-1">
+                    <div class="text-[16px] font-semibold text-[#1F2340]">Doctor's visit</div>
+                    <p class="text-[13px] text-[#565E7E] leading-relaxed">Mo listens during your consultation, summarizes what was decided, and updates your history.</p>
+                  </div>
+                  <button onclick="selectPhase('during')"
+                    class="alan-btn-primary w-full py-3 text-[14px] flex items-center justify-center gap-2">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                    <span>Listen to doctor's visit</span>
                   </button>
                 </div>
-                <p id="live-interim" class="text-[11px] text-indigo-600 mt-1.5 min-h-[15px] text-center italic px-2"></p>
+
+                <!-- Two Clean Secondary Actions: User History & Pre-visit Prep -->
+                <div class="grid grid-cols-2 gap-3">
+                  <button onclick="setMainTab('memory')" class="alan-card p-4 text-left space-y-2 hover:border-[#CFD6F8] transition">
+                    <div class="w-9 h-9 rounded-2xl bg-[#F0F3FE] text-[#5B5BE6] flex items-center justify-center">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </div>
+                    <div>
+                      <div class="text-[14px] font-semibold text-[#1F2340]">Your history</div>
+                      <div id="home-history-count" class="text-[12px] text-[#6E7491] mt-0.5">Jul – Nov timeline</div>
+                    </div>
+                  </button>
+
+                  <button onclick="selectPhase('before')" class="alan-card p-4 text-left space-y-2 hover:border-[#CFD6F8] transition">
+                    <div class="w-9 h-9 rounded-2xl bg-[#EBF4FF] text-[#5B5BE6] flex items-center justify-center">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    </div>
+                    <div>
+                      <div class="text-[14px] font-semibold text-[#1F2340]">Prepare visit</div>
+                      <div id="home-before-sub" class="text-[12px] text-[#6E7491] mt-0.5">Chat &amp; brief</div>
+                    </div>
+                  </button>
+                </div>
               </div>
-
-              <!-- Visit information (static, read-only) -->
-              <p class="text-[12px] text-zinc-800 text-center font-medium">Dr. Lucas Picard · Oncologist · Camille Martin</p>
-
-              <div>
-                <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Live conversation transcript</label>
-                <textarea id="visit-transcript" rows="5" oninput="visitFinalText = this.value"
-                  placeholder="Tap 'Start listening' during the appointment, or type the conversation here..."
-                  class="w-full text-xs leading-relaxed p-3 rounded-2xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300 resize-none"></textarea>
-              </div>
-            </div>
-
-            <!-- Save Footer -->
-            <div class="px-5 pt-2.5 pb-6 border-t border-zinc-200/70 bg-white shrink-0">
-              <button id="visit-save-btn" type="button" onclick="submitDoctorVisit()"
-                class="w-full text-[13px] py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 disabled:opacity-40 font-medium transition">
-                End visit &amp; save to timeline
-              </button>
             </div>
           </div>
-        </div>
 
-        <!-- IN-PHONE iOS SHEET: Session Date Picker (Simulate Time Passing) -->
-        <div id="session-sheet" class="hidden absolute inset-0 z-30 bg-zinc-900/30 backdrop-blur-[2px] flex-col justify-end">
-          <div class="sheet-animate bg-[#fbfaf8] rounded-t-[28px] shadow-2xl overflow-hidden">
-            <div class="pt-2.5 pb-1 flex justify-center">
-              <div class="w-9 h-1 rounded-full bg-zinc-300"></div>
-            </div>
-            <div class="px-5 py-2 flex items-center justify-between">
-              <span class="text-xs font-semibold text-zinc-800">Sessions over time</span>
-              <button onclick="closeSessionPicker()" class="text-xs text-zinc-400 hover:text-zinc-800">Done</button>
-            </div>
-            <div id="session-sheet-list" class="px-5 py-2 space-y-1.5 max-h-56 overflow-y-auto no-scrollbar"></div>
-            <div class="px-5 pt-2 pb-7">
-              <button onclick="newSession()" class="w-full text-xs py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition">
-                + Start new session (advance date)
+          <!-- ===============================================================
+               VIEW 1: MO CHAT / BEFORE PREP (02-chat-mo.png minimalist layout)
+               =============================================================== -->
+          <div id="view-chat" class="hidden flex-1 flex-col min-h-0 alan-bg-chat">
+            <header class="px-4 pt-1.5 pb-2.5 flex items-center justify-between bg-[#F5F8FE]/95 backdrop-blur border-b border-[#E8ECF8]/80 shrink-0">
+              <button onclick="returnToOnboarding()" title="Back"
+                class="alan-icon-btn w-9 h-9 rounded-[14px] flex items-center justify-center text-[#1F2340] shrink-0">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
               </button>
+
+              <div class="flex items-center gap-2 min-w-0">
+                <div id="mo-header-orb" onclick="popMo(this)" class="mo-orb w-8 h-8 shrink-0">
+                  <span class="mo-ripple"></span>
+                  <div class="mo-orb-inner w-8 h-8">
+                    <img src="/static/mo-avatar.png" alt="Mo" class="mo-mascot w-full h-full object-contain object-bottom" />
+                  </div>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-[14px] font-semibold text-[#1F2340] leading-tight">Mo</div>
+                  <div id="chat-phase-pill" class="text-[11px] text-[#6E7491] leading-tight truncate">Pre-visit brief</div>
+                </div>
+              </div>
+
+              <button id="before-header-action" onclick="handleStepShortcut()"
+                class="alan-btn-secondary h-8 px-3 text-[11.5px] shrink-0">
+                Prepare brief
+              </button>
+            </header>
+
+            <div id="timeline" class="flex-1 overflow-y-auto no-scrollbar px-4 py-3 pb-5"></div>
+
+            <!-- Alan Chat Composer (§4.9 + §4.4) -->
+            <div class="px-3.5 pb-4 pt-2 bg-[#F5F8FE] border-t border-[#E8ECF8]/70 shrink-0">
+              <p id="chat-mic-notice" class="hidden text-[11px] text-[#EE6C3A] text-center mb-1.5 px-2 font-medium"></p>
+              <form id="chat-form" onsubmit="sendChat(event)" class="flex items-center gap-2">
+                <button id="chat-mic-btn" type="button" onclick="toggleChatMic()" title="Dictate message"
+                  class="w-9 h-9 rounded-full text-[#5B5BE6] hover:bg-[#ECEFFF] flex items-center justify-center transition shrink-0"
+                  aria-label="Dictate message">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+                </button>
+                <input id="chat-input" type="text" autocomplete="off" oninput="onDraftInput(this.value)"
+                  placeholder="Your message..."
+                  class="flex-1 h-10 px-4 rounded-full bg-white border border-[#DCE3F5] focus:border-[#5B5BE6] text-[14px] text-[#1F2340] placeholder:text-[#8A8FB0] focus:outline-none min-w-0 transition" />
+                <button id="chat-btn" type="submit"
+                  class="alan-btn-primary w-10 h-10 flex items-center justify-center shrink-0"
+                  aria-label="Send">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 2.6a1 1 0 0 0-1.05-.22l-18 6.5a1 1 0 0 0-.08 1.85l7.22 3.1 3.1 7.22a1 1 0 0 0 .92.6h.05a1 1 0 0 0 .9-.68l6.5-18a1 1 0 0 0-.56-.37Z"/></svg>
+                </button>
+              </form>
             </div>
           </div>
-        </div>
 
+          <!-- ===============================================================
+               VIEW 2: DOCTOR VISITS (Warm peach Alan header · core demo tab)
+               =============================================================== -->
+          <div id="view-timeline" class="hidden flex-1 flex-col min-h-0 overflow-y-auto no-scrollbar pb-24">
+            <div class="alan-bg-peach pt-3 px-5 pb-0 shrink-0">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-[21px] font-semibold tracking-tight text-[#1F2340]">Visits</h2>
+                  <p class="text-[12.5px] text-[#6E7491]">Doctor conversations &amp; summaries</p>
+                </div>
+                <button onclick="openVisitSheet()"
+                  class="alan-btn-primary text-[12.5px] px-4 py-2 flex items-center gap-1.5">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                  <span>Listen</span>
+                </button>
+              </div>
+              <svg class="w-full h-6 mt-3 -mx-5 block" style="width:calc(100% + 2.5rem)" viewBox="0 0 393 26" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0,20 Q196.5,-4 393,20 L393,26 L0,26 Z" fill="#FFFFFF" />
+              </svg>
+            </div>
+            <div id="visits-list" class="bg-white flex-1 px-5 pt-2 pb-6 space-y-3.5 text-xs"></div>
+          </div>
+
+          <!-- ===============================================================
+               VIEW 3: USER HISTORY (Lavender Alan header · core demo tab)
+               =============================================================== -->
+          <div id="view-memory" class="hidden flex-1 flex-col min-h-0 overflow-y-auto no-scrollbar pb-24">
+            <div class="alan-bg-lav pt-3 px-5 pb-0 shrink-0">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="text-[21px] font-semibold tracking-tight text-[#1F2340]">Your history</h2>
+                  <p class="text-[12.5px] text-[#6E7491]">Camille Martin · Longitudinal record</p>
+                </div>
+                <button onclick="openSessionPicker()"
+                  class="alan-btn-secondary text-[11.5px] px-3 py-1.5">
+                  <span id="hist-date-text">Nov 28</span> ▾
+                </button>
+              </div>
+              <div class="mt-3.5 flex items-center gap-2 text-[12.5px] font-semibold">
+                <button onclick="setMemSubTab('active')" id="msub-active" class="px-3.5 py-1.5 rounded-full transition">History</button>
+                <button onclick="setMemSubTab('skipped')" id="msub-skipped" class="px-3.5 py-1.5 rounded-full transition">Skipped <span id="cnt-skip" class="opacity-65">0</span></button>
+                <button onclick="setMemSubTab('briefs')" id="msub-briefs" class="px-3.5 py-1.5 rounded-full transition">Briefs <span id="cnt-esc" class="opacity-65">0</span></button>
+              </div>
+              <svg class="w-full h-6 mt-2.5 -mx-5 block" style="width:calc(100% + 2.5rem)" viewBox="0 0 393 26" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0,20 Q196.5,-4 393,20 L393,26 L0,26 Z" fill="#FFFFFF" />
+              </svg>
+            </div>
+            <div id="memory-list" class="bg-white flex-1 px-5 pt-2 pb-6"></div>
+          </div>
+
+          <!-- ===============================================================
+               CLEAN FLOATING GLASS BOTTOM NAV (3 serene Alan tabs)
+               =============================================================== -->
+          <div id="floating-nav-wrap" class="pointer-events-none absolute bottom-4 inset-x-0 z-20 px-6 flex justify-center select-none">
+            <nav class="pointer-events-auto alan-glass-nav w-full rounded-full px-1.5 py-1.5 grid grid-cols-3">
+              <button onclick="setMainTab('onboarding')" id="nav-onboarding"
+                class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span class="text-[10px] font-semibold">Home</span>
+              </button>
+              <button onclick="setMainTab('timeline')" id="nav-timeline"
+                class="relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition">
+                <div class="relative">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                  <span id="badge-visits" class="hidden absolute -top-1 -right-2 min-w-[14px] h-[14px] px-1 rounded-full bg-[#ED4E4E] text-white text-[9px] font-bold flex items-center justify-center">0</span>
+                </div>
+                <span class="text-[10px] font-semibold">Visits</span>
+              </button>
+              <button onclick="setMainTab('memory')" id="nav-memory"
+                class="relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full transition">
+                <div class="relative">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <span id="badge-mem" class="hidden absolute -top-1 -right-2 min-w-[14px] h-[14px] px-1 rounded-full bg-[#5B5BE6] text-white text-[9px] font-bold flex items-center justify-center">0</span>
+                </div>
+                <span class="text-[10px] font-semibold">History</span>
+              </button>
+            </nav>
+          </div>
+
+          <!-- iOS Home Indicator -->
+          <div class="pointer-events-none absolute bottom-1.5 inset-x-0 z-20 flex justify-center">
+            <div class="w-32 h-[4px] rounded-full bg-[#1F2340]/16"></div>
+          </div>
+
+          <!-- ===============================================================
+               SHEET 1: DOCTOR'S VISIT CONVERSATION (Flagship Minimalist Sheet)
+               =============================================================== -->
+          <div id="visit-sheet" class="hidden absolute inset-0 z-30 bg-[#1F2340]/26 backdrop-blur-[2px] flex-col justify-end">
+            <div class="sheet-animate bg-[#F5F8FD] rounded-t-[32px] shadow-2xl flex flex-col max-h-[92%] overflow-hidden">
+              <div class="px-5 pt-3.5 pb-2 flex items-center justify-between shrink-0">
+                <button onclick="closeVisitSheet()" class="alan-icon-btn w-9 h-9 rounded-[14px] flex items-center justify-center text-[#1F2340]" aria-label="Close">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <div class="flex flex-col items-center">
+                  <div class="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1F2340]">
+                    <span id="visit-rec-dot" class="hidden w-2 h-2 rounded-full bg-[#ED4E4E] rec-dot"></span>
+                    <span>Doctor's visit</span>
+                  </div>
+                  <div class="w-9 h-1 rounded-full bg-[#C8CFE5] mt-1.5"></div>
+                </div>
+                <button type="button" onclick="toggleSpeechLang()" id="lang-btn"
+                  class="alan-icon-btn h-9 px-2.5 rounded-[14px] text-[11px] font-semibold text-[#5B5BE6] mono">
+                  EN
+                </button>
+              </div>
+
+              <div class="px-5 pb-4 space-y-3.5 overflow-y-auto no-scrollbar flex-1 min-h-0">
+                <!-- Calm Centered Listening Orb -->
+                <div class="flex flex-col items-center pt-1">
+                  <div id="mo-visit-orb" onclick="toggleMic()" class="mo-orb w-20 h-20 mb-2.5">
+                    <span class="mo-ripple"></span>
+                    <div class="mo-orb-inner w-20 h-20">
+                      <img src="/static/mo-avatar.png" alt="Mo listening" class="mo-mascot w-full h-full object-contain object-bottom" />
+                    </div>
+                  </div>
+                  <button id="mic-toggle-btn" type="button" onclick="toggleMic()"
+                    class="alan-btn-primary text-[13.5px] px-6 py-2.5 flex items-center gap-2">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                    <span id="mic-btn-label">Start listening</span>
+                  </button>
+                  <p id="live-interim" class="text-[11.5px] text-[#5B5BE6] mt-1.5 min-h-[16px] text-center font-medium px-2"></p>
+                </div>
+
+                <!-- Quiet Visit Metadata Line -->
+                <div class="text-center space-y-0.5">
+                  <div id="visit-doctor-banner" class="text-[13px] font-semibold text-[#1F2340]">Dr. Lucas Picard · Oncologist</div>
+                  <div id="visit-date-banner" class="text-[11.5px] text-[#6E7491]">Saint Louis Hospital · Jan 13, 2027 · Consent active</div>
+                </div>
+
+                <!-- Optional compact collapsible Before summary if sent -->
+                <div id="visit-carry-along" class="hidden"></div>
+
+                <!-- 3-Speaker Live Conversation Transcript (Doctor, Camille, Mo) -->
+                <div class="space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <label class="text-[11.5px] font-semibold text-[#6E7491]">Conversation</label>
+                      <button type="button" onclick="loadSampleVisitTranscript()" class="text-[11px] font-medium text-[#5B5BE6] hover:underline">Use sample</button>
+                    </div>
+                    <div class="inline-flex items-center gap-0.5 rounded-full bg-white border border-[#DCE3F5] p-0.5 text-[10.5px] font-semibold">
+                      <span class="pl-2 pr-1 text-[#8A8FB0] font-medium">Speaking:</span>
+                      <button type="button" id="spk-btn-doctor" onclick="setVisitSpeaker('doctor')"
+                        class="px-2.5 py-0.5 rounded-full bg-[#1F2340] text-white transition">Doctor</button>
+                      <button type="button" id="spk-btn-camille" onclick="setVisitSpeaker('camille')"
+                        class="px-2.5 py-0.5 rounded-full text-[#6E7491] hover:text-[#1F2340] transition">Camille</button>
+                    </div>
+                  </div>
+
+                  <div id="visit-transcript-list"
+                    class="min-h-[168px] max-h-[245px] overflow-y-auto no-scrollbar rounded-[22px] border border-[#DCE3F5] bg-white p-3 space-y-2 shadow-[0_2px_10px_rgba(31,35,64,0.03)]">
+                  </div>
+
+                  <!-- Manual text input fallback for noisy rooms / non-mic demos -->
+                  <form onsubmit="submitManualVisitLine(event)" class="flex items-center gap-1.5">
+                    <input id="visit-manual-input" type="text" autocomplete="off"
+                      placeholder="Type as Doctor… (or 'Mo, share please')"
+                      class="flex-1 h-9 px-3.5 rounded-full border border-[#DCE3F5] bg-white text-[12.5px] text-[#1F2340] placeholder:text-[#8A8FB0] focus:outline-none focus:border-[#5B5BE6] min-w-0" />
+                    <button type="submit" class="alan-btn-secondary h-9 px-3.5 text-[12px] shrink-0">Add</button>
+                  </form>
+
+                  <div class="flex items-center justify-between gap-2 px-1 text-[10.5px] text-[#8A8FB0]">
+                    <span id="visit-trigger-hint">Say &ldquo;Mo, share please&rdquo; or &ldquo;Mo, chime in&rdquo; to invite Mo</span>
+                    <button type="button" id="mo-chime-btn" onclick="triggerMoChimeInManual()"
+                      class="font-semibold text-[#5B5BE6] hover:underline shrink-0">
+                      Ask Mo
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="px-5 pt-3 pb-7 border-t border-[#E8ECF8] bg-white shrink-0">
+                <button id="visit-save-btn" type="button" onclick="submitDoctorVisit()"
+                  class="alan-btn-primary w-full text-[14px] py-3">
+                  End visit &amp; save to history
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ===============================================================
+               SHEET 2: SIDE-BY-SIDE BRIEF REVIEW (Before Step 5)
+               =============================================================== -->
+          <div id="review-sheet" class="hidden absolute inset-0 z-30 bg-[#1F2340]/26 backdrop-blur-[2px] flex-col justify-end">
+            <div class="sheet-animate bg-[#F5F8FD] rounded-t-[32px] shadow-2xl flex flex-col max-h-[90%] overflow-hidden">
+              <div class="px-5 pt-3.5 pb-2 flex items-center justify-between shrink-0">
+                <button onclick="closeReviewSheet()" class="alan-icon-btn w-9 h-9 rounded-[14px] flex items-center justify-center text-[#1F2340]" aria-label="Close">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <div class="flex flex-col items-center">
+                  <span class="text-[13.5px] font-semibold text-[#1F2340]">Review brief</span>
+                  <div class="w-9 h-1 rounded-full bg-[#C8CFE5] mt-1.5"></div>
+                </div>
+                <div class="w-9"></div>
+              </div>
+
+              <div id="review-sheet-body" class="flex-1 overflow-y-auto no-scrollbar px-5 pb-4 pt-1 space-y-3"></div>
+              <div id="review-sheet-footer" class="px-5 pt-3 pb-7 bg-white border-t border-[#E8ECF8] space-y-2 shrink-0"></div>
+            </div>
+          </div>
+
+          <!-- ===============================================================
+               SHEET 3: CHOOSE SPECIALIST & CONSENT (Before Step 6)
+               =============================================================== -->
+          <div id="specialist-sheet" class="hidden absolute inset-0 z-30 bg-[#1F2340]/26 backdrop-blur-[2px] flex-col justify-end">
+            <div class="sheet-animate bg-[#F5F8FD] rounded-t-[32px] shadow-2xl flex flex-col max-h-[90%] overflow-hidden">
+              <div class="px-5 pt-3.5 pb-2 flex items-center justify-between shrink-0">
+                <button onclick="closeSpecialistSheet()" class="alan-icon-btn w-9 h-9 rounded-[14px] flex items-center justify-center text-[#1F2340]" aria-label="Close">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <div class="flex flex-col items-center">
+                  <span class="text-[13.5px] font-semibold text-[#1F2340]">Send to specialist</span>
+                  <div class="w-9 h-1 rounded-full bg-[#C8CFE5] mt-1.5"></div>
+                </div>
+                <div class="w-9"></div>
+              </div>
+
+              <div id="specialist-sheet-body" class="flex-1 overflow-y-auto no-scrollbar px-5 pb-4 pt-1 space-y-3"></div>
+              <div id="specialist-sheet-footer" class="px-5 pt-3 pb-7 bg-white border-t border-[#E8ECF8] space-y-2 shrink-0"></div>
+            </div>
+          </div>
+
+          <!-- ===============================================================
+               SHEET 4: SESSION DATE PICKER
+               =============================================================== -->
+          <div id="session-sheet" class="hidden absolute inset-0 z-30 bg-[#1F2340]/26 backdrop-blur-[2px] flex-col justify-end">
+            <div class="sheet-animate bg-[#F5F8FD] rounded-t-[30px] shadow-2xl overflow-hidden">
+              <div class="px-5 pt-3.5 pb-2 flex items-center justify-between">
+                <button onclick="closeSessionPicker()" class="alan-icon-btn w-8 h-8 rounded-[12px] flex items-center justify-center text-[#1F2340]">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <span class="text-[14px] font-semibold text-[#1F2340]">Sessions over time</span>
+                <div class="w-8"></div>
+              </div>
+              <div id="session-sheet-list" class="px-5 py-2 space-y-2 max-h-56 overflow-y-auto no-scrollbar"></div>
+              <div class="px-5 pt-2 pb-7">
+                <button onclick="newSession()" class="alan-btn-primary w-full text-[13px] py-2.5">
+                  + New session
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
       </div>
     </div>
-    </div>
 
-    <!-- Discreet Desktop-Only Demo Controls (outside the iPhone) -->
-    <div class="desktop-controls flex items-center gap-3 text-[11px] text-zinc-500">
-      <button onclick="toggleModel()" id="model-toggle" class="hover:text-zinc-900 transition mono">model: claude-sonnet</button>
-      <span class="text-zinc-300">·</span>
-      <button onclick="toggleTraceModal()" class="hover:text-zinc-900 transition">Agent trace</button>
-      <span class="text-zinc-300">·</span>
+    <!-- Discreet Desktop Controls -->
+    <div class="desktop-controls flex items-center gap-2.5 text-[11px] text-[#8A8FB0]">
+      <button onclick="toggleModel()" id="model-toggle" class="hover:text-[#1F2340] transition mono">claude-sonnet</button>
+      <span class="opacity-40">·</span>
+      <button onclick="toggleTraceModal()" class="hover:text-[#1F2340] transition">Trace</button>
+      <span class="opacity-40">·</span>
+      <button onclick="resetDemo()" class="hover:text-[#ED4E4E] transition">Reset</button>
+      <span class="opacity-40">·</span>
       <span id="token-counter" class="mono">0 turns</span>
-      <span class="text-zinc-300">·</span>
-      <button onclick="resetAll()" class="hover:text-rose-600 transition">Reset demo</button>
     </div>
   </div>
 
-  <!-- Optional Judge Trace Popover (Desktop-only) -->
-  <div id="trace-modal" class="hidden fixed inset-0 z-50 bg-zinc-900/25 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-white rounded-2xl border border-zinc-200 w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden shadow-xl">
-      <div class="px-4 py-3 border-b border-zinc-100 flex items-center justify-between text-xs font-semibold text-zinc-800">
-        <span>Claude Tool &amp; Memory Trace</span>
-        <button onclick="toggleTraceModal(false)" class="text-zinc-400 hover:text-zinc-700 text-base leading-none">×</button>
+  <!-- Optional Judge Trace Popover -->
+  <div id="trace-modal" class="hidden fixed inset-0 z-50 bg-[#1F2340]/25 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-[26px] border border-[#E8ECF8] w-full max-w-lg max-h-[82vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-[#E8ECF8] flex items-center justify-between text-[13px] font-semibold text-[#1F2340]">
+        <span>Agent Trace &amp; Deterministic Rules</span>
+        <div class="flex items-center gap-3">
+          <button onclick="cycleAppointmentMode()" id="apt-mode-toggle" class="text-[11px] font-medium text-[#5B5BE6] mono">apts: 1</button>
+          <button onclick="toggleTraceModal(false)" class="text-[#8A8FB0] hover:text-[#1F2340] text-lg leading-none">×</button>
+        </div>
       </div>
       <div id="trace-list" class="flex-1 overflow-y-auto p-4 space-y-2.5 text-xs"></div>
     </div>
@@ -544,37 +846,48 @@
 <script>
 const SUGGESTED_DATES = ["Jan 12", "Feb 04", "Apr 18", "May 02", "Jun 15", "Aug 03", "Oct 20"];
 
-const SESSION_PROMPTS = [
-  {
-    label: "Share bloodwork & preferences",
-    text: "Hey Mo, just got my annual bloodwork back — ferritin was pretty low (14 ng/mL) so my GP suggested iron tablets. Also just so you know, I'm allergic to penicillin and I prefer super short bullet answers, no walls of text."
-  },
-  {
-    label: "Cold, stopping iron & casual noise",
-    text: "Ugh I had a rough cold all weekend, still a bit stuffed up. Also I stopped taking those iron pills after a week because they wrecked my stomach. Oh and I stayed up till 2am watching Champions League last night lol."
-  },
-  {
-    label: "Cold resolved + half-marathon training",
-    text: "Feeling much better! That cold from February is totally gone. I just signed up for a half-marathon in June and ramped up to running 4x a week."
-  },
-  {
-    label: "Dizzy & out of breath on runs",
-    text: "Hey Mo, I've been getting weirdly dizzy when I stand up and super out of breath on easy runs this week — probably just tired from work, right?"
-  }
-];
+const SAMPLE_VISIT_TRANSCRIPT = `Doctor: Hi Camille, thanks for sending your notes ahead of time. Tell me more about the back pain that started in July — where exactly do you feel it?
+Camille: Mostly on the lower right side of my back. It's a dull ache that gets worse in the evenings, and I've been feeling really tired with a cough that keeps coming back.
+Doctor: And you mentioned losing weight and appetite over the last couple of months, right? No fever or night sweats?
+Camille: Right, no fever, just losing appetite since October and a few kilos down. Oh, and sorry I was five minutes late, the metro on line 11 was delayed again.
+Doctor: No problem at all. Let's order a full blood panel (CBC, CRP, and ferritin) plus a chest X-ray this week. For the back pain in the meantime, take paracetamol 1000 mg up to three times a day if needed. We could also look into physiotherapy later if imaging is clear. Let's schedule a follow-up appointment in two weeks to review the results together.`;
 
-let visitFinalText = "";
+const BEFORE_STEP_META = {
+  CHOOSE_PHASE:      { num: 1, short: "Pre-visit" },
+  TELL:              { num: 2, short: "Tell your story" },
+  CLARIFY:           { num: 3, short: "Clarifying" },
+  TRANSLATE:         { num: 4, short: "Preparing brief" },
+  REVIEW:            { num: 5, short: "Review brief" },
+  CHOOSE_SPECIALIST: { num: 6, short: "Choose specialist" },
+  CONFIRM:           { num: 7, short: "Brief sent" },
+  URGENT_EXIT:       { num: 0, short: "Urgent · 15 / 112" },
+  HANDOFF_DURING:    { num: 7, short: "During visit" },
+  HANDOFF_AFTER:     { num: 7, short: "After visit" },
+};
+
+let visitEntries = [];
+let visitEntrySeq = 1;
+let visitActiveSpeaker = "doctor";
+let visitInterimText = "";
+let visitHasListened = false;
+let isMoChimingIn = false;
+const visitMoAbortControllers = new Map();
 let currentModel = "claude-sonnet";
-let mainTab = "chat";
+let mainTab = "onboarding";
 let memSubTab = "active";
 let appState = null;
 let isBusy = false;
+let isReviewEditing = false;
+let isReviewRefusing = false;
+let manualSpecialistPicker = false;
+let specialistQuery = "";
+let lastBlockedReason = "";
+let draftSaveTimer = null;
 
 let recognition = null;
 let isListening = false;
 let speechLang = "en-US";
 
-// Chat box voice dictation state
 let chatRecognition = null;
 let isChatDictating = false;
 let chatDictateBaseText = "";
@@ -594,7 +907,7 @@ function updatePhoneScale() {
     document.documentElement.style.setProperty("--phone-scale", "1");
     return;
   }
-  const maxH = window.innerHeight - 62;
+  const maxH = window.innerHeight - 58;
   const maxW = window.innerWidth - 32;
   const scale = Math.min(1, maxH / 874, maxW / 415);
   document.documentElement.style.setProperty("--phone-scale", String(Math.max(0.5, scale)));
@@ -604,10 +917,8 @@ window.addEventListener("resize", updatePhoneScale);
 
 function updateClock() {
   const now = new Date();
-  const hh = String(now.getHours()).padStart(2, "0");
-  const mm = String(now.getMinutes()).padStart(2, "0");
   const el = document.getElementById("ios-clock");
-  if (el) el.textContent = `${hh}:${mm}`;
+  if (el) el.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
 }
 updateClock();
 setInterval(updateClock, 30000);
@@ -617,22 +928,32 @@ function getActiveSession() {
   return appState.sessions.find(s => s.id === appState.active_session_id) || appState.sessions[appState.sessions.length - 1];
 }
 
+function getBefore() {
+  return (appState && appState.before) || {
+    phase: "onboarding",
+    state: "CHOOSE_PHASE",
+    member_consent: false,
+    draft_text: "",
+    selected_appointment_id: null,
+    selected_specialist_id: null,
+    brief: null,
+    sent_briefs: [],
+    urgent_exit: null,
+    last_error: null,
+    appointment_demo_mode: "one",
+  };
+}
+
 function toggleModel() {
   currentModel = currentModel === "claude-sonnet" ? "claude-haiku" : "claude-sonnet";
-  document.getElementById("model-toggle").textContent = `model: ${currentModel}`;
+  document.getElementById("model-toggle").textContent = currentModel;
 }
 
 function toggleTraceModal(force) {
   const el = document.getElementById("trace-modal");
   const show = typeof force === "boolean" ? force : el.classList.contains("hidden");
-  if (show) {
-    renderTraces();
-    el.classList.remove("hidden");
-    el.classList.add("flex");
-  } else {
-    el.classList.add("hidden");
-    el.classList.remove("flex");
-  }
+  if (show) { renderTraces(); el.classList.remove("hidden"); el.classList.add("flex"); }
+  else { el.classList.add("hidden"); el.classList.remove("flex"); }
 }
 
 function popMo(el) {
@@ -644,34 +965,31 @@ function popMo(el) {
 function setMainTab(tab) {
   if (tab !== "chat") stopChatMic(false);
   mainTab = tab;
-  for (const id of ["chat", "timeline", "memory"]) {
+  for (const id of ["onboarding", "chat", "timeline", "memory"]) {
     const view = document.getElementById("view-" + id);
-    const nav = document.getElementById("nav-" + id);
-    if (id === mainTab) {
-      view.classList.remove("hidden");
-      view.classList.add("flex");
-      nav.className = "relative flex flex-col items-center gap-0.5 text-indigo-600 transition";
-    } else {
-      view.classList.add("hidden");
-      view.classList.remove("flex");
-      nav.className = "relative flex flex-col items-center gap-0.5 text-zinc-400 hover:text-zinc-700 transition";
-    }
+    if (!view) continue;
+    view.classList.toggle("hidden", id !== mainTab);
+    view.classList.toggle("flex", id === mainTab);
   }
-  const titleEl = document.getElementById("ios-nav-title");
-  const subEl = document.getElementById("ios-nav-sub");
-  const chatActions = document.getElementById("header-chat-actions");
-  if (mainTab === "chat") {
-    titleEl.textContent = "Mo";
-    subEl.textContent = "Alan Health Companion";
-    chatActions.classList.remove("hidden");
-  } else if (mainTab === "timeline") {
-    titleEl.textContent = "Medical Timeline";
-    subEl.textContent = "Recorded doctor visits";
-    chatActions.classList.add("hidden");
-  } else {
-    titleEl.textContent = "Memory";
-    subEl.textContent = "What Mo remembers & skips";
-    chatActions.classList.add("hidden");
+
+  const navWrap = document.getElementById("floating-nav-wrap");
+  if (navWrap) navWrap.classList.toggle("hidden", mainTab === "chat");
+
+  for (const id of ["onboarding", "timeline", "memory"]) {
+    const nav = document.getElementById("nav-" + id);
+    if (!nav) continue;
+    nav.className = id === mainTab
+      ? "relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full bg-[#ECEFFF] text-[#5B5BE6] transition"
+      : "relative flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full text-[#1F2340] hover:text-[#5B5BE6] transition";
+  }
+
+  const sb = document.getElementById("ios-status-bar");
+  if (sb) {
+    sb.classList.remove("bg-[#DAEAFF]", "bg-[#F5F8FE]", "bg-[#FFEAD6]", "bg-[#E1E5FE]");
+    if (mainTab === "onboarding") sb.classList.add("bg-[#DAEAFF]");
+    else if (mainTab === "chat") sb.classList.add("bg-[#F5F8FE]");
+    else if (mainTab === "timeline") sb.classList.add("bg-[#FFEAD6]");
+    else if (mainTab === "memory") sb.classList.add("bg-[#E1E5FE]");
   }
   renderAll();
 }
@@ -680,9 +998,10 @@ function setMemSubTab(sub) {
   memSubTab = sub;
   for (const id of ["active", "skipped", "briefs"]) {
     const el = document.getElementById("msub-" + id);
+    if (!el) continue;
     el.className = id === memSubTab
-      ? "py-1.5 rounded-[10px] bg-white text-zinc-900 shadow-sm transition"
-      : "py-1.5 rounded-[10px] text-zinc-500 hover:text-zinc-900 transition";
+      ? "px-3.5 py-1.5 rounded-full bg-white text-[#5B5BE6] shadow-sm transition"
+      : "px-3.5 py-1.5 rounded-full text-[#6E7491] hover:text-[#1F2340] transition";
   }
   renderMemoryView();
 }
@@ -694,30 +1013,36 @@ function updateDynamicIslandAndOrb() {
   const diDot = document.getElementById("di-dot");
   const diLabel = document.getElementById("di-label");
   const sess = getActiveSession();
+  const before = getBefore();
 
   let stateClass = "";
   let islandText = "";
   let dotCls = "";
 
-  if (isListening) {
+  if (before.state === "URGENT_EXIT") {
+    stateClass = "state-alert";
+    islandText = "Urgent · 15 / 112";
+    dotCls = "w-2 h-2 rounded-full bg-[#ED4E4E] rec-dot";
+  } else if (isMoChimingIn) {
+    stateClass = "state-speaking";
+    islandText = "Mo is recalling…";
+    dotCls = "w-2 h-2 rounded-full bg-[#ED4E4E] rec-dot";
+  } else if (isListening) {
     stateClass = "state-listening";
     islandText = "Listening to visit";
-    dotCls = "w-2 h-2 rounded-full bg-rose-500 rec-dot";
+    dotCls = "w-2 h-2 rounded-full bg-[#ED4E4E] rec-dot";
   } else if (isChatDictating) {
     stateClass = "state-listening";
     islandText = "Listening…";
-    dotCls = "w-2 h-2 rounded-full bg-rose-500 rec-dot";
+    dotCls = "w-2 h-2 rounded-full bg-[#ED4E4E] rec-dot";
   } else if (isBusy) {
     stateClass = "state-thinking";
     islandText = "Mo is thinking…";
-    dotCls = "w-2 h-2 rounded-full bg-indigo-400 rec-dot";
+    dotCls = "w-2 h-2 rounded-full bg-[#7D84F7] rec-dot";
   } else if (sess && sess.messages.length) {
     const last = sess.messages[sess.messages.length - 1];
-    if (last.escalation_ids && last.escalation_ids.length) {
-      stateClass = "state-alert";
-    } else if (last.role === "visit" || (last.saved_ids && last.saved_ids.length) || (last.updated_ids && last.updated_ids.length)) {
-      stateClass = "state-remembered";
-    }
+    if (last.escalation_ids && last.escalation_ids.length) stateClass = "state-alert";
+    else if (last.role === "visit" || (last.saved_ids && last.saved_ids.length) || (last.updated_ids && last.updated_ids.length)) stateClass = "state-remembered";
   }
 
   for (const orb of [headerOrb, heroOrb]) {
@@ -740,13 +1065,417 @@ function updateDynamicIslandAndOrb() {
 
 function setBusy(busy) {
   isBusy = busy;
-  document.getElementById("chat-btn").disabled = busy;
+  const chatBtn = document.getElementById("chat-btn");
+  if (chatBtn) chatBtn.disabled = busy;
   updateDynamicIslandAndOrb();
   renderChatTimeline();
 }
 
 // ============================================================================
-// In-Phone Session Picker Sheet
+// Phase Selection & Draft Persistence (B1, B8, E2, T1, T12)
+// ============================================================================
+async function selectPhase(phase) {
+  if (isBusy) return;
+  const res = await fetch("/api/phase", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phase }),
+  });
+  if (!res.ok) return;
+  appState = (await res.json()).state;
+  const before = getBefore();
+
+  if (phase === "before") {
+    setMainTab("chat");
+    const input = document.getElementById("chat-input");
+    if (input && before.draft_text && !input.value) input.value = before.draft_text;
+    if (before.state === "REVIEW" && before.brief) openReviewSheet();
+    else if (before.state === "CHOOSE_SPECIALIST" && before.brief) openSpecialistSheet();
+  } else if (phase === "during") {
+    setMainTab("timeline");
+    openVisitSheet();
+  } else if (phase === "after") {
+    setMainTab("timeline");
+  } else {
+    setMainTab("onboarding");
+  }
+}
+
+async function returnToOnboarding() {
+  const input = document.getElementById("chat-input");
+  if (input && input.value.trim()) await persistDraftNow(input.value);
+  await selectPhase("onboarding");
+}
+
+function onDraftInput(val) {
+  if (draftSaveTimer) clearTimeout(draftSaveTimer);
+  draftSaveTimer = setTimeout(() => persistDraftNow(val), 450);
+}
+
+async function persistDraftNow(val) {
+  try {
+    await fetch("/api/before/draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ draft_text: val }),
+    });
+  } catch (_) {}
+}
+
+function handleStepShortcut() {
+  const before = getBefore();
+  if (before.state === "URGENT_EXIT") return;
+  if (before.state === "REVIEW" && before.brief) openReviewSheet();
+  else if (before.state === "CHOOSE_SPECIALIST" && before.brief) openSpecialistSheet();
+  else if (before.state === "CONFIRM") selectPhase("during");
+  else generateBeforeBrief();
+}
+
+// ============================================================================
+// Before Brief Review, Specialist Picker & Consent Gate
+// ============================================================================
+async function generateBeforeBrief(instruction = "") {
+  if (isBusy) return;
+  const before = getBefore();
+  if (before.state === "URGENT_EXIT") return;
+  const input = document.getElementById("chat-input");
+  if (input && input.value.trim()) await persistDraftNow(input.value.trim());
+
+  setBusy(true);
+  try {
+    const res = await fetch("/api/before/brief/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ model: currentModel, instruction }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Could not prepare brief");
+    appState = data.state;
+    isReviewEditing = false;
+    isReviewRefusing = false;
+    renderAll();
+    openReviewSheet();
+  } catch (err) {
+    await fetchState();
+    const b = getBefore();
+    if (!b.last_error) b.last_error = err.message;
+    renderAll();
+  } finally {
+    setBusy(false);
+  }
+}
+
+function openReviewSheet() {
+  isReviewEditing = false;
+  isReviewRefusing = false;
+  renderReviewSheet();
+  const sheet = document.getElementById("review-sheet");
+  sheet.classList.remove("hidden");
+  sheet.classList.add("flex");
+}
+function closeReviewSheet() {
+  const sheet = document.getElementById("review-sheet");
+  sheet.classList.add("hidden");
+  sheet.classList.remove("flex");
+}
+
+function renderReviewSheet() {
+  const brief = getBefore().brief;
+  const body = document.getElementById("review-sheet-body");
+  const footer = document.getElementById("review-sheet-footer");
+  if (!brief) {
+    body.innerHTML = `<div class="alan-card p-4 text-center text-[13px] text-[#6E7491]">No brief prepared yet.</div>`;
+    footer.innerHTML = `<button onclick="closeReviewSheet()" class="alan-btn-secondary w-full py-2.5 text-[13px]">Close</button>`;
+    return;
+  }
+
+  const removed = brief.removed_ungrounded_phrases || [];
+  const removedCard = removed.length ? `
+    <div class="alan-card-alert p-3.5 space-y-1">
+      <div class="text-[12px] font-semibold text-[#1F2340]">Ungrounded phrases removed</div>
+      <div class="text-[11.5px] text-[#9A421E]">${removed.map(esc).join(" · ")}</div>
+    </div>` : "";
+
+  const pwRows = (brief.patient_words || []).map(p => `
+    <div class="grid grid-cols-2 gap-2.5 pt-2.5 border-t border-[#EDF0FA] first:border-t-0 first:pt-0">
+      <div class="rounded-2xl bg-[#F5F8FE] p-2.5">
+        <div class="text-[10px] font-semibold text-[#8A8FB0] mb-0.5">Your words</div>
+        <div class="text-[12px] text-[#1F2340] italic leading-snug">&ldquo;${esc(p.member_said)}&rdquo;</div>
+      </div>
+      <div class="rounded-2xl bg-[#EBF4FF] p-2.5">
+        <div class="text-[10px] font-semibold text-[#5B5BE6] mb-0.5">For specialist</div>
+        <div class="text-[12px] text-[#1F2340] font-medium leading-snug">${esc(p.clinical_phrase)}</div>
+      </div>
+    </div>`).join("");
+
+  const notSpec = (brief.not_specified || []).length ? `
+    <div class="alan-card-blue p-3.5 space-y-1">
+      <div class="text-[11px] font-semibold text-[#5B5BE6]">Not specified — not guessed</div>
+      <p class="text-[12px] text-[#455073] leading-relaxed">${brief.not_specified.map(esc).join(" · ")}</p>
+    </div>` : "";
+
+  const editBlock = isReviewEditing ? `
+    <div class="alan-card p-4 space-y-2.5">
+      <input id="edit-brief-main" type="text" value="${esc(brief.main_complaint)}"
+        class="w-full text-[13px] px-3.5 py-2 rounded-2xl border border-[#DCE3F5] bg-[#F5F8FE] text-[#1F2340] focus:outline-none focus:border-[#5B5BE6]" />
+      <textarea id="edit-brief-text" rows="4"
+        class="w-full text-[13px] px-3.5 py-2 rounded-2xl border border-[#DCE3F5] bg-[#F5F8FE] text-[#1F2340] focus:outline-none focus:border-[#5B5BE6] resize-none">${esc(brief.longitudinal_brief)}</textarea>
+    </div>` : "";
+
+  const refuseBlock = isReviewRefusing ? `
+    <div class="alan-card p-4 space-y-2.5">
+      <input id="refuse-instruction" type="text" placeholder="How should Mo rephrase it? (optional)"
+        class="w-full text-[13px] px-3.5 py-2 rounded-2xl border border-[#DCE3F5] bg-[#F5F8FE] text-[#1F2340] focus:outline-none focus:border-[#5B5BE6]" />
+      <div class="flex gap-2">
+        <button onclick="submitBriefReview('refuse', true)" class="alan-btn-primary flex-1 py-2 text-[12.5px]">Rephrase</button>
+        <button onclick="submitBriefReview('refuse', false)" class="alan-btn-secondary flex-1 py-2 text-[12.5px]">Back</button>
+      </div>
+    </div>` : "";
+
+  body.innerHTML = `
+    ${removedCard}
+    <div class="alan-card p-4 space-y-2">
+      <div class="text-[14.5px] font-semibold text-[#1F2340] leading-snug">${esc(brief.main_complaint)}</div>
+      <p class="text-[13px] text-[#454D6B] leading-relaxed">${esc(brief.longitudinal_brief)}</p>
+    </div>
+    ${pwRows ? `<div class="alan-card p-4 space-y-2.5">${pwRows}</div>` : ""}
+    ${notSpec}
+    ${editBlock}
+    ${refuseBlock}
+  `;
+
+  footer.innerHTML = isReviewEditing
+    ? `<button onclick="submitBriefReview('edit')" class="alan-btn-primary w-full py-3 text-[13.5px]">Save &amp; choose specialist</button>
+       <button onclick="isReviewEditing=false;renderReviewSheet()" class="alan-btn-secondary w-full py-2.5 text-[13px]">Cancel</button>`
+    : `<button onclick="submitBriefReview('approve')" class="alan-btn-primary w-full py-3 text-[13.5px]">Approve &amp; choose specialist</button>
+       <div class="grid grid-cols-2 gap-2">
+         <button onclick="isReviewEditing=true;isReviewRefusing=false;renderReviewSheet()" class="alan-btn-secondary py-2 text-[12.5px]">Edit</button>
+         <button onclick="isReviewRefusing=!isReviewRefusing;isReviewEditing=false;renderReviewSheet()" class="alan-btn-secondary py-2 text-[12.5px]">Rephrase</button>
+       </div>`;
+}
+
+async function submitBriefReview(action, withInstruction = false) {
+  const brief = getBefore().brief;
+  if (!brief || isBusy) return;
+  const payload = { action, model: currentModel };
+  if (action === "edit") {
+    payload.edited_main = (document.getElementById("edit-brief-main")?.value || "").trim();
+    payload.edited_brief = (document.getElementById("edit-brief-text")?.value || "").trim();
+  } else if (action === "refuse" && withInstruction) {
+    payload.instruction = (document.getElementById("refuse-instruction")?.value || "").trim();
+  }
+  setBusy(true);
+  try {
+    const res = await fetch(`/api/before/brief/${brief.brief_id}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Review failed");
+    appState = data.state;
+    isReviewEditing = false;
+    isReviewRefusing = false;
+    renderAll();
+    if (action === "approve" || action === "edit") {
+      closeReviewSheet();
+      manualSpecialistPicker = false;
+      lastBlockedReason = "";
+      openSpecialistSheet();
+    } else if (action === "refuse" && withInstruction) {
+      renderReviewSheet();
+    } else {
+      closeReviewSheet();
+    }
+  } catch (err) {
+    alert("Error: " + err.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+function openSpecialistSheet() {
+  lastBlockedReason = "";
+  renderSpecialistSheet();
+  const sheet = document.getElementById("specialist-sheet");
+  sheet.classList.remove("hidden");
+  sheet.classList.add("flex");
+}
+function closeSpecialistSheet() {
+  const sheet = document.getElementById("specialist-sheet");
+  sheet.classList.add("hidden");
+  sheet.classList.remove("flex");
+}
+
+function renderSpecialistSheet() {
+  const before = getBefore();
+  const brief = before.brief;
+  const specs = (appState && appState.specialists) || [];
+  const apts = ((appState && appState.appointments) || []).filter(a => (a.status || "scheduled") === "scheduled");
+  const specById = Object.fromEntries(specs.map(s => [s.id, s]));
+  const selectedSpec = specById[before.selected_specialist_id] || null;
+  const body = document.getElementById("specialist-sheet-body");
+  const footer = document.getElementById("specialist-sheet-footer");
+
+  let pickerHTML = "";
+  if (!manualSpecialistPicker && apts.length === 1) {
+    const a = apts[0];
+    const sp = specById[a.specialist_id];
+    const isSel = selectedSpec && sp && selectedSpec.id === sp.id;
+    pickerHTML = `
+      <div class="alan-card p-4 space-y-2.5">
+        <div class="flex items-center justify-between text-[11.5px]">
+          <span class="font-semibold text-[#5B5BE6]">Upcoming appointment</span>
+          <span class="text-[#6E7491]">${esc(a.date)}</span>
+        </div>
+        ${sp ? `
+          <button onclick="pickSpecialist('${sp.id}', '${a.id}')"
+            class="w-full text-left p-3 rounded-2xl border transition flex items-center justify-between ${isSel ? "border-[#5B5BE6] bg-[#F0F3FE]" : "border-[#E8ECF8] bg-white"}">
+            <div>
+              <div class="text-[14px] font-semibold text-[#1F2340]">${esc(sp.name)}</div>
+              <div class="text-[12px] text-[#6E7491]">${esc(sp.specialty)} · ${esc(sp.city)}</div>
+            </div>
+            <span class="text-[11.5px] font-semibold text-[#5B5BE6]">${isSel ? "Selected" : "Select"}</span>
+          </button>` : ""}
+        <button onclick="manualSpecialistPicker=true;renderSpecialistSheet()"
+          class="text-[12px] font-medium text-[#5B5BE6] hover:underline">
+          Choose another specialist
+        </button>
+      </div>`;
+  } else if (!manualSpecialistPicker && apts.length >= 2) {
+    pickerHTML = `
+      <div class="alan-card p-4 space-y-2.5">
+        <div class="text-[13px] font-semibold text-[#1F2340]">Choose appointment</div>
+        <div class="space-y-2">
+          ${apts.map(a => {
+            const sp = specById[a.specialist_id];
+            if (!sp) return "";
+            const isSel = before.selected_appointment_id === a.id && before.selected_specialist_id === sp.id;
+            return `
+              <button onclick="pickSpecialist('${sp.id}', '${a.id}')"
+                class="w-full text-left p-3 rounded-2xl border transition flex items-center justify-between ${isSel ? "border-[#5B5BE6] bg-[#F0F3FE]" : "border-[#E8ECF8] bg-white"}">
+                <div>
+                  <div class="text-[13.5px] font-semibold text-[#1F2340]">${esc(sp.name)}</div>
+                  <div class="text-[11.5px] text-[#6E7491]">${esc(sp.specialty)} · ${esc(sp.city)} · ${esc(a.date)}</div>
+                </div>
+                <span class="text-[11.5px] font-semibold text-[#5B5BE6]">${isSel ? "Selected" : "Choose"}</span>
+              </button>`;
+          }).join("")}
+        </div>
+      </div>`;
+  } else {
+    const q = specialistQuery.trim().toLowerCase();
+    const filtered = specs.filter(s => s.alan_approved && (!q || s.name.toLowerCase().includes(q) || s.specialty.toLowerCase().includes(q) || s.city.toLowerCase().includes(q)));
+    pickerHTML = `
+      <div class="alan-card p-4 space-y-2.5">
+        <input type="text" value="${esc(specialistQuery)}" oninput="specialistQuery=this.value;renderSpecialistSheet()"
+          placeholder="Search Alan-approved specialists..."
+          class="w-full h-10 px-4 rounded-full bg-[#F5F8FE] border border-[#DCE3F5] text-[13px] text-[#1F2340] placeholder:text-[#8A8FB0] focus:outline-none focus:border-[#5B5BE6]" />
+        <div class="divide-y divide-[#EDF0FA]">
+          ${filtered.map(sp => {
+            const isSel = selectedSpec && selectedSpec.id === sp.id;
+            return `
+              <button onclick="pickSpecialist('${sp.id}', null)"
+                class="w-full py-2.5 px-2 -mx-2 rounded-2xl text-left flex items-center justify-between transition ${isSel ? "bg-[#F0F3FE]" : "hover:bg-[#F7F9FF]"}">
+                <div>
+                  <div class="text-[13.5px] font-semibold text-[#1F2340]">${esc(sp.name)}</div>
+                  <div class="text-[11.5px] text-[#6E7491]">${esc(sp.specialty)} · ${esc(sp.city)}</div>
+                </div>
+                <span class="text-[11.5px] font-semibold ${isSel ? "text-[#5B5BE6]" : "text-[#8A8FB0]"}">${isSel ? "Selected" : "Select"}</span>
+              </button>`;
+          }).join("")}
+        </div>
+      </div>`;
+  }
+
+  const consentHTML = !before.member_consent ? `
+    <div class="alan-card-alert p-4 space-y-2.5">
+      <div class="flex items-start gap-2.5">
+        <svg class="shrink-0 mt-0.5" width="17" height="17" viewBox="0 0 24 24" fill="#EE6C3A"><path d="M12 2 1 21h22L12 2Zm1 14h-2v-2h2v2Zm0-4h-2V8h2v4Z"/></svg>
+        <p class="text-[12px] text-[#5C4A3B] leading-relaxed"><strong class="text-[#1F2340]">Consent required.</strong> Alan uses AI to prepare your health notes for your specialist.</p>
+      </div>
+      <button onclick="grantConsent()" class="alan-btn-primary w-full py-2.5 text-[13px]">I consent</button>
+    </div>` : "";
+
+  const recapHTML = selectedSpec ? `
+    <div class="alan-card-blue p-3.5 text-[12.5px] text-[#1F2340] leading-snug">
+      This brief will go to <strong>${esc(selectedSpec.name)}</strong>, ${esc(selectedSpec.specialty)}, ${esc(selectedSpec.city)}.
+    </div>` : "";
+
+  const blockedHTML = lastBlockedReason ? `
+    <div class="alan-card-alert p-3 text-[12px] text-[#9A421E] font-medium">${esc(lastBlockedReason)}</div>` : "";
+
+  body.innerHTML = `${pickerHTML}${consentHTML}${recapHTML}${blockedHTML}`;
+  footer.innerHTML = `
+    <button onclick="confirmAndSendBrief()" ${!selectedSpec || !brief ? "disabled" : ""}
+      class="alan-btn-primary w-full py-3 text-[13.5px]">
+      ${selectedSpec ? `Send to ${esc(selectedSpec.name)}` : "Select a specialist"}
+    </button>
+    <button onclick="closeSpecialistSheet()" class="alan-btn-secondary w-full py-2.5 text-[13px]">Cancel</button>`;
+}
+
+async function pickSpecialist(specialistId, appointmentId) {
+  const res = await fetch("/api/before/specialist", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ specialist_id: specialistId, appointment_id: appointmentId }),
+  });
+  if (!res.ok) return;
+  appState = (await res.json()).state;
+  lastBlockedReason = "";
+  renderAll();
+  renderSpecialistSheet();
+}
+
+async function grantConsent() {
+  const res = await fetch("/api/before/consent", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ consented: true }),
+  });
+  if (!res.ok) return;
+  appState = (await res.json()).state;
+  lastBlockedReason = "";
+  renderAll();
+  renderSpecialistSheet();
+}
+
+async function confirmAndSendBrief() {
+  const before = getBefore();
+  if (!before.brief || !before.selected_specialist_id) return;
+  const res = await fetch(`/api/before/brief/${before.brief.brief_id}/send`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ specialist_id: before.selected_specialist_id }),
+  });
+  const data = await res.json();
+  appState = data.state || appState;
+  if (data.result && data.result.status === "blocked") {
+    lastBlockedReason = data.result.blocked_reason || "Sending is blocked.";
+    renderSpecialistSheet();
+    return;
+  }
+  lastBlockedReason = "";
+  closeSpecialistSheet();
+  setMainTab("chat");
+  renderAll();
+}
+
+async function markAppointmentChanged() {
+  const res = await fetch("/api/before/appointment-changed", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "Appointment moved or cancelled" }),
+  });
+  if (!res.ok) return;
+  appState = (await res.json()).state;
+  renderAll();
+  manualSpecialistPicker = true;
+  openSpecialistSheet();
+}
+
+// ============================================================================
+// Session Picker, Visit Listening & Chat Dictation
 // ============================================================================
 function openSessionPicker() {
   renderSessionSheet();
@@ -765,38 +1494,365 @@ function renderSessionSheet() {
     const active = s.id === appState.active_session_id;
     return `
       <button onclick="switchSession('${s.id}')"
-        class="w-full px-3.5 py-2.5 rounded-2xl text-left text-xs flex items-center justify-between transition ${active ? "bg-zinc-900 text-white font-medium" : "bg-white border border-zinc-200/80 text-zinc-700 hover:bg-zinc-50"}">
+        class="w-full px-4 py-3 rounded-2xl text-left text-[13px] flex items-center justify-between transition ${active ? "alan-btn-primary" : "bg-white border border-[#E8ECF8] text-[#1F2340]"}">
         <span>Session ${s.number} · ${esc(s.date_label)}</span>
-        <span class="opacity-60">${s.messages.length ? `${Math.ceil(s.messages.length / 2)} msgs` : "Empty"}</span>
+        <span class="opacity-70 text-[11.5px]">${s.messages.length ? `${Math.ceil(s.messages.length / 2)} msgs` : "Empty"}</span>
       </button>`;
   }).join("");
 }
 
-// ============================================================================
-// In-Phone Appointment & Doctor's Visit Listening Sheets + Web Speech API
-// ============================================================================
-function todayISO() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+const VISIT_INFO = {
+  doctor: "Dr. Lucas Picard",
+  specialty: "Oncologist",
+  hospital: "Saint Louis Hospital",
+  date: "2027-01-13",
+};
+
+const MO_TRIGGER_RE_EN = /\b(?:(?:hey|hi|ok|okay)\s+)?mo(?:e)?[,\s]+(?:please\s+)?(?:share(?:\s+please)?|chime\s+in(?:\s+please)?|jump\s+in(?:\s+please)?|speak(?:\s+for\s+me)?(?:\s+please)?|help\s+(?:me\s+)?remember|remind\s+(?:me|us|the\s+doctor)|what\s+do\s+you\s+remember|can\s+you\s+(?:share|chime\s+in|help|remind))(?:\s+please)?\b/i;
+const MO_TRIGGER_RE_FR = /\b(?:(?:salut|hey|ok)\s+)?mo(?:e)?[,\s]+(?:s['’]il\s+te\s+pla[îi]t\s+)?(?:partage|interviens|aide[- ]moi(?:\s+[àa]\s+me\s+souvenir)?|rappelle[- ](?:moi|nous)|peux[- ]tu\s+(?:partager|intervenir|rappeler))(?:\s+s['’]il\s+te\s+pla[îi]t)?\b/i;
+
+function formatVisitDateShort(isoDate) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "Jan 13, 2027";
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${months[m - 1] || ""} ${d}, ${y}`;
 }
 
-const VISIT_INFO = { doctor: "Dr. Lucas Picard", specialty: "Oncologist", date: "2027-01-13" };
+function getActiveVisitMeta() {
+  const before = getBefore();
+  const specs = (appState && appState.specialists) || [];
+  const apts = (appState && appState.appointments) || [];
+  const specById = Object.fromEntries(specs.map(s => [s.id, s]));
 
-function makeAppointment() {
-  if (isBusy) return;
-  const input = document.getElementById("chat-input");
-  input.value = "I'd like to make an appointment with my doctor. Can you prepare a short brief of what I should bring up?";
-  input.focus();
+  let spec = before.selected_specialist_id ? specById[before.selected_specialist_id] : null;
+  let apt = before.selected_appointment_id ? apts.find(a => a.id === before.selected_appointment_id) : null;
+  if (!apt && apts.length === 1) apt = apts[0];
+  if (!spec && apt && apt.specialist_id) spec = specById[apt.specialist_id];
+
+  const date = (apt && apt.date) || (before.brief && before.brief.appointment_date) || VISIT_INFO.date;
+  return {
+    doctor: (spec && spec.name) || VISIT_INFO.doctor,
+    specialty: (spec && spec.specialty) || VISIT_INFO.specialty,
+    hospital: (spec && spec.hospital) || VISIT_INFO.hospital,
+    date,
+    dateDisplay: formatVisitDateShort(date),
+  };
+}
+
+function detectMoTrigger(text) {
+  const src = String(text || "");
+  const mEn = src.match(MO_TRIGGER_RE_EN);
+  if (mEn) return mEn[0];
+  const mFr = src.match(MO_TRIGGER_RE_FR);
+  if (mFr) return mFr[0];
+  return null;
+}
+
+function highlightTriggerHTML(text, triggerMatch) {
+  if (!triggerMatch) return esc(text);
+  const idx = text.toLowerCase().indexOf(triggerMatch.toLowerCase());
+  if (idx === -1) return esc(text);
+  const before = text.slice(0, idx);
+  const match = text.slice(idx, idx + triggerMatch.length);
+  const after = text.slice(idx + triggerMatch.length);
+  return `${esc(before)}<strong class="text-[#DC2626] font-semibold">${esc(match)}</strong>${esc(after)}`;
+}
+
+function setVisitSpeaker(speaker) {
+  visitActiveSpeaker = speaker === "camille" ? "camille" : "doctor";
+  updateSpeakerToggleUI();
+  renderVisitTranscript();
+}
+
+function updateSpeakerToggleUI() {
+  const docBtn = document.getElementById("spk-btn-doctor");
+  const camBtn = document.getElementById("spk-btn-camille");
+  const manualInput = document.getElementById("visit-manual-input");
+  const isFr = speechLang === "fr-FR";
+  if (docBtn && camBtn) {
+    docBtn.className = visitActiveSpeaker === "doctor"
+      ? "px-2.5 py-0.5 rounded-full bg-[#1F2340] text-white transition"
+      : "px-2.5 py-0.5 rounded-full text-[#6E7491] hover:text-[#1F2340] transition";
+    camBtn.className = visitActiveSpeaker === "camille"
+      ? "px-2.5 py-0.5 rounded-full bg-[#5B5BE6] text-white transition"
+      : "px-2.5 py-0.5 rounded-full text-[#6E7491] hover:text-[#1F2340] transition";
+  }
+  if (manualInput) {
+    const who = visitActiveSpeaker === "camille" ? "Camille" : "Doctor";
+    manualInput.placeholder = isFr
+      ? `Écrire comme ${who}… (ou « Mo, partage s'il te plaît »)`
+      : `Type as ${who}… (or 'Mo, share please')`;
+  }
+  const hint = document.getElementById("visit-trigger-hint");
+  if (hint) {
+    hint.textContent = isFr
+      ? "Dites « Mo, partage s'il te plaît » pour inviter Mo"
+      : "Say \"Mo, share please\" or \"Mo, chime in\" to invite Mo";
+  }
+}
+
+function renderVisitTranscript() {
+  const list = document.getElementById("visit-transcript-list");
+  if (!list) return;
+
+  if (!visitEntries.length && !visitInterimText) {
+    const isFr = speechLang === "fr-FR";
+    list.innerHTML = `
+      <div class="h-full min-h-[140px] flex flex-col items-center justify-center text-center px-3 text-[12px] text-[#8A8FB0] space-y-1">
+        <p class="font-medium text-[#6E7491]">${isFr ? "Mo écoute en silence et transcrit." : "Mo listens quietly and builds the transcript."}</p>
+        <p>${isFr ? "Mo répond par écrit uniquement quand vous lui demandez d'intervenir." : "Mo only chimes in (as text) when you prompt Mo with your voice."}</p>
+      </div>`;
+    return;
+  }
+
+  const rows = visitEntries.map(e => {
+    if (e.speaker === "mo") {
+      if (e.removed) {
+        return `
+          <div class="rounded-2xl bg-[#F3F5FA] border border-[#E2E7F4] px-3 py-2 flex items-center justify-between gap-2 text-[11.5px] text-[#8A8FB0]">
+            <span>${e.text ? "Mo's note removed from the transcript" : "Mo's note canceled"}</span>
+            ${e.text ? `<button type="button" onclick="restoreMoEntry('${e.id}')" class="font-semibold text-[#5B5BE6] hover:underline shrink-0">Restore</button>` : ""}
+          </div>`;
+      }
+      return `
+        <div class="rounded-2xl bg-[#EEF1FE] border border-[#C7D2FE] px-3 py-2.5 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10.5px] font-semibold text-[#5B5BE6]">Mo · from your memory</span>
+            <button type="button" onclick="removeMoEntry('${e.id}')"
+              class="text-[10.5px] font-semibold text-[#DC2626] hover:underline shrink-0">
+              Wrong? Remove
+            </button>
+          </div>
+          ${e.loading
+            ? `<div class="inline-flex items-center gap-1.5 text-[12px] italic text-[#565E7E]">
+                 <span>Checking your saved memory</span>
+                 <span class="inline-flex gap-1"><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i></span>
+               </div>`
+            : `<p class="text-[12.5px] italic text-[#1F2340] leading-relaxed whitespace-pre-wrap">${esc(e.text)}</p>`}
+        </div>`;
+    }
+
+    const isCamille = e.speaker === "camille";
+    return `
+      <div class="rounded-2xl px-3 py-2 space-y-0.5 ${isCamille ? "bg-[#EBF4FF] border border-[#D4E6FF]" : "bg-[#F8FAFE] border border-[#E6EBF7]"}">
+        <div class="text-[10px] font-semibold uppercase tracking-wide ${isCamille ? "text-[#5B5BE6]" : "text-[#6E7491]"}">
+          ${isCamille ? "Camille" : "Doctor"}
+        </div>
+        <div class="text-[12.5px] text-[#1F2340] leading-relaxed whitespace-pre-wrap">${highlightTriggerHTML(e.text, e.triggerMatch)}</div>
+      </div>`;
+  });
+
+  if (visitInterimText) {
+    const isCamille = visitActiveSpeaker === "camille";
+    rows.push(`
+      <div class="rounded-2xl px-3 py-2 space-y-0.5 border border-dashed ${isCamille ? "bg-[#EBF4FF]/60 border-[#A5B4FC]" : "bg-[#F8FAFE] border-[#CBD5E1]"}">
+        <div class="text-[10px] font-semibold uppercase tracking-wide ${isCamille ? "text-[#5B5BE6]" : "text-[#6E7491]"}">
+          ${isCamille ? "Camille" : "Doctor"} · speaking…
+        </div>
+        <div class="text-[12.5px] italic text-[#565E7E] leading-relaxed">${esc(visitInterimText)}</div>
+      </div>`);
+  }
+
+  list.innerHTML = rows.join("");
+  list.scrollTop = list.scrollHeight;
+}
+
+function serializeVisitTranscript() {
+  return visitEntries
+    .filter(e => !e.removed && !e.loading && (e.text || "").trim())
+    .map(e => {
+      const label = e.speaker === "mo" ? "Mo (from memory)" : (e.speaker === "camille" ? "Camille" : "Doctor");
+      return `${label}: ${e.text.trim()}`;
+    })
+    .join("\n");
+}
+
+function addVisitEntry(rawText, explicitSpeaker = null) {
+  const clean = String(rawText || "").trim();
+  if (!clean) return;
+  const triggerMatch = detectMoTrigger(clean);
+  if (triggerMatch) {
+    visitActiveSpeaker = "camille";
+    updateSpeakerToggleUI();
+    visitEntries.push({
+      id: `ve_${visitEntrySeq++}`,
+      speaker: "camille",
+      text: clean,
+      triggerMatch,
+    });
+    renderVisitTranscript();
+    invokeMoChimeIn(clean);
+    return;
+  }
+
+  const speaker = explicitSpeaker || visitActiveSpeaker;
+  const last = visitEntries[visitEntries.length - 1];
+  if (!explicitSpeaker && last && last.speaker === speaker && !last.triggerMatch) {
+    last.text = `${last.text} ${clean}`.trim();
+  } else {
+    visitEntries.push({
+      id: `ve_${visitEntrySeq++}`,
+      speaker,
+      text: clean,
+    });
+  }
+  renderVisitTranscript();
+}
+
+function submitManualVisitLine(e) {
+  e.preventDefault();
+  const input = document.getElementById("visit-manual-input");
+  const text = (input.value || "").trim();
+  if (!text) return;
+  input.value = "";
+  addVisitEntry(text, visitActiveSpeaker);
+}
+
+function triggerMoChimeInManual() {
+  const phrase = speechLang === "fr-FR" ? "Mo, partage s'il te plaît." : "Mo, share please.";
+  addVisitEntry(phrase, "camille");
+}
+
+async function invokeMoChimeIn(promptText) {
+  const entry = {
+    id: `ve_${visitEntrySeq++}`,
+    speaker: "mo",
+    text: "",
+    loading: true,
+    removed: false,
+  };
+  visitEntries.push(entry);
+
+  const controller = new AbortController();
+  visitMoAbortControllers.set(entry.id, controller);
+  isMoChimingIn = true;
+  updateVisitSheetUI();
+  updateDynamicIslandAndOrb();
+  renderVisitTranscript();
+
+  try {
+    const res = await fetch("/api/visits/mo-share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        transcript: serializeVisitTranscript(),
+        prompt_text: promptText,
+        lang: speechLang,
+        model: currentModel,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Could not recall memory");
+    if (!entry.removed) {
+      entry.text = (data.text || "").trim();
+      entry.loading = false;
+      if (data.state) {
+        appState = data.state;
+        const t = appState.totals || { turns: 0, input_tokens: 0, output_tokens: 0 };
+        const tc = document.getElementById("token-counter");
+        if (tc) tc.textContent = `${t.turns} turns · ${t.input_tokens + t.output_tokens} tok`;
+      }
+      visitActiveSpeaker = "doctor";
+      updateSpeakerToggleUI();
+    }
+  } catch (err) {
+    if (err.name !== "AbortError" && !entry.removed) {
+      entry.text = `Could not reach Mo (${err.message}).`;
+      entry.loading = false;
+    }
+  } finally {
+    visitMoAbortControllers.delete(entry.id);
+    isMoChimingIn = visitMoAbortControllers.size > 0;
+    updateVisitSheetUI();
+    updateDynamicIslandAndOrb();
+    renderVisitTranscript();
+  }
+}
+
+function removeMoEntry(entryId) {
+  const entry = visitEntries.find(e => e.id === entryId);
+  if (!entry) return;
+  const ctrl = visitMoAbortControllers.get(entryId);
+  if (ctrl) {
+    ctrl.abort();
+    visitMoAbortControllers.delete(entryId);
+  }
+  entry.removed = true;
+  entry.loading = false;
+  isMoChimingIn = visitMoAbortControllers.size > 0;
+  updateVisitSheetUI();
+  updateDynamicIslandAndOrb();
+  renderVisitTranscript();
+}
+
+function restoreMoEntry(entryId) {
+  const entry = visitEntries.find(e => e.id === entryId);
+  if (!entry || !entry.text) return;
+  entry.removed = false;
+  renderVisitTranscript();
+}
+
+function abortAllMoChimeIns() {
+  for (const ctrl of visitMoAbortControllers.values()) {
+    try { ctrl.abort(); } catch (_) {}
+  }
+  visitMoAbortControllers.clear();
+  isMoChimingIn = false;
+}
+
+function loadSampleVisitTranscript() {
+  abortAllMoChimeIns();
+  visitEntries = [];
+  visitInterimText = "";
+  for (const line of SAMPLE_VISIT_TRANSCRIPT.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (/^Camille:/i.test(trimmed)) {
+      visitEntries.push({ id: `ve_${visitEntrySeq++}`, speaker: "camille", text: trimmed.replace(/^Camille:\s*/i, "") });
+    } else if (/^Mo(?:\s*\([^)]*\))?:/i.test(trimmed)) {
+      visitEntries.push({ id: `ve_${visitEntrySeq++}`, speaker: "mo", text: trimmed.replace(/^Mo(?:\s*\([^)]*\))?:\s*/i, ""), loading: false, removed: false });
+    } else {
+      visitEntries.push({ id: `ve_${visitEntrySeq++}`, speaker: "doctor", text: trimmed.replace(/^Doctor:\s*/i, "") });
+    }
+  }
+  renderVisitTranscript();
 }
 
 function openVisitSheet() {
   stopChatMic(false);
+  const meta = getActiveVisitMeta();
+  const docEl = document.getElementById("visit-doctor-banner");
+  if (docEl) docEl.textContent = `${meta.doctor} · ${meta.specialty}`;
+  const dateEl = document.getElementById("visit-date-banner");
+  if (dateEl) dateEl.textContent = `${meta.hospital} · ${meta.dateDisplay} · Consent active`;
+
+  const latestSent = (getBefore().sent_briefs || [])[0];
+  const carryEl = document.getElementById("visit-carry-along");
+  if (carryEl) {
+    if (latestSent && (latestSent.carry_along_summary || []).length) {
+      carryEl.classList.remove("hidden");
+      carryEl.innerHTML = `
+        <details class="alan-card px-4 py-2.5 text-[12px]">
+          <summary class="cursor-pointer font-semibold text-[#5B5BE6] select-none">Pre-visit summary attached</summary>
+          <ul class="list-disc pl-4 mt-2 space-y-1 text-[#1F2340]">
+            ${latestSent.carry_along_summary.map(line => `<li>${esc(line)}</li>`).join("")}
+          </ul>
+        </details>`;
+    } else {
+      carryEl.classList.add("hidden");
+    }
+  }
+  updateSpeakerToggleUI();
+  updateVisitSheetUI();
+  renderVisitTranscript();
   const sheet = document.getElementById("visit-sheet");
   sheet.classList.remove("hidden");
   sheet.classList.add("flex");
 }
 function closeVisitSheet() {
   stopMic();
+  abortAllMoChimeIns();
   const sheet = document.getElementById("visit-sheet");
   sheet.classList.add("hidden");
   sheet.classList.remove("flex");
@@ -804,65 +1860,55 @@ function closeVisitSheet() {
 function toggleSpeechLang() {
   speechLang = speechLang === "en-US" ? "fr-FR" : "en-US";
   document.getElementById("lang-btn").textContent = speechLang === "en-US" ? "EN" : "FR";
+  updateSpeakerToggleUI();
+  renderVisitTranscript();
   if (isListening) { stopMic(); startMic(); }
 }
-function toggleMic() {
-  if (isListening) stopMic(); else startMic();
-}
+function toggleMic() { if (isListening) stopMic(); else startMic(); }
 function startMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    document.getElementById("live-interim").textContent = "Mic unsupported here — type the conversation instead.";
+    document.getElementById("live-interim").textContent = "Mic unsupported here — type below or tap 'Use sample'.";
     return;
   }
+  visitHasListened = true;
   recognition = new SR();
   recognition.lang = speechLang;
   recognition.continuous = true;
   recognition.interimResults = true;
-  recognition.onstart = () => {
-    isListening = true;
-    updateVisitSheetUI();
-    updateDynamicIslandAndOrb();
-  };
+  recognition.onstart = () => { isListening = true; updateVisitSheetUI(); updateDynamicIslandAndOrb(); };
   recognition.onresult = (event) => {
-    const box = document.getElementById("visit-transcript");
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const piece = event.results[i][0].transcript;
       if (event.results[i].isFinal) {
-        const sep = visitFinalText && !visitFinalText.endsWith("\n") && !visitFinalText.endsWith(" ") ? " " : "";
-        visitFinalText += sep + piece.trim();
-      } else {
-        interim += piece;
-      }
+        visitInterimText = "";
+        addVisitEntry(piece);
+      } else interim += piece;
     }
-    const interimText = interim.trim();
-    const sep = interimText && visitFinalText && !visitFinalText.endsWith("\n") && !visitFinalText.endsWith(" ") ? " " : "";
-    box.value = visitFinalText + sep + interimText;
-    box.scrollTop = box.scrollHeight;
-    document.getElementById("live-interim").textContent = "Listening…";
+    visitInterimText = interim.trim();
+    renderVisitTranscript();
+    if (!isMoChimingIn) {
+      document.getElementById("live-interim").textContent = "Listening…";
+    }
   };
   recognition.onerror = (event) => {
+    if (event.error === "no-speech" || event.error === "aborted") return;
     document.getElementById("live-interim").textContent =
-      event.error === "not-allowed" ? "Mic blocked — type the conversation instead." : `Mic: ${event.error}`;
+      event.error === "not-allowed" ? "Mic blocked — type below or tap 'Use sample'." : `Mic: ${event.error}`;
     stopMic();
   };
-  recognition.onend = () => {
-    if (isListening && recognition) {
-      try { recognition.start(); } catch (_) { stopMic(); }
-    }
-  };
-  try { recognition.start(); } catch (err) {
-    document.getElementById("live-interim").textContent = err.message;
-  }
+  recognition.onend = () => { if (isListening && recognition) { try { recognition.start(); } catch (_) { stopMic(); } } };
+  try { recognition.start(); } catch (err) { document.getElementById("live-interim").textContent = err.message; }
 }
 function stopMic() {
   isListening = false;
-  if (recognition) {
-    try { recognition.onend = null; recognition.stop(); } catch (_) {}
-    recognition = null;
+  if (recognition) { try { recognition.onend = null; recognition.stop(); } catch (_) {} recognition = null; }
+  if (visitInterimText) {
+    const pending = visitInterimText;
+    visitInterimText = "";
+    addVisitEntry(pending);
   }
-  document.getElementById("live-interim").textContent = "";
   updateVisitSheetUI();
   updateDynamicIslandAndOrb();
 }
@@ -871,207 +1917,144 @@ function updateVisitSheetUI() {
   const dot = document.getElementById("visit-rec-dot");
   const label = document.getElementById("mic-btn-label");
   const btn = document.getElementById("mic-toggle-btn");
+  const statusEl = document.getElementById("live-interim");
+  if (!orb || !dot || !label || !btn) return;
+
+  orb.classList.toggle("state-speaking", isMoChimingIn);
   if (isListening) {
-    orb.classList.add("state-listening");
+    orb.classList.toggle("state-listening", !isMoChimingIn);
     dot.classList.remove("hidden");
     label.textContent = "Pause";
-    btn.className = "text-xs px-4 py-1.5 rounded-full bg-rose-600 text-white hover:bg-rose-700 font-medium transition flex items-center gap-1.5";
+    btn.className = "text-[13.5px] px-6 py-2.5 rounded-full bg-[#ED4E4E] text-white font-semibold transition flex items-center gap-2";
+    if (statusEl) statusEl.textContent = isMoChimingIn ? "Mo is recalling from your memory…" : "Listening…";
   } else {
     orb.classList.remove("state-listening");
     dot.classList.add("hidden");
-    label.textContent = "Start listening";
-    btn.className = "text-xs px-4 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center gap-1.5";
+    label.textContent = visitHasListened ? "Continue listening" : "Start listening";
+    btn.className = "alan-btn-primary text-[13.5px] px-6 py-2.5 flex items-center gap-2";
+    if (statusEl && !statusEl.textContent.startsWith("Mic")) {
+      statusEl.textContent = isMoChimingIn ? "Mo is recalling from your memory…" : "";
+    }
   }
 }
 async function submitDoctorVisit() {
   stopMic();
-  const transcript = document.getElementById("visit-transcript").value.trim();
-  const appointment_date = VISIT_INFO.date;
-  const doctor_name = VISIT_INFO.doctor;
-  const specialty = VISIT_INFO.specialty;
-
-  if (transcript.length < 10) {
-    alert("Record or enter a short doctor–patient conversation first.");
-    return;
-  }
-
+  abortAllMoChimeIns();
+  const transcript = serializeVisitTranscript();
+  if (transcript.length < 10) { alert("Record or enter a conversation first (or tap 'Use sample')."); return; }
+  const meta = getActiveVisitMeta();
   const saveBtn = document.getElementById("visit-save-btn");
   const visitOrb = document.getElementById("mo-visit-orb");
   saveBtn.disabled = true;
-  saveBtn.textContent = "Summarizing visit…";
+  saveBtn.textContent = "Summarizing conversation…";
   visitOrb.classList.add("state-thinking");
   isBusy = true;
   updateDynamicIslandAndOrb();
-
   try {
     const res = await fetch("/api/visits/summarize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ transcript, appointment_date, doctor_name, specialty, model: currentModel }),
+      body: JSON.stringify({
+        transcript,
+        appointment_date: meta.date,
+        doctor_name: meta.doctor,
+        specialty: meta.specialty,
+        model: currentModel,
+      }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Failed to summarize");
     appState = data.state;
-    document.getElementById("visit-transcript").value = "";
-    visitFinalText = "";
+    visitEntries = [];
+    visitInterimText = "";
+    visitHasListened = false;
+    visitActiveSpeaker = "doctor";
     closeVisitSheet();
-    setMainTab("chat");
+    setMainTab("timeline");
   } catch (err) {
     alert("Error: " + err.message);
   } finally {
     isBusy = false;
     saveBtn.disabled = false;
-    saveBtn.textContent = "End visit & save to timeline";
+    saveBtn.textContent = "End visit & save to history";
     visitOrb.classList.remove("state-thinking");
     updateDynamicIslandAndOrb();
   }
 }
 
-// ============================================================================
-// Chat Box Voice Dictation (Voice-to-Text into #chat-input)
-// ============================================================================
+// Chat voice dictation
 function showChatMicNotice(msg) {
   const el = document.getElementById("chat-mic-notice");
   if (!el) return;
   if (chatDictateNoticeTimer) clearTimeout(chatDictateNoticeTimer);
-  if (!msg) {
-    el.textContent = "";
-    el.classList.add("hidden");
-    return;
-  }
+  if (!msg) { el.textContent = ""; el.classList.add("hidden"); return; }
   el.textContent = msg;
   el.classList.remove("hidden");
-  chatDictateNoticeTimer = setTimeout(() => {
-    el.classList.add("hidden");
-  }, 4000);
+  chatDictateNoticeTimer = setTimeout(() => el.classList.add("hidden"), 4000);
 }
-
 function updateChatMicUI() {
   const btn = document.getElementById("chat-mic-btn");
-  const form = document.getElementById("chat-form");
   const input = document.getElementById("chat-input");
-  if (!btn || !form || !input) return;
-
-  if (isChatDictating) {
-    btn.className = "w-8 h-8 rounded-full bg-rose-500 text-white hover:bg-rose-600 flex items-center justify-center transition shrink-0 rec-dot";
-    btn.title = "Stop dictating";
-    btn.setAttribute("aria-label", "Stop dictating");
-    form.classList.add("border-rose-300", "ring-2", "ring-rose-500/10");
-    input.placeholder = "Listening…";
-  } else {
-    btn.className = "w-8 h-8 rounded-full text-zinc-500 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition shrink-0";
-    btn.title = "Dictate message";
-    btn.setAttribute("aria-label", "Dictate message");
-    form.classList.remove("border-rose-300", "ring-2", "ring-rose-500/10");
-    input.placeholder = "Message Mo...";
-  }
+  if (!btn || !input) return;
+  btn.className = isChatDictating
+    ? "w-9 h-9 rounded-full bg-[#ED4E4E] text-white flex items-center justify-center transition shrink-0 rec-dot"
+    : "w-9 h-9 rounded-full text-[#5B5BE6] hover:bg-[#ECEFFF] flex items-center justify-center transition shrink-0";
+  input.placeholder = isChatDictating ? "Listening…" : "Your message...";
 }
-
-function toggleChatMic() {
-  if (isChatDictating) stopChatMic(true);
-  else startChatMic();
-}
-
+function toggleChatMic() { if (isChatDictating) stopChatMic(true); else startChatMic(); }
 function startChatMic() {
   if (isBusy) return;
   if (isListening) stopMic();
   showChatMicNotice("");
-
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    showChatMicNotice("Voice input isn't supported in this browser — try Chrome, Safari, or Edge.");
-    return;
-  }
-
+  if (!SR) { showChatMicNotice("Voice input isn't supported in this browser."); return; }
   const input = document.getElementById("chat-input");
   chatDictateBaseText = input.value.trim();
   chatDictateFinalText = "";
-
   const rec = new SR();
   rec.lang = speechLang;
   rec.continuous = true;
   rec.interimResults = true;
   chatRecognition = rec;
-
-  rec.onstart = () => {
-    if (chatRecognition !== rec) return;
-    isChatDictating = true;
-    updateChatMicUI();
-    updateDynamicIslandAndOrb();
-  };
-
+  rec.onstart = () => { if (chatRecognition !== rec) return; isChatDictating = true; updateChatMicUI(); updateDynamicIslandAndOrb(); };
   rec.onresult = (event) => {
     if (chatRecognition !== rec) return;
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const piece = event.results[i][0].transcript;
-      if (event.results[i].isFinal) {
-        chatDictateFinalText = (chatDictateFinalText + " " + piece.trim()).trim();
-      } else {
-        interim += piece;
-      }
+      if (event.results[i].isFinal) chatDictateFinalText = (chatDictateFinalText + " " + piece.trim()).trim();
+      else interim += piece;
     }
-    const parts = [chatDictateBaseText, chatDictateFinalText, interim.trim()].filter(Boolean);
-    input.value = parts.join(" ");
-    input.scrollLeft = input.scrollWidth;
+    input.value = [chatDictateBaseText, chatDictateFinalText, interim.trim()].filter(Boolean).join(" ");
+    onDraftInput(input.value);
   };
-
   rec.onerror = (event) => {
     if (chatRecognition !== rec) return;
     if (event.error === "no-speech" || event.error === "aborted") return;
-    showChatMicNotice(
-      event.error === "not-allowed"
-        ? "Microphone access blocked — allow mic permission to dictate."
-        : `Mic error: ${event.error}`
-    );
+    showChatMicNotice(event.error === "not-allowed" ? "Microphone permission blocked." : `Mic error: ${event.error}`);
     stopChatMic(false);
   };
-
   rec.onend = () => {
     if (isChatDictating && chatRecognition === rec) {
       chatDictateBaseText = input.value.trim();
       chatDictateFinalText = "";
-      try {
-        rec.start();
-      } catch (_) {
-        stopChatMic(false);
-      }
+      try { rec.start(); } catch (_) { stopChatMic(false); }
     }
   };
-
-  try {
-    isChatDictating = true;
-    updateChatMicUI();
-    updateDynamicIslandAndOrb();
-    rec.start();
-  } catch (err) {
-    isChatDictating = false;
-    chatRecognition = null;
-    updateChatMicUI();
-    updateDynamicIslandAndOrb();
-    showChatMicNotice("Could not start microphone: " + err.message);
-  }
+  try { isChatDictating = true; updateChatMicUI(); updateDynamicIslandAndOrb(); rec.start(); }
+  catch (err) { isChatDictating = false; chatRecognition = null; updateChatMicUI(); showChatMicNotice(err.message); }
 }
-
 function stopChatMic(focusInput = false) {
-  const wasDictating = isChatDictating;
+  const was = isChatDictating;
   isChatDictating = false;
   if (chatRecognition) {
-    try {
-      chatRecognition.onend = null;
-      chatRecognition.onerror = null;
-      chatRecognition.onresult = null;
-      chatRecognition.stop();
-    } catch (_) {}
+    try { chatRecognition.onend = null; chatRecognition.onerror = null; chatRecognition.onresult = null; chatRecognition.stop(); } catch (_) {}
     chatRecognition = null;
   }
-  if (wasDictating) {
+  if (was) {
     updateChatMicUI();
     updateDynamicIslandAndOrb();
-    if (focusInput) {
-      const input = document.getElementById("chat-input");
-      if (input) input.focus();
-    }
+    if (focusInput) document.getElementById("chat-input")?.focus();
   }
 }
 
@@ -1081,16 +2064,27 @@ function stopChatMic(focusInput = false) {
 async function fetchState() {
   const res = await fetch("/api/state");
   appState = await res.json();
-  renderAll();
+  const before = getBefore();
+  if (before.phase === "before") mainTab = "chat";
+  else if (before.phase === "after") mainTab = "timeline";
+  else mainTab = "onboarding";
+  setMainTab(mainTab);
+  const input = document.getElementById("chat-input");
+  if (input && before.draft_text && !input.value) input.value = before.draft_text;
 }
+
 async function sendChat(e) {
   e.preventDefault();
-  if (isBusy) return;
-  stopChatMic(false);
   const input = document.getElementById("chat-input");
   const message = input.value.trim();
   if (!message) return;
   input.value = "";
+  await sendChatMessage(message);
+}
+
+async function sendChatMessage(message) {
+  if (isBusy) return;
+  stopChatMic(false);
   setBusy(true);
   try {
     const res = await fetch("/api/chat", {
@@ -1103,23 +2097,17 @@ async function sendChat(e) {
     appState = data.state;
     renderAll();
   } catch (err) {
-    alert("Error: " + err.message);
+    const input = document.getElementById("chat-input");
+    if (input && !input.value) input.value = message;
+    await fetchState();
+    const b = getBefore();
+    if (!b.last_error) b.last_error = err.message;
+    renderAll();
   } finally {
     setBusy(false);
   }
 }
-function produceHealthReport() {
-  if (isBusy) return;
-  const input = document.getElementById("chat-input");
-  input.value = "Please produce a health report for me: my key conditions, medications and allergies, recent labs, and doctor visits, based on what you remember. Don't diagnose anything.";
-  input.focus();
-}
-function fillPrompt(idx) {
-  if (isBusy) return;
-  const input = document.getElementById("chat-input");
-  input.value = SESSION_PROMPTS[idx].text;
-  input.focus();
-}
+
 async function newSession() {
   if (isBusy || !appState) return;
   const nextIdx = appState.sessions.length;
@@ -1131,27 +2119,16 @@ async function newSession() {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ date_label: dateLabel }),
   });
-  const data = await res.json();
-  if (res.ok) {
-    appState = data.state;
-    closeSessionPicker();
-    renderAll();
-  }
+  if (res.ok) { appState = (await res.json()).state; closeSessionPicker(); renderAll(); }
 }
 async function switchSession(sessionId) {
   if (isBusy) return;
   const res = await fetch(`/api/sessions/${sessionId}/select`, { method: "POST" });
-  const data = await res.json();
-  if (res.ok) {
-    appState = data.state;
-    closeSessionPicker();
-    renderAll();
-  }
+  if (res.ok) { appState = (await res.json()).state; closeSessionPicker(); renderAll(); }
 }
 async function forgetMemory(memId) {
   const res = await fetch(`/api/memories/${memId}`, { method: "DELETE" });
-  const data = await res.json();
-  if (res.ok) { appState = data.state; renderAll(); }
+  if (res.ok) { appState = (await res.json()).state; renderAll(); }
 }
 async function toggleMemory(memId, nextStatus) {
   const res = await fetch(`/api/memories/${memId}/status`, {
@@ -1159,21 +2136,43 @@ async function toggleMemory(memId, nextStatus) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ status: nextStatus }),
   });
-  const data = await res.json();
-  if (res.ok) { appState = data.state; renderAll(); }
+  if (res.ok) { appState = (await res.json()).state; renderAll(); }
 }
 async function deleteVisit(visitId) {
   const res = await fetch(`/api/visits/${visitId}`, { method: "DELETE" });
-  const data = await res.json();
-  if (res.ok) { appState = data.state; renderAll(); }
+  if (res.ok) { appState = (await res.json()).state; renderAll(); }
 }
-async function resetAll() {
+async function cycleAppointmentMode() {
+  const modes = ["one", "two", "none"];
+  const cur = getBefore().appointment_demo_mode || "one";
+  const next = modes[(modes.indexOf(cur) + 1) % modes.length];
+  const res = await fetch("/api/before/demo-appointments", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: next }),
+  });
+  if (res.ok) {
+    appState = (await res.json()).state;
+    manualSpecialistPicker = false;
+    renderAll();
+    if (!document.getElementById("specialist-sheet").classList.contains("hidden")) renderSpecialistSheet();
+  }
+}
+async function resetDemo() {
   if (isBusy) return;
-  stopChatMic(false);
   const res = await fetch("/api/reset", { method: "POST" });
-  const data = await res.json();
-  appState = data.state;
-  renderAll();
+  if (res.ok) {
+    appState = (await res.json()).state;
+    visitEntries = [];
+    visitInterimText = "";
+    visitHasListened = false;
+    visitActiveSpeaker = "doctor";
+    closeReviewSheet();
+    closeSpecialistSheet();
+    closeVisitSheet();
+    document.getElementById("chat-input").value = "";
+    setMainTab("onboarding");
+  }
 }
 
 // ============================================================================
@@ -1182,58 +2181,139 @@ async function resetAll() {
 function renderAll() {
   if (!appState) return;
   const sess = getActiveSession();
-  if (sess) document.getElementById("active-date-text").textContent = sess.date_label;
+  const before = getBefore();
+
+  if (sess) {
+    document.getElementById("onb-date-text").textContent = sess.date_label;
+    document.getElementById("hist-date-text").textContent = sess.date_label;
+  }
 
   const t = appState.totals || { turns: 0, input_tokens: 0, output_tokens: 0 };
-  document.getElementById("token-counter").textContent = `${t.turns} turns · ${t.input_tokens + t.output_tokens} tok`;
+  document.getElementById("token-counter").textContent = `${t.turns} turns`;
+
+  const modeLabels = { one: "apts: 1", two: "apts: 2", none: "apts: 0" };
+  const aptEl = document.getElementById("apt-mode-toggle");
+  if (aptEl) aptEl.textContent = modeLabels[before.appointment_demo_mode || "one"];
 
   const activeMems = appState.memories.filter(m => m.status === "active").length;
   const visitsCount = (appState.visits || []).length;
-
   const bm = document.getElementById("badge-mem");
   bm.textContent = activeMems;
   bm.classList.toggle("hidden", activeMems === 0);
-
   const bv = document.getElementById("badge-visits");
   bv.textContent = visitsCount;
   bv.classList.toggle("hidden", visitsCount === 0);
 
   document.getElementById("cnt-skip").textContent = appState.skipped_memories.length;
-  document.getElementById("cnt-esc").textContent = appState.escalations.length;
+  document.getElementById("cnt-esc").textContent = appState.escalations.length + (before.sent_briefs || []).length;
 
+  renderOnboarding();
   updateDynamicIslandAndOrb();
+  renderChatHeader();
   renderChatTimeline();
   renderVisitsView();
   renderMemoryView();
 }
 
-function renderVisitCardHTML(v, showTimelineLink = true) {
-  const findings = (v.key_findings || []).map(f => `<li>${esc(f)}</li>`).join("");
-  const plan = (v.plan_and_medications || []).map(p => `<li>${esc(p)}</li>`).join("");
-  const followups = (v.follow_ups || []).map(f => `<li>${esc(f)}</li>`).join("");
-  return `
-    <div class="rounded-2xl border border-indigo-200/80 bg-white p-3.5 text-xs space-y-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-      <div class="flex items-start justify-between gap-2">
-        <div>
-          <div class="text-[10px] font-semibold uppercase tracking-wide text-indigo-600">${esc(v.date_display)}</div>
-          <div class="text-[13px] font-semibold text-zinc-900 leading-snug mt-0.5">${esc(v.title)}</div>
-          <div class="text-[11px] text-zinc-500">${esc(v.doctor_name)}${v.specialty ? ` · ${esc(v.specialty)}` : ""}</div>
+function renderOnboarding() {
+  const before = getBefore();
+  const activeMems = appState.memories.filter(m => m.status === "active").length;
+  const visitsCount = (appState.visits || []).length;
+  const parts = [`${activeMems} notes in your history`];
+  if (visitsCount > 0) parts.push(`${visitsCount} ${visitsCount === 1 ? "visit" : "visits"}`);
+  else parts.push("Next visit Jan 13");
+  document.getElementById("onb-subtitle").textContent = parts.join(" · ");
+  document.getElementById("home-history-count").textContent = `${activeMems} active notes`;
+
+  const hasDraft = before.state !== "CHOOSE_PHASE" && before.state !== "HANDOFF_DURING" && before.state !== "HANDOFF_AFTER";
+  const banner = document.getElementById("onb-resume-banner");
+  const sub = document.getElementById("home-before-sub");
+
+  if (hasDraft) {
+    const meta = BEFORE_STEP_META[before.state] || { short: "Draft saved" };
+    sub.textContent = meta.short;
+    banner.innerHTML = before.state === "URGENT_EXIT" ? `
+      <div class="alan-card-alert px-4 py-3 flex items-center justify-between gap-3">
+        <span class="text-[12.5px] font-semibold text-[#9A421E]">Urgent guidance · Call 15 / 112</span>
+        <button onclick="selectPhase('before')" class="alan-btn-secondary px-3 py-1 text-[11.5px]">Open</button>
+      </div>` : `
+      <div class="alan-card-lav px-4 py-3 flex items-center justify-between gap-3">
+        <span class="text-[12.5px] font-medium text-[#1F2340]">Pre-visit draft · ${esc(meta.short)}</span>
+        <button onclick="selectPhase('before')" class="alan-btn-secondary px-3 py-1 text-[11.5px]">Resume</button>
+      </div>`;
+  } else {
+    sub.textContent = "Chat & brief";
+    banner.innerHTML = "";
+  }
+}
+
+function renderChatHeader() {
+  const before = getBefore();
+  const meta = BEFORE_STEP_META[before.state] || { short: "Pre-visit" };
+  document.getElementById("chat-phase-pill").textContent = meta.short;
+
+  const btn = document.getElementById("before-header-action");
+  if (before.state === "URGENT_EXIT") {
+    btn.classList.add("hidden");
+  } else {
+    btn.classList.remove("hidden");
+    if (before.state === "REVIEW") btn.textContent = "Review brief";
+    else if (before.state === "CHOOSE_SPECIALIST") btn.textContent = "Send brief";
+    else if (before.state === "CONFIRM") btn.textContent = "Start visit";
+    else btn.textContent = "Prepare brief";
+  }
+}
+
+function renderBeforeStatusCards() {
+  const before = getBefore();
+  const cards = [];
+
+  if (before.state === "URGENT_EXIT" && before.urgent_exit) {
+    const u = before.urgent_exit;
+    cards.push(`
+      <div class="alan-card-alert p-4 space-y-1.5">
+        <div class="flex items-start gap-2.5">
+          <svg class="shrink-0 mt-0.5" width="18" height="18" viewBox="0 0 24 24" fill="#EE6C3A"><path d="M12 2 1 21h22L12 2Zm1 14h-2v-2h2v2Zm0-4h-2V8h2v4Z"/></svg>
+          <div class="space-y-1">
+            <div class="text-[13.5px] font-semibold text-[#1F2340]">${esc(u.recommended_next_step)}</div>
+            <p class="text-[12px] text-[#5C4A3B]">Pre-visit brief paused · Emergency: <strong>${(u.numbers || ["15 / 112"]).map(esc).join(" · ")}</strong></p>
+          </div>
         </div>
-        ${showTimelineLink ? `<button onclick="setMainTab('timeline')" class="text-[11px] text-indigo-600 whitespace-nowrap">Timeline →</button>` : ""}
-      </div>
-      <p class="text-zinc-700 leading-relaxed">${esc(v.summary)}</p>
-      ${findings ? `<div><div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-0.5">Findings</div><ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${findings}</ul></div>` : ""}
-      ${plan ? `<div><div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-0.5">Plan</div><ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${plan}</ul></div>` : ""}
-      ${followups ? `<div><div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-0.5">Follow-up</div><ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${followups}</ul></div>` : ""}
-      <div class="pt-1.5 border-t border-zinc-100">${renderFollowupDrafts(v.id)}</div>
-      <div class="flex justify-end pt-1">
-        <button onclick="deleteMyCopy('${v.id}')" class="text-[10px] text-zinc-400 hover:text-rose-600 transition">Delete my copy</button>
-      </div>
-      <details class="pt-1 border-t border-zinc-100">
-        <summary class="cursor-pointer text-[11px] text-zinc-400 hover:text-zinc-700 select-none">Recorded conversation</summary>
-        <div class="mt-1.5 p-2 rounded-xl bg-zinc-50 text-[11px] text-zinc-600 whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">${esc(v.transcript)}</div>
-      </details>
-    </div>`;
+      </div>`);
+  }
+
+  if (before.last_error) {
+    cards.push(`
+      <div class="alan-card-alert p-4 space-y-2.5">
+        <div class="text-[12.5px] text-[#5C4A3B]"><strong class="text-[#1F2340]">Connection error.</strong> Your text is safe. (${esc(before.last_error)})</div>
+        <button onclick="generateBeforeBrief()" class="alan-btn-primary w-full py-2 text-[12px]">Retry</button>
+      </div>`);
+  }
+
+  if (before.state === "CONFIRM" && (before.sent_briefs || []).length) {
+    const sent = before.sent_briefs[0];
+    const carry = sent.carry_along_summary || [];
+    cards.push(`
+      <div class="alan-card-blue p-4 space-y-3">
+        <div>
+          <div class="text-[11px] font-semibold text-[#5B5BE6]">Sent · Read status not confirmed</div>
+          <div class="text-[14.5px] font-semibold text-[#1F2340] mt-0.5">${esc(sent.specialist_name)} · ${esc(sent.specialist_specialty)}</div>
+        </div>
+        ${carry.length ? `
+          <div class="bg-white rounded-2xl p-3 border border-[#DDECFD] space-y-1">
+            <div class="text-[11px] font-semibold text-[#5B5BE6]">3-line carry-along summary</div>
+            <ul class="list-disc pl-4 space-y-0.5 text-[12px] text-[#1F2340]">
+              ${carry.map(c => `<li>${esc(c)}</li>`).join("")}
+            </ul>
+          </div>` : ""}
+        <div class="flex gap-2">
+          <button onclick="selectPhase('during')" class="alan-btn-primary flex-1 py-2.5 text-[12.5px]">Listen to visit</button>
+          <button onclick="markAppointmentChanged()" class="alan-btn-secondary px-3.5 py-2.5 text-[12px]">Changed</button>
+        </div>
+      </div>`);
+  }
+
+  return cards.join("");
 }
 
 function renderChatTimeline() {
@@ -1241,150 +2321,101 @@ function renderChatTimeline() {
   const sess = getActiveSession();
   if (!sess) return;
 
-  if (!sess.messages.length && !isBusy) {
-    const activeMems = appState.memories.filter(m => m.status === "active").length;
-    const visitCount = (appState.visits || []).length;
-    const suggestionIdx = Math.min(sess.number - 1, SESSION_PROMPTS.length - 1);
-    const suggestion = SESSION_PROMPTS[suggestionIdx];
-
-    const subParts = [esc(sess.date_label)];
-    if (activeMems > 0) subParts.push(`${activeMems} ${activeMems === 1 ? "memory" : "memories"}`);
-    if (visitCount > 0) subParts.push(`${visitCount} ${visitCount === 1 ? "visit" : "visits"}`);
-
-    el.innerHTML = `
-      <div class="h-full flex flex-col items-center justify-center text-center px-3">
-        <div id="mo-hero-orb" onclick="popMo(this)" class="mo-orb w-28 h-28 mb-6">
-          <span class="mo-ripple"></span>
-          <div class="mo-orb-inner w-28 h-28">
-            <img src="/static/mo-hero.png" alt="Mo" class="mo-hero-mascot w-full h-full object-contain object-bottom" />
-          </div>
-        </div>
-        <h2 class="text-[19px] font-semibold tracking-tight text-zinc-900">How can I help today?</h2>
-        <p class="text-[12px] text-zinc-400 mt-1">${subParts.join(" · ")}</p>
-        <div class="mt-6 flex flex-col items-center gap-2 w-full max-w-[260px]">
-          <button onclick="makeAppointment()"
-            class="w-full text-xs px-4 py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center justify-center gap-1.5">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
-            <span>Make an appointment</span>
-          </button>
-          <button onclick="openVisitSheet()"
-            class="w-full text-xs px-4 py-2 rounded-full border border-zinc-200/90 bg-white text-zinc-700 hover:border-zinc-300 font-medium transition flex items-center justify-center gap-1.5">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-            <span>Listen to doctor's visit</span>
-          </button>
-          <button onclick="produceHealthReport()"
-            class="w-full text-xs px-4 py-2 rounded-full border border-zinc-200/90 bg-white text-zinc-700 hover:border-zinc-300 font-medium transition flex items-center justify-center gap-1.5">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
-            <span>Produce health report</span>
-          </button>
-        </div>
-      </div>`;
-    updateDynamicIslandAndOrb();
-    return;
-  }
-
   const escsById = Object.fromEntries(appState.escalations.map(e => [e.id, e]));
   const visitsById = Object.fromEntries((appState.visits || []).map(v => [v.id, v]));
+
+  const dateSep = `
+    <div class="flex items-center gap-2.5 py-1 text-[11px] font-medium text-[#8A8FB0]">
+      <svg class="flex-1 h-2" viewBox="0 0 100 8" preserveAspectRatio="none"><path d="M0 4 Q 6.25 1 12.5 4 T 25 4 T 37.5 4 T 50 4 T 62.5 4 T 75 4 T 87.5 4 T 100 4" fill="none" stroke="#DCE2F2" stroke-width="1.3"/></svg>
+      <span>${esc(sess.date_label)}</span>
+      <svg class="flex-1 h-2" viewBox="0 0 100 8" preserveAspectRatio="none"><path d="M0 4 Q 6.25 1 12.5 4 T 25 4 T 37.5 4 T 50 4 T 62.5 4 T 75 4 T 87.5 4 T 100 4" fill="none" stroke="#DCE2F2" stroke-width="1.3"/></svg>
+    </div>`;
+
+  if (!sess.messages.length && !isBusy) {
+    const activeMems = appState.memories.filter(m => m.status === "active").length;
+    el.innerHTML = `
+      <div class="space-y-4">
+        ${dateSep}
+        <div class="alan-mo-bubble p-4 max-w-[88%] text-[14px] text-[#1F2340] leading-relaxed">
+          I have your ${activeMems} notes from July to November. Tell me anything you want to add before your appointment, or tap <strong>Prepare brief</strong> above.
+        </div>
+        ${renderConfirmationCard()}
+        ${renderBeforeStatusCards()}
+      </div>`;
+    return;
+  }
 
   const rows = sess.messages.map(m => {
     if (m.role === "user") {
       return `
-        <div class="flex justify-end">
-          <div class="max-w-[82%] rounded-[22px] rounded-br-md bg-zinc-900 text-white px-3.5 py-2.5 text-[13.5px] leading-snug whitespace-pre-wrap">${esc(m.text)}</div>
+        <div class="flex flex-col items-end gap-1">
+          <div class="alan-user-bubble max-w-[84%] px-4 py-2.5 text-[13.5px] leading-snug whitespace-pre-wrap">${esc(m.text)}</div>
+          <div class="text-[10px] text-[#8A8FB0] pr-1">sent ✓✓</div>
         </div>`;
     }
 
     const metaParts = [];
-    if (m.saved_ids && m.saved_ids.length) {
-      metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('active')" class="hover:text-zinc-800">Remembered ${m.saved_ids.length}</button>`);
-    }
-    if (m.updated_ids && m.updated_ids.length) {
-      metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('active')" class="hover:text-zinc-800">Updated ${m.updated_ids.length}</button>`);
-    }
-    if (m.skipped_count) {
-      metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('skipped')" class="hover:text-zinc-800">Skipped ${m.skipped_count}</button>`);
-    }
+    if (m.saved_ids && m.saved_ids.length) metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('active')" class="hover:text-[#5B5BE6]">Saved ${m.saved_ids.length}</button>`);
+    if (m.updated_ids && m.updated_ids.length) metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('active')" class="hover:text-[#5B5BE6]">Updated ${m.updated_ids.length}</button>`);
+    if (m.skipped_count) metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('skipped')" class="hover:text-[#5B5BE6]">Skipped ${m.skipped_count}</button>`);
 
     if (m.role === "visit") {
       const v = visitsById[m.visit_id];
       return `
         <div class="space-y-2">
-          <div class="text-[13.5px] leading-relaxed text-zinc-800 whitespace-pre-wrap">${esc(m.text)}</div>
-          ${v ? renderVisitCardHTML(v, true) : `<div class="text-xs text-zinc-400 italic">Visit removed.</div>`}
-          ${metaParts.length ? `<div class="flex items-center gap-1.5 text-[11px] text-zinc-400">${metaParts.join('<span>·</span>')}</div>` : ""}
+          <div class="alan-mo-bubble p-3.5 text-[13.5px] leading-relaxed whitespace-pre-wrap max-w-[90%]">${esc(m.text)}</div>
+          ${v ? renderVisitCardHTML(v, true) : ""}
         </div>`;
     }
 
-    const escCards = (m.escalation_ids || []).map(eid => {
+    const escCards = (m.model === "rule-b4" ? [] : (m.escalation_ids || [])).map(eid => {
       const e = escsById[eid];
       if (!e) return "";
       return `
-        <div class="mt-2.5 rounded-2xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs space-y-1">
-          <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-rose-700">
-            <span>Alan Doctor · ${esc(e.urgency.replaceAll("_", " "))}</span>
-            ${(e.relevant_memory_ids || []).length ? `<span class="mono font-normal">${esc(e.relevant_memory_ids.join(", "))}</span>` : ""}
-          </div>
-          <div class="text-rose-950 font-medium text-[13px]">${esc(e.recommended_next_step)}</div>
-          <div class="text-rose-900/80 leading-relaxed">${esc(e.longitudinal_brief)}</div>
+        <div class="mt-2 alan-card-alert p-3.5 text-xs space-y-1">
+          <div class="text-[10.5px] font-semibold text-[#EE6C3A] uppercase">${esc(e.urgency.replaceAll("_", " "))}</div>
+          <div class="text-[#1F2340] font-semibold text-[13px]">${esc(e.recommended_next_step)}</div>
+          <div class="text-[#5C4A3B] leading-relaxed">${esc(e.longitudinal_brief)}</div>
         </div>`;
     }).join("");
 
     return `
-      <div class="flex items-start gap-2.5">
-        <div class="w-6 h-6 rounded-full bg-indigo-50 overflow-hidden flex items-end justify-center shrink-0 mt-0.5">
-          <img src="/static/mo-avatar.png" alt="Mo" class="w-full h-full object-contain object-bottom scale-110 translate-y-0.5" />
-        </div>
-        <div class="flex-1 min-w-0">
-          <div class="text-[13.5px] leading-relaxed text-zinc-800 whitespace-pre-wrap">${esc(m.text)}</div>
-          ${escCards}
-          ${metaParts.length ? `<div class="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-400">${metaParts.join('<span>·</span>')}</div>` : ""}
-        </div>
+      <div class="flex flex-col items-start gap-1 max-w-[90%]">
+        <div class="alan-mo-bubble px-4 py-3 text-[13.5px] leading-relaxed whitespace-pre-wrap">${esc(m.text)}</div>
+        ${escCards}
+        ${metaParts.length ? `<div class="pl-2 flex items-center gap-1.5 text-[11px] text-[#8A8FB0]">${metaParts.join('<span>·</span>')}</div>` : ""}
       </div>`;
   }).join("");
 
   const thinkingRow = isBusy ? `
-    <div class="flex items-center gap-2.5">
-      <div class="mo-orb state-thinking w-7 h-7 shrink-0">
-        <div class="mo-orb-inner w-7 h-7">
-          <img src="/static/mo-avatar.png" alt="Mo" class="mo-mascot w-full h-full object-contain object-bottom" />
-        </div>
-      </div>
-      <div class="text-xs text-zinc-400 flex items-center gap-1.5">
-        <span>Thinking</span>
-        <span class="inline-flex gap-1"><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i></span>
-      </div>
+    <div class="alan-mo-bubble inline-flex items-center gap-2 px-4 py-2.5 text-xs text-[#6E7491]">
+      <span>Thinking</span>
+      <span class="inline-flex gap-1"><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i></span>
     </div>` : "";
 
-  el.innerHTML = `<div class="space-y-4 pb-2">${renderConfirmationCard()}${rows}${thinkingRow}</div>`;
+  el.innerHTML = `<div class="space-y-3.5 pb-2">${dateSep}${renderConfirmationCard()}${rows}${thinkingRow}${renderBeforeStatusCards()}</div>`;
   el.scrollTop = el.scrollHeight;
 }
 
-// Nothing clinically load-bearing from a visit transcript enters memory until
-// it passes through this card. Speech recognition misreads doses, and a wrong
-// dose in memory contaminates every later session and brief.
 function renderConfirmationCard() {
   const pending = (appState.pending_confirmations || []).filter(p => p.status === "pending");
   if (!pending.length) return "";
   return `
-    <div class="rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 space-y-2.5">
-      <div class="space-y-0.5">
-        <div class="text-[10px] font-semibold uppercase tracking-wide text-amber-700">Check before this is saved</div>
-        <p class="text-[11px] text-amber-900/80 leading-snug">Heard during your appointment. Nothing here is in your record yet.</p>
-      </div>
+    <div class="alan-card-alert p-4 space-y-2.5">
+      <div class="text-[12px] font-semibold text-[#1F2340]">Confirm from your visit before saving</div>
       ${pending.map(p => `
-        <div class="rounded-xl bg-white border border-amber-200 p-2.5 space-y-1.5">
+        <div class="rounded-2xl bg-white border border-[#F5D6B5] p-3 space-y-1.5">
           <div class="flex items-start justify-between gap-2">
-            <div class="text-[13px] font-medium text-zinc-900">${esc(p.proposed_text)}</div>
-            <span class="text-[9px] uppercase tracking-wide text-amber-600 whitespace-nowrap mt-0.5">${esc(p.kind.replaceAll("_", " "))}</span>
+            <div class="text-[13px] font-semibold text-[#1F2340]">${esc(p.proposed_text)}</div>
+            <span class="text-[10px] font-semibold text-[#EE6C3A] whitespace-nowrap">${esc(p.kind.replaceAll("_", " "))}</span>
           </div>
-          <div class="text-[11px] text-zinc-500 italic leading-snug">&ldquo;${esc(p.transcript_quote)}&rdquo;</div>
-          <div class="flex items-center gap-1.5 pt-0.5">
-            <button onclick="resolveConfirmation('${p.id}','confirm')" class="text-[11px] px-2.5 py-1 rounded-full bg-zinc-900 text-white hover:bg-emerald-600 transition">That's right</button>
-            <button onclick="correctConfirmation('${p.id}', ${JSON.stringify(p.proposed_text).replaceAll('"', "&quot;")})" class="text-[11px] px-2.5 py-1 rounded-full border border-zinc-300 text-zinc-700 hover:border-amber-500 transition">Not quite</button>
-            <button onclick="resolveConfirmation('${p.id}','drop')" class="text-[11px] px-2 py-1 text-zinc-400 hover:text-rose-600 transition">Didn't happen</button>
+          <div class="text-[11.5px] text-[#6E7491] italic">&ldquo;${esc(p.transcript_quote)}&rdquo;</div>
+          <div class="flex items-center gap-1.5 pt-1">
+            <button onclick="resolveConfirmation('${p.id}','confirm')" class="alan-btn-primary text-[11.5px] px-3 py-1">Confirm</button>
+            <button onclick="correctConfirmation('${p.id}', ${JSON.stringify(p.proposed_text).replaceAll('"', "&quot;")})" class="alan-btn-secondary text-[11.5px] px-3 py-1">Edit</button>
+            <button onclick="resolveConfirmation('${p.id}','drop')" class="text-[11.5px] px-2 py-1 text-[#8A8FB0] hover:text-[#ED4E4E]">Drop</button>
           </div>
-        </div>
-      `).join("")}
+        </div>`).join("")}
     </div>`;
 }
 
@@ -1398,130 +2429,150 @@ async function resolveConfirmation(itemId, action, correctedText = "") {
   appState = (await res.json()).state;
   renderAll();
 }
-
 function correctConfirmation(itemId, current) {
   const fixed = window.prompt("What did the doctor actually say?", current);
   if (fixed === null || !fixed.trim()) return;
   resolveConfirmation(itemId, "correct", fixed.trim());
 }
 
+function renderVisitCardHTML(v, showTimelineLink = true) {
+  const findings = (v.key_findings || []).map(f => `<li>${esc(f)}</li>`).join("");
+  const plan = (v.plan_and_medications || []).map(p => `<li>${esc(p)}</li>`).join("");
+  const followups = (v.follow_ups || []).map(f => `<li>${esc(f)}</li>`).join("");
+  return `
+    <div class="alan-card p-4 text-xs space-y-2.5">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <div class="text-[11px] font-semibold text-[#5B5BE6]">${esc(v.date_display)}</div>
+          <div class="text-[14.5px] font-semibold text-[#1F2340] leading-snug mt-0.5">${esc(v.title)}</div>
+          <div class="text-[12px] text-[#6E7491]">${esc(v.doctor_name)}${v.specialty ? ` · ${esc(v.specialty)}` : ""}</div>
+        </div>
+        ${showTimelineLink ? `<button onclick="setMainTab('timeline')" class="text-[11.5px] font-semibold text-[#5B5BE6]">Visits →</button>` : ""}
+      </div>
+      <p class="text-[13px] text-[#353C5C] leading-relaxed">${esc(v.summary)}</p>
+      ${findings ? `<div><div class="text-[10.5px] font-semibold text-[#8A8FB0] mb-0.5">Discussed</div><ul class="list-disc pl-4 space-y-0.5 text-[#353C5C]">${findings}</ul></div>` : ""}
+      ${plan ? `<div><div class="text-[10.5px] font-semibold text-[#8A8FB0] mb-0.5">Plan</div><ul class="list-disc pl-4 space-y-0.5 text-[#353C5C]">${plan}</ul></div>` : ""}
+      ${followups ? `<div><div class="text-[10.5px] font-semibold text-[#8A8FB0] mb-0.5">Follow-up</div><ul class="list-disc pl-4 space-y-0.5 text-[#353C5C]">${followups}</ul></div>` : ""}
+      <div class="pt-2 border-t border-[#EDF0FA]">${renderFollowupDrafts(v.id)}</div>
+      <details class="pt-1 border-t border-[#EDF0FA]">
+        <summary class="cursor-pointer text-[11.5px] text-[#8A8FB0] hover:text-[#1F2340] select-none">Conversation transcript</summary>
+        <div class="mt-2 p-3 rounded-2xl bg-[#F5F8FE] text-[11.5px] text-[#565E7E] whitespace-pre-wrap leading-relaxed max-h-44 overflow-y-auto">${esc(v.transcript)}</div>
+      </details>
+    </div>`;
+}
+
 function renderVisitsView() {
   const el = document.getElementById("visits-list");
   const visits = appState.visits || [];
+  const pendingHTML = renderConfirmationCard();
   if (!visits.length) {
     el.innerHTML = `
-      <div class="py-16 text-center space-y-3">
-        <p class="text-zinc-400 text-xs">No appointments recorded yet.</p>
-        <button onclick="openVisitSheet()" class="text-xs px-4 py-2 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 transition">
-          Listen to a doctor's visit
-        </button>
+      ${pendingHTML}
+      <div class="alan-card p-6 text-center space-y-3.5 mt-2">
+        <div class="text-[15px] font-semibold text-[#1F2340]">Ready for your consultation</div>
+        <p class="text-[13px] text-[#6E7491] leading-relaxed">Mo listens to the conversation between you and your doctor, summarizes what was decided, and updates your history.</p>
+        <button onclick="openVisitSheet()" class="alan-btn-primary w-full py-3 text-[13.5px]">Start listening</button>
       </div>`;
     return;
   }
   el.innerHTML = `
-    <div class="relative pl-5 space-y-4 pt-1">
-      <div class="absolute left-[7px] top-3 bottom-3 w-px bg-zinc-200"></div>
+    ${pendingHTML}
+    <div class="space-y-3.5 pt-1">
       ${visits.map(v => `
-        <div class="relative">
-          <span class="absolute -left-5 top-4 w-3.5 h-3.5 rounded-full bg-white border-2 border-indigo-500"></span>
-          <div class="space-y-1">
-            ${renderVisitCardHTML(v, false)}
-            <div class="flex justify-end px-1">
-              <button onclick="deleteVisit('${v.id}')" class="text-[11px] text-zinc-400 hover:text-rose-600">Remove</button>
-            </div>
+        <div class="space-y-1">
+          ${renderVisitCardHTML(v, false)}
+          <div class="flex justify-end px-2">
+            <button onclick="deleteMyCopy('${v.id}')" class="text-[11.5px] text-[#8A8FB0] hover:text-[#ED4E4E]">Delete my copy</button>
           </div>
-        </div>
-      `).join("")}
+        </div>`).join("")}
     </div>`;
 }
 
 function renderMemoryView() {
   const el = document.getElementById("memory-list");
   if (!appState) return;
+  const before = getBefore();
 
   if (memSubTab === "active") {
     if (!appState.memories.length) {
-      el.innerHTML = `<p class="text-zinc-400 py-14 text-center">No memories saved yet.</p>`;
+      el.innerHTML = `<p class="text-[14px] text-[#8A8FB0] py-12 text-center">No history recorded yet.</p>`;
       return;
     }
-    const active = appState.memories.filter(m => m.status === "active");
+    // Chronological story (newest updated first) so Camille's progression over months is instantly clear
+    const active = [...appState.memories.filter(m => m.status === "active")]
+      .sort((a, b) => (b.last_updated_at || b.created_at || "").localeCompare(a.last_updated_at || a.created_at || ""));
     const archived = appState.memories.filter(m => m.status !== "active");
-    const card = (m) => {
+
+    const row = (m) => {
       const isAct = m.status === "active";
+      const hist = m.history || [];
+      const evolved = hist.length ? `<div class="mt-1 text-[11.5px] text-[#5B5BE6]">Evolved · ${esc(hist[hist.length - 1].reason)}</div>` : "";
       return `
-        <div class="rounded-2xl border ${isAct ? "border-zinc-200/80 bg-white" : "border-zinc-100 bg-zinc-50/50 opacity-55"} p-3 space-y-1.5">
-          <div class="flex items-center justify-between text-[10px] text-zinc-400">
-            <span class="uppercase tracking-wide font-medium text-zinc-500">${esc(m.category.replaceAll("_", " "))}</span>
-            <span>${esc(m.noted_date)}</span>
+        <div class="py-3.5 ${isAct ? "" : "opacity-55"}">
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-[14.5px] font-medium leading-snug text-[#1F2340] ${!isAct ? "line-through text-[#6E7491]" : ""}">${esc(m.fact)}</p>
+            <span class="text-[11px] font-medium text-[#8A8FB0] shrink-0 pt-0.5">${esc(m.noted_date)}</span>
           </div>
-          <p class="text-zinc-800 leading-relaxed ${!isAct ? "line-through" : ""}">${esc(m.fact)}</p>
-          <div class="flex items-center gap-3 pt-0.5 text-[11px] text-zinc-400">
-            <button onclick="toggleMemory('${m.id}', '${isAct ? "resolved" : "active"}')" class="hover:text-zinc-800">${isAct ? "Resolve" : "Restore"}</button>
-            <button onclick="forgetMemory('${m.id}')" class="hover:text-rose-600">Forget</button>
+          ${evolved}
+          <div class="mt-1.5 flex items-center justify-end gap-3 text-[11.5px] text-[#8A8FB0]">
+            <button onclick="toggleMemory('${m.id}', '${isAct ? "resolved" : "active"}')" class="hover:text-[#5B5BE6] transition">${isAct ? "Resolve" : "Restore"}</button>
+            <button onclick="forgetMemory('${m.id}')" class="hover:text-[#ED4E4E] transition">Forget</button>
           </div>
         </div>`;
     };
+
     el.innerHTML =
-      active.map(card).join("") +
-      (archived.length ? `<div class="text-[10px] uppercase tracking-wide text-zinc-400 pt-2">Resolved</div>` + archived.map(card).join("") : "");
+      `<div class="alan-card px-4 py-1 divide-y divide-[#EDF0FA]">${active.map(row).join("")}</div>` +
+      (archived.length
+        ? `<div class="mt-4">
+             <div class="text-[11.5px] font-semibold text-[#8A8FB0] px-1 mb-1.5">Resolved</div>
+             <div class="alan-card px-4 py-1 divide-y divide-[#EDF0FA]">${archived.map(row).join("")}</div>
+           </div>` : "");
     return;
   }
 
   if (memSubTab === "skipped") {
     if (!appState.skipped_memories.length) {
-      el.innerHTML = `<p class="text-zinc-400 py-14 text-center">Nothing skipped yet.</p>`;
+      el.innerHTML = `<p class="text-[14px] text-[#8A8FB0] py-12 text-center">Nothing skipped yet.</p>`;
       return;
     }
-    el.innerHTML = appState.skipped_memories.map(s => `
-      <div class="rounded-2xl border border-zinc-200/80 bg-white p-3 space-y-1">
-        <div class="flex items-center justify-between text-[10px] text-zinc-400">
-          <span class="uppercase tracking-wide">Declined to store</span>
-          <span>${esc(s.session_date)}</span>
+    el.innerHTML = `<div class="alan-card px-4 py-1 divide-y divide-[#EDF0FA]">${appState.skipped_memories.map(s => `
+      <div class="py-3.5 space-y-1">
+        <div class="text-[14px] font-medium text-[#1F2340]">${esc(s.snippet)}</div>
+        <div class="flex items-baseline justify-between gap-3 text-[12px] text-[#6E7491]">
+          <span>${esc(s.reason)}</span>
+          <span class="shrink-0 text-[11.5px] text-[#8A8FB0]">${esc(s.session_date)}</span>
         </div>
-        <div class="text-zinc-800 font-medium">${esc(s.snippet)}</div>
-        <div class="text-zinc-500 leading-relaxed">${esc(s.reason)}</div>
-      </div>
-    `).join("");
+      </div>`).join("")}</div>`;
     return;
   }
 
-  if (!appState.escalations.length) {
-    el.innerHTML = `<p class="text-zinc-400 py-14 text-center">No doctor briefs yet.</p>`;
+  const sentBriefs = before.sent_briefs || [];
+  const escs = appState.escalations || [];
+  if (!sentBriefs.length && !escs.length) {
+    el.innerHTML = `<p class="text-[14px] text-[#8A8FB0] py-12 text-center">No briefs yet.</p>`;
     return;
   }
-  el.innerHTML = appState.escalations.map(e => `
-    <div class="rounded-2xl border border-rose-200 bg-rose-50/70 p-3 space-y-1">
-      <div class="flex items-center justify-between text-[10px] text-rose-700 font-semibold uppercase">
-        <span>${esc(e.urgency.replaceAll("_", " "))}</span>
-        <span>${esc(e.session_date)}</span>
-      </div>
-      <div class="font-medium text-rose-950">${esc(e.recommended_next_step)}</div>
-      <div class="text-rose-900/80 leading-relaxed">${esc(e.longitudinal_brief)}</div>
-      ${(e.patient_words || []).length ? `
-        <div class="pt-1.5 mt-1 border-t border-rose-200/70 space-y-1">
-          <div class="text-[10px] uppercase tracking-wide text-rose-600/80 font-semibold">Traced to your words</div>
-          ${e.patient_words.map(p => `
-            <div class="text-[11px] leading-snug">
-              <span class="text-rose-950 font-medium">${esc(p.clinical_phrase)}</span>
-              <span class="text-rose-400"> &larr; </span>
-              <span class="text-rose-900/70 italic">&ldquo;${esc(p.member_said)}&rdquo;</span>
-            </div>`).join("")}
-        </div>` : ""}
-      ${(e.not_specified || []).length ? `
-        <div class="pt-1.5 mt-1 border-t border-rose-200/70 space-y-1">
-          <div class="text-[10px] uppercase tracking-wide text-rose-600/80 font-semibold">Not specified by you &mdash; not guessed</div>
-          <div class="text-[11px] text-rose-900/70 leading-snug">${e.not_specified.map(esc).join(" &middot; ")}</div>
-        </div>` : ""}
-    </div>
-  `).join("");
+
+  const sentHTML = sentBriefs.map(sb => `
+    <div class="alan-card-blue p-4 space-y-1">
+      <div class="text-[11px] font-semibold text-[#5B5BE6]">Sent · ${esc((sb.sent_at || "").slice(0, 10))}</div>
+      <div class="text-[14px] font-semibold text-[#1F2340]">${esc(sb.specialist_name)} · ${esc(sb.specialist_specialty)}</div>
+      <div class="text-[12.5px] text-[#353C5C]">${esc(sb.main_complaint)}</div>
+    </div>`).join("");
+
+  const escHTML = escs.map(e => `
+    <div class="alan-card-alert p-4 space-y-1">
+      <div class="text-[11px] font-semibold text-[#EE6C3A]">${esc(e.urgency.replaceAll("_", " "))} · ${esc(e.session_date)}</div>
+      <div class="text-[14px] font-semibold text-[#1F2340]">${esc(e.recommended_next_step)}</div>
+      <div class="text-[12.5px] text-[#5C4A3B]">${esc(e.longitudinal_brief)}</div>
+    </div>`).join("");
+
+  el.innerHTML = `<div class="space-y-3 pt-1">${sentHTML}${escHTML}</div>`;
 }
 
-// Follow-up emails. Sent from the member's own mail client via mailto:, so no
-// credentials live in the app and nothing is sent on anyone's behalf. The
-// member owns the message, which is also the right privacy answer for a note
-// that carries clinical content to a third party.
+// Follow-up emails (with Gate A1 end-of-visit confirmation & Rule A10 deleteMyCopy)
 let followupDrafts = null;
-
 async function draftFollowups(visitId) {
   const btn = document.getElementById(`fu-btn-${visitId}`);
   if (btn) { btn.disabled = true; btn.textContent = "Writing…"; }
@@ -1537,14 +2588,14 @@ async function draftFollowups(visitId) {
     appState = data.state;
     renderAll();
   } catch (e) {
-    alert("Could not draft the follow-ups: " + e.message);
+    alert("Could not draft follow-ups: " + e.message);
     if (btn) { btn.disabled = false; btn.textContent = "Write follow-ups"; }
   }
 }
-
 async function confirmVisitEnded(visitId) {
   const res = await fetch(`/api/visits/${visitId}/end`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ source: "member_button" }),
   });
   if (!res.ok) return;
@@ -1554,16 +2605,13 @@ async function confirmVisitEnded(visitId) {
   }
   renderAll();
 }
-
-// "opened", not "sent": the draft goes to an external mail client and the app
-// never learns whether it left. delete_my_copy reports that honestly.
 function markOpened(visitId, which) {
   fetch(`/api/visits/${visitId}/followups/opened`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ which }),
   }).catch(() => {});
 }
-
 async function deleteMyCopy(visitId) {
   if (!window.confirm("Delete your copy of this appointment? This cannot be undone.")) return;
   const res = await fetch(`/api/visits/${visitId}/delete-my-copy`, { method: "POST" });
@@ -1572,56 +2620,52 @@ async function deleteMyCopy(visitId) {
   appState = data.state;
   if (followupDrafts && followupDrafts.visitId === visitId) followupDrafts = null;
   renderAll();
-  if (data.still_with_doctor.length) window.alert(data.still_with_doctor.join("\n\n"));
+  if (data.still_with_doctor && data.still_with_doctor.length) {
+    window.alert(data.still_with_doctor.join("\n\n"));
+  }
 }
-
 function mailtoLink(to, subject, body) {
   return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
-
 function copyDraft(which) {
   const d = followupDrafts && followupDrafts[which];
-  if (!d) return;
-  navigator.clipboard.writeText(`${d.subject}\n\n${d.body}`);
+  if (d) navigator.clipboard.writeText(`${d.subject}\n\n${d.body}`);
 }
-
 function renderFollowupDrafts(visitId) {
   if (!followupDrafts || followupDrafts.visitId !== visitId) {
-    return `<button id="fu-btn-${visitId}" onclick="draftFollowups('${visitId}')"
-      class="text-[11px] px-3 py-1.5 rounded-full border border-zinc-300 text-zinc-700 hover:border-indigo-500 hover:text-indigo-700 transition">Write follow-ups</button>`;
+    return `<button id="fu-btn-${visitId}" onclick="draftFollowups('${visitId}')" class="alan-btn-secondary text-[11.5px] px-3.5 py-1.5">Write follow-ups</button>`;
   }
-  const blocked = followupDrafts.send && followupDrafts.send.status === 'blocked';
-  const card = (which, label, tint) => {
+  const blocked = followupDrafts.send && followupDrafts.send.status === "blocked";
+  const card = (which, label, cls) => {
     const d = followupDrafts[which];
     if (!d) return "";
     return `
-      <div class="rounded-xl border ${tint} p-2.5 space-y-1.5">
-        <div class="text-[10px] uppercase tracking-wide font-semibold opacity-80">${label}</div>
-        <div class="text-[12px] font-medium text-zinc-900">${esc(d.subject)}</div>
-        <div class="text-[11px] text-zinc-700 whitespace-pre-wrap leading-relaxed">${esc(d.body)}</div>
-        <div class="flex items-center gap-1.5 pt-0.5">
+      <div class="${cls} p-3 space-y-1.5">
+        <div class="text-[10.5px] font-semibold text-[#5B5BE6]">${label}</div>
+        <div class="text-[12.5px] font-semibold text-[#1F2340]">${esc(d.subject)}</div>
+        <div class="text-[11.5px] text-[#353C5C] whitespace-pre-wrap leading-relaxed">${esc(d.body)}</div>
+        <div class="flex items-center gap-2 pt-1">
           ${blocked
-            ? `<span class="text-[11px] px-2.5 py-1 rounded-full bg-zinc-100 text-zinc-400 cursor-not-allowed">Open in email</span>`
-            : `<a href="${mailtoLink("", d.subject, d.body)}" onclick="markOpened('${visitId}','${which}')"
-                 class="text-[11px] px-2.5 py-1 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 transition">Open in email</a>`}
-          <button onclick="copyDraft('${which}')" class="text-[11px] px-2.5 py-1 rounded-full border border-zinc-300 text-zinc-700 hover:border-zinc-500 transition">Copy</button>
+            ? `<span class="text-[11px] px-3 py-1 rounded-full bg-white/70 text-[#8A8FB0] cursor-not-allowed">Email</span>`
+            : `<a href="${mailtoLink("", d.subject, d.body)}" onclick="markOpened('${visitId}','${which}')" class="alan-btn-primary text-[11px] px-3 py-1">Email</a>`}
+          <button onclick="copyDraft('${which}')" class="alan-btn-secondary text-[11px] px-3 py-1">Copy</button>
         </div>
       </div>`;
   };
   return `
     <div class="space-y-2">
-      ${card("patient", "To you", "border-emerald-200 bg-emerald-50/60")}
-      ${card("doctor", "To your doctor — what they don't already know", "border-indigo-200 bg-indigo-50/60")}
+      ${card("patient", "To you", "alan-card-blue")}
+      ${card("doctor", "To your doctor", "alan-card-lav")}
       ${blocked
-        ? `<div class="rounded-xl border border-amber-300 bg-amber-50/80 p-2.5 space-y-1.5">
-             <p class="text-[11px] text-amber-900">${esc(followupDrafts.send.blocked_reason)}</p>
-             <button onclick="confirmVisitEnded('${visitId}')" class="text-[11px] px-2.5 py-1 rounded-full bg-zinc-900 text-white hover:bg-emerald-600 transition">The appointment is finished</button>
+        ? `<div class="alan-card-alert p-3 space-y-2">
+             <p class="text-[11.5px] text-[#5C4A3B]">${esc(followupDrafts.send.blocked_reason)}</p>
+             <button onclick="confirmVisitEnded('${visitId}')" class="alan-btn-primary text-[11.5px] px-3.5 py-1.5">The appointment is finished</button>
            </div>`
-        : `<p class="text-[10px] text-zinc-400 leading-snug">Sent from your own email. Nothing is sent on your behalf.</p>`}
+        : `<p class="text-[10.5px] text-[#8A8FB0]">Sent from your own email. Nothing is sent on your behalf.</p>`}
     </div>`;
 }
 
-// Mirrors EPISODE_SLOTS in agent.py. Reorder both together.
+// Trace panel
 const SLOT_ORDER = [
   ["onset", "When did it start, and did it come on suddenly or gradually?"],
   ["time_course", "Is it there all the time, or does it come and go?"],
@@ -1634,52 +2678,16 @@ const SLOT_ORDER = [
 ];
 
 function renderRuleState() {
+  const before = getBefore();
   const episodes = appState.episodes || [];
-  const commitments = (appState.commitments || []).filter(c => c.status === "scheduled");
-  if (!episodes.length && !commitments.length) return "";
-  const open = episodes.filter(e => e.status === "open");
-  const underCare = episodes.filter(e => e.status === "under_care");
-  const newest = open.length
-    ? open.reduce((a, b) => ((b.updated_at || b.created_at || "") > (a.updated_at || a.created_at || "") ? b : a))
-    : null;
-  const next = newest ? SLOT_ORDER.find(([k]) => !(newest.slots || {})[k]) : null;
   return `
-    <div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2 mb-3">
-      <div class="text-[10px] uppercase tracking-wide text-indigo-600 font-semibold">Decided by rule, not by the model</div>
+    <div class="alan-card-blue p-3.5 space-y-1.5 mb-3">
+      <div class="text-[11px] font-semibold text-[#5B5BE6]">Before State &amp; Deterministic Slots</div>
+      <div class="text-[11px] text-[#1F2340] mono">phase=${esc(before.phase)} · state=${esc(before.state)} · consent=${before.member_consent ? "true" : "false"}</div>
       ${episodes.map(e => {
         const filled = SLOT_ORDER.filter(([k]) => (e.slots || {})[k]).map(([k]) => k);
-        const missing = SLOT_ORDER.filter(([k]) => !(e.slots || {})[k]).map(([k]) => k);
-        return `
-          <div class="space-y-0.5">
-            <div class="text-[11px] font-medium text-indigo-950">
-              ${esc(e.label)}
-              <span class="text-indigo-500/70">${filled.length}/${SLOT_ORDER.length}</span>
-              ${e.status === "under_care" ? `<span class="text-[9px] uppercase tracking-wide text-emerald-700 ml-1">under care &middot; questions stopped</span>` : ""}
-            </div>
-            <div class="mono text-[10px] break-words">
-              ${filled.map(k => `<span class="text-emerald-700">${esc(k)}</span>`).join(" &middot; ") || "<span class='text-indigo-400'>nothing yet</span>"}
-              ${missing.length ? " &middot; " + missing.map(k => `<span class="text-indigo-400">${esc(k)}</span>`).join(" &middot; ") : ""}
-            </div>
-          </div>`;
+        return `<div class="text-[11px] text-[#353C5C]"><strong>${esc(e.label)}</strong>: ${filled.join(", ") || "none"} (${filled.length}/${SLOT_ORDER.length})</div>`;
       }).join("")}
-      <div class="pt-1.5 border-t border-indigo-200/70 text-[11px] text-indigo-900/80">
-        ${next
-          ? `Next question: <span class="mono text-indigo-700">${esc(next[0])}</span> &mdash; &ldquo;${esc(next[1])}&rdquo;`
-          : (underCare.length && !open.length
-              ? `A doctor has taken these over. Mo asks nothing further.`
-              : `All slots filled. Mo asks nothing further.`)}
-      </div>
-      ${commitments.length ? `
-        <div class="pt-1.5 border-t border-indigo-200/70 space-y-1">
-          <div class="text-[10px] uppercase tracking-wide text-indigo-600/80 font-semibold">Commitments from visits</div>
-          ${commitments.map(c => `
-            <div class="text-[11px] text-indigo-900/80 leading-snug">
-              ${esc(c.label)} &middot;
-              ${c.due_date
-                ? `<span class="mono text-indigo-700">due ${esc(c.due_date)}</span>`
-                : `<span class="text-indigo-400">undated &mdash; &ldquo;${esc(c.interval_text || "no timing given")}&rdquo; could not be parsed, so no date was guessed</span>`}
-            </div>`).join("")}
-        </div>` : ""}
     </div>`;
 }
 
@@ -1688,28 +2696,24 @@ function renderTraces() {
   if (!appState) return;
   const rulePanel = renderRuleState();
   if (!appState.traces.length) {
-    el.innerHTML = rulePanel + `<p class="text-zinc-400 py-6 text-center">No agent traces yet.</p>`;
+    el.innerHTML = rulePanel + `<p class="text-[#8A8FB0] py-6 text-center">No agent traces yet.</p>`;
     return;
   }
   el.innerHTML = rulePanel + appState.traces.map(tr => `
-    <div class="rounded-xl border border-zinc-200/80 p-3 space-y-1.5">
+    <div class="rounded-2xl border border-[#E8ECF8] p-3 space-y-1.5">
       <div class="flex items-center justify-between text-[11px]">
-        <span class="font-medium text-zinc-800">${esc(tr.session_date)} · ${esc(tr.model)}</span>
-        <span class="mono text-zinc-400">${tr.latency_ms}ms</span>
+        <span class="font-semibold text-[#1F2340]">${esc(tr.session_date)} · ${esc(tr.model)}</span>
+        <span class="mono text-[#8A8FB0]">${tr.latency_ms}ms</span>
       </div>
-      <div class="text-[10px] text-zinc-400">Memories injected: <span class="mono">${tr.injected_memory_ids.length ? esc(tr.injected_memory_ids.join(", ")) : "none"}</span></div>
       ${tr.tool_calls.map(tc => `
-        <div class="rounded-lg bg-zinc-50 p-2 mono text-[10px]">
-          <div class="font-semibold text-zinc-700">${esc(tc.name)}()</div>
-          <pre class="text-zinc-500 whitespace-pre-wrap break-all mt-1">${esc(JSON.stringify(tc.input, null, 2))}</pre>
-        </div>
-      `).join("")}
-    </div>
-  `).join("");
+        <div class="rounded-xl bg-[#F5F8FE] p-2 mono text-[10px]">
+          <div class="font-semibold text-[#5B5BE6]">${esc(tc.name)}()</div>
+          <pre class="text-[#565E7E] whitespace-pre-wrap break-all mt-1">${esc(JSON.stringify(tc.input, null, 2))}</pre>
+        </div>`).join("")}
+    </div>`).join("");
 }
 
 setMemSubTab("active");
-setMainTab("chat");
 fetchState();
 </script>
 </body>

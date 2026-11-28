@@ -7,23 +7,35 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from agent import (
+    build_followup_payloads,
+    choose_phase,
+    confirm_visit_ended,
     create_session,
     delete_memory,
+    delete_my_copy,
     delete_visit,
+    draft_followup_emails,
+    due_commitments,
+    followup_send_status,
+    generate_before_brief,
+    generate_mo_visit_share,
+    get_appointments_data,
+    handle_appointment_changed,
+    list_specialists_data,
     load_state,
+    mark_followup_opened,
     reset_state,
+    resolve_confirmation,
+    review_before_brief,
     run_mo_chat,
+    save_before_draft,
     select_session,
+    select_specialist,
+    send_before_brief,
+    set_demo_appointment_mode,
+    set_member_consent,
     summarize_doctor_visit,
     toggle_memory_status,
-    build_followup_payloads,
-    confirm_visit_ended,
-    delete_my_copy,
-    draft_followup_emails,
-    followup_send_status,
-    mark_followup_opened,
-    due_commitments,
-    resolve_confirmation,
 )
 
 app = FastAPI(title="Mo — Longitudinal Memory Sandbox")
@@ -50,6 +62,13 @@ class VisitSummarizeRequest(BaseModel):
     appointment_date: str = Field(..., min_length=4, max_length=30)
     doctor_name: str = Field(default="", max_length=120)
     specialty: str = Field(default="", max_length=120)
+    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+
+
+class MoVisitShareRequest(BaseModel):
+    transcript: str = Field(default="", max_length=25000)
+    prompt_text: str = Field(default="", max_length=1000)
+    lang: str = Field(default="en-US", max_length=20)
     model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
 
 
@@ -103,6 +122,19 @@ def api_toggle_memory_status(memory_id: str, req: MemoryStatusRequest):
         return {"state": toggle_memory_status(memory_id, req.status)}
     except KeyError:
         raise HTTPException(status_code=404, detail="Memory not found")
+
+
+@app.post("/api/visits/mo-share")
+def api_mo_visit_share(req: MoVisitShareRequest):
+    try:
+        return generate_mo_visit_share(
+            transcript=req.transcript,
+            prompt_text=req.prompt_text,
+            lang=req.lang,
+            model=req.model,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.post("/api/visits/summarize")
@@ -207,6 +239,134 @@ def api_delete_my_copy(visit_id: str):
 @app.get("/api/commitments/due")
 def api_due_commitments():
     return {"due": due_commitments(load_state())}
+
+
+# ============================================================================
+# Before-Phase Routes (docs/agent-before.md)
+# ============================================================================
+class PhaseRequest(BaseModel):
+    phase: Literal["onboarding", "before", "during", "after"]
+
+
+class BeforeDraftRequest(BaseModel):
+    draft_text: str = Field(default="", max_length=4000)
+
+
+class GenerateBriefRequest(BaseModel):
+    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+    instruction: str = Field(default="", max_length=1000)
+
+
+class ReviewBriefRequest(BaseModel):
+    action: Literal["approve", "edit", "refuse"]
+    edited_main: str = Field(default="", max_length=400)
+    edited_brief: str = Field(default="", max_length=4000)
+    instruction: str = Field(default="", max_length=1000)
+    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+
+
+class SelectSpecialistRequest(BaseModel):
+    specialist_id: str = Field(..., min_length=1, max_length=80)
+    appointment_id: str | None = Field(default=None, max_length=80)
+
+
+class ConsentRequest(BaseModel):
+    consented: bool
+
+
+class SendBriefRequest(BaseModel):
+    specialist_id: str = Field(..., min_length=1, max_length=80)
+
+
+class AppointmentChangedRequest(BaseModel):
+    reason: str = Field(default="Appointment moved or cancelled", max_length=300)
+
+
+class DemoAppointmentsRequest(BaseModel):
+    mode: Literal["one", "two", "none"]
+
+
+@app.post("/api/phase")
+def api_choose_phase(req: PhaseRequest):
+    try:
+        return {"state": choose_phase(req.phase)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/before/draft")
+def api_save_before_draft(req: BeforeDraftRequest):
+    return {"state": save_before_draft(req.draft_text)}
+
+
+@app.post("/api/before/brief/generate")
+def api_generate_before_brief(req: GenerateBriefRequest):
+    try:
+        return generate_before_brief(model=req.model, instruction=req.instruction)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/before/brief/{brief_id}/review")
+def api_review_before_brief(brief_id: str, req: ReviewBriefRequest):
+    try:
+        return review_before_brief(
+            brief_id=brief_id,
+            action=req.action,
+            edited_main=req.edited_main,
+            edited_brief=req.edited_brief,
+            instruction=req.instruction,
+            model=req.model,
+        )
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Brief not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.get("/api/before/appointments")
+def api_before_appointments():
+    return get_appointments_data(load_state())
+
+
+@app.get("/api/before/specialists")
+def api_before_specialists(query: str = ""):
+    return list_specialists_data(load_state(), query=query)
+
+
+@app.post("/api/before/specialist")
+def api_select_specialist(req: SelectSpecialistRequest):
+    try:
+        return select_specialist(specialist_id=req.specialist_id, appointment_id=req.appointment_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/before/consent")
+def api_before_consent(req: ConsentRequest):
+    return {"state": set_member_consent(req.consented)}
+
+
+@app.post("/api/before/brief/{brief_id}/send")
+def api_send_before_brief(brief_id: str, req: SendBriefRequest):
+    return send_before_brief(brief_id=brief_id, specialist_id=req.specialist_id)
+
+
+@app.post("/api/before/appointment-changed")
+def api_appointment_changed(req: AppointmentChangedRequest):
+    return {"state": handle_appointment_changed(reason=req.reason)}
+
+
+@app.post("/api/before/demo-appointments")
+def api_demo_appointments(req: DemoAppointmentsRequest):
+    try:
+        return {"state": set_demo_appointment_mode(req.mode)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.post("/api/reset")

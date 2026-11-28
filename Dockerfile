@@ -5,7 +5,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py agent.py ./
+COPY app.py agent.py seed_camille.py ./
 COPY static ./static
 
 EXPOSE 8000
