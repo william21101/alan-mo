@@ -367,10 +367,11 @@
 
           <!-- iOS Bottom Chat Bar -->
           <div class="px-3.5 pb-2.5 pt-1.5 bg-[#fbfaf8] shrink-0">
-            <form onsubmit="sendChat(event)" class="flex items-center gap-1.5 bg-white rounded-full border border-zinc-200/90 shadow-sm focus-within:border-indigo-300 transition pl-1.5 pr-1.5 py-1">
-              <button type="button" onclick="openVisitSheet()" title="Listen to doctor's visit"
+            <p id="chat-mic-notice" class="hidden text-[11px] text-rose-500 text-center mb-1 px-2"></p>
+            <form id="chat-form" onsubmit="sendChat(event)" class="flex items-center gap-1.5 bg-white rounded-full border border-zinc-200/90 shadow-sm focus-within:border-indigo-300 transition pl-1.5 pr-1.5 py-1">
+              <button id="chat-mic-btn" type="button" onclick="toggleChatMic()" title="Dictate message"
                 class="w-8 h-8 rounded-full text-zinc-500 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition shrink-0"
-                aria-label="Listen to doctor's visit">
+                aria-label="Dictate message">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
               </button>
               <input id="chat-input" type="text" autocomplete="off" placeholder="Message Mo..."
@@ -573,6 +574,13 @@ let recognition = null;
 let isListening = false;
 let speechLang = "en-US";
 
+// Chat box voice dictation state
+let chatRecognition = null;
+let isChatDictating = false;
+let chatDictateBaseText = "";
+let chatDictateFinalText = "";
+let chatDictateNoticeTimer = null;
+
 function esc(s) {
   return String(s ?? "")
     .replaceAll("&", "&amp;")
@@ -634,6 +642,7 @@ function popMo(el) {
 }
 
 function setMainTab(tab) {
+  if (tab !== "chat") stopChatMic(false);
   mainTab = tab;
   for (const id of ["chat", "timeline", "memory"]) {
     const view = document.getElementById("view-" + id);
@@ -693,6 +702,10 @@ function updateDynamicIslandAndOrb() {
   if (isListening) {
     stateClass = "state-listening";
     islandText = "Listening to visit";
+    dotCls = "w-2 h-2 rounded-full bg-rose-500 rec-dot";
+  } else if (isChatDictating) {
+    stateClass = "state-listening";
+    islandText = "Listening…";
     dotCls = "w-2 h-2 rounded-full bg-rose-500 rec-dot";
   } else if (isBusy) {
     stateClass = "state-thinking";
@@ -777,6 +790,7 @@ function makeAppointment() {
 }
 
 function openVisitSheet() {
+  stopChatMic(false);
   const sheet = document.getElementById("visit-sheet");
   sheet.classList.remove("hidden");
   sheet.classList.add("flex");
@@ -914,6 +928,154 @@ async function submitDoctorVisit() {
 }
 
 // ============================================================================
+// Chat Box Voice Dictation (Voice-to-Text into #chat-input)
+// ============================================================================
+function showChatMicNotice(msg) {
+  const el = document.getElementById("chat-mic-notice");
+  if (!el) return;
+  if (chatDictateNoticeTimer) clearTimeout(chatDictateNoticeTimer);
+  if (!msg) {
+    el.textContent = "";
+    el.classList.add("hidden");
+    return;
+  }
+  el.textContent = msg;
+  el.classList.remove("hidden");
+  chatDictateNoticeTimer = setTimeout(() => {
+    el.classList.add("hidden");
+  }, 4000);
+}
+
+function updateChatMicUI() {
+  const btn = document.getElementById("chat-mic-btn");
+  const form = document.getElementById("chat-form");
+  const input = document.getElementById("chat-input");
+  if (!btn || !form || !input) return;
+
+  if (isChatDictating) {
+    btn.className = "w-8 h-8 rounded-full bg-rose-500 text-white hover:bg-rose-600 flex items-center justify-center transition shrink-0 rec-dot";
+    btn.title = "Stop dictating";
+    btn.setAttribute("aria-label", "Stop dictating");
+    form.classList.add("border-rose-300", "ring-2", "ring-rose-500/10");
+    input.placeholder = "Listening…";
+  } else {
+    btn.className = "w-8 h-8 rounded-full text-zinc-500 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition shrink-0";
+    btn.title = "Dictate message";
+    btn.setAttribute("aria-label", "Dictate message");
+    form.classList.remove("border-rose-300", "ring-2", "ring-rose-500/10");
+    input.placeholder = "Message Mo...";
+  }
+}
+
+function toggleChatMic() {
+  if (isChatDictating) stopChatMic(true);
+  else startChatMic();
+}
+
+function startChatMic() {
+  if (isBusy) return;
+  if (isListening) stopMic();
+  showChatMicNotice("");
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showChatMicNotice("Voice input isn't supported in this browser — try Chrome, Safari, or Edge.");
+    return;
+  }
+
+  const input = document.getElementById("chat-input");
+  chatDictateBaseText = input.value.trim();
+  chatDictateFinalText = "";
+
+  const rec = new SR();
+  rec.lang = speechLang;
+  rec.continuous = true;
+  rec.interimResults = true;
+  chatRecognition = rec;
+
+  rec.onstart = () => {
+    if (chatRecognition !== rec) return;
+    isChatDictating = true;
+    updateChatMicUI();
+    updateDynamicIslandAndOrb();
+  };
+
+  rec.onresult = (event) => {
+    if (chatRecognition !== rec) return;
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const piece = event.results[i][0].transcript;
+      if (event.results[i].isFinal) {
+        chatDictateFinalText = (chatDictateFinalText + " " + piece.trim()).trim();
+      } else {
+        interim += piece;
+      }
+    }
+    const parts = [chatDictateBaseText, chatDictateFinalText, interim.trim()].filter(Boolean);
+    input.value = parts.join(" ");
+    input.scrollLeft = input.scrollWidth;
+  };
+
+  rec.onerror = (event) => {
+    if (chatRecognition !== rec) return;
+    if (event.error === "no-speech" || event.error === "aborted") return;
+    showChatMicNotice(
+      event.error === "not-allowed"
+        ? "Microphone access blocked — allow mic permission to dictate."
+        : `Mic error: ${event.error}`
+    );
+    stopChatMic(false);
+  };
+
+  rec.onend = () => {
+    if (isChatDictating && chatRecognition === rec) {
+      chatDictateBaseText = input.value.trim();
+      chatDictateFinalText = "";
+      try {
+        rec.start();
+      } catch (_) {
+        stopChatMic(false);
+      }
+    }
+  };
+
+  try {
+    isChatDictating = true;
+    updateChatMicUI();
+    updateDynamicIslandAndOrb();
+    rec.start();
+  } catch (err) {
+    isChatDictating = false;
+    chatRecognition = null;
+    updateChatMicUI();
+    updateDynamicIslandAndOrb();
+    showChatMicNotice("Could not start microphone: " + err.message);
+  }
+}
+
+function stopChatMic(focusInput = false) {
+  const wasDictating = isChatDictating;
+  isChatDictating = false;
+  if (chatRecognition) {
+    try {
+      chatRecognition.onend = null;
+      chatRecognition.onerror = null;
+      chatRecognition.onresult = null;
+      chatRecognition.stop();
+    } catch (_) {}
+    chatRecognition = null;
+  }
+  if (wasDictating) {
+    updateChatMicUI();
+    updateDynamicIslandAndOrb();
+    if (focusInput) {
+      const input = document.getElementById("chat-input");
+      if (input) input.focus();
+    }
+  }
+}
+
+// ============================================================================
 // API Actions
 // ============================================================================
 async function fetchState() {
@@ -924,6 +1086,7 @@ async function fetchState() {
 async function sendChat(e) {
   e.preventDefault();
   if (isBusy) return;
+  stopChatMic(false);
   const input = document.getElementById("chat-input");
   const message = input.value.trim();
   if (!message) return;
@@ -1006,6 +1169,7 @@ async function deleteVisit(visitId) {
 }
 async function resetAll() {
   if (isBusy) return;
+  stopChatMic(false);
   const res = await fetch("/api/reset", { method: "POST" });
   const data = await res.json();
   appState = data.state;
