@@ -1,8 +1,9 @@
 import json
 import os
+import re
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +69,29 @@ EPISODE_SLOTS: list[tuple[str, str]] = [
     ("prior", "Have you had anything like this before?"),
 ]
 SLOT_KEYS = [k for k, _ in EPISODE_SLOTS]
+
+# A transcript is speech-recognition output and it fails hardest on exactly the
+# tokens that matter clinically: "fifteen" and "fifty" are one phoneme apart. A
+# fact of a gated kind never reaches longitudinal memory until the member has
+# confirmed it, because a wrong dose written to memory is then injected into
+# every later session and into the next doctor brief.
+GATED_FACT_KINDS = {"medication", "dose", "frequency", "lab_order", "lab_value", "interval"}
+FACT_KINDS = sorted(GATED_FACT_KINDS | {"finding"})
+VISIT_FACT_STATUSES = ["prescribed", "changed", "stopped", "discussed_only"]
+
+
+def route_proposed_fact(fact: dict[str, Any]) -> str:
+    """Deterministic routing. The model proposes, this decides. No model involved.
+
+    discard  -> merely discussed, never stored and never a commitment
+    pending  -> clinically load-bearing, member confirms before it enters memory
+    memory   -> findings and context, safe to store with its transcript quote
+    """
+    if fact.get("status_in_visit") == "discussed_only":
+        return "discard"
+    if fact.get("kind") in GATED_FACT_KINDS:
+        return "pending"
+    return "memory"
 
 # ============================================================================
 # 4 Core Longitudinal Memory & Judgment Tools
@@ -201,6 +225,65 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "propose_clinical_fact",
+        "description": (
+            "Propose a clinically load-bearing fact heard during a doctor's visit. You are extracting, not deciding: "
+            "a fixed rule decides whether it is stored, held for the member to confirm, or discarded. Every proposal "
+            "must carry the verbatim transcript span it came from. Never write a medication, dose or lab value into "
+            "a summary or into memory without proposing it here first."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string",
+                    "enum": FACT_KINDS,
+                    "description": "What sort of fact this is.",
+                },
+                "proposed_text": {
+                    "type": "string",
+                    "description": "The fact as you heard it, e.g. 'amlodipine 5 mg once daily'.",
+                },
+                "transcript_quote": {
+                    "type": "string",
+                    "description": "The verbatim span of the transcript this came from. Required: a fact with no quote is not evidence.",
+                },
+                "status_in_visit": {
+                    "type": "string",
+                    "enum": VISIT_FACT_STATUSES,
+                    "description": (
+                        "prescribed, changed or stopped for something the doctor actually decided. discussed_only "
+                        "for something merely raised as a possibility ('we could try an ACE inhibitor'), which is "
+                        "not a prescription and must never be stored as one."
+                    ),
+                },
+            },
+            "required": ["kind", "proposed_text", "transcript_quote", "status_in_visit"],
+        },
+    },
+    {
+        "name": "record_commitment",
+        "description": (
+            "Record something the visit committed the member to doing later. Give the interval exactly as spoken. "
+            "Do not compute a date: a rule does that from the appointment date, and an interval it cannot parse "
+            "stays undated rather than guessed."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "label": {"type": "string", "description": "Short label, e.g. 'follow-up appointment' or 'blood test'."},
+                "interval_text": {"type": "string", "description": "The timing as spoken, e.g. 'in six weeks', 'before the next visit'. Empty string if none was given."},
+                "expected_evidence": {
+                    "type": "string",
+                    "enum": ["visit", "lab_value", "memory_update", "none"],
+                    "description": "What would later show this was done.",
+                },
+                "transcript_quote": {"type": "string", "description": "Verbatim span this came from."},
+            },
+            "required": ["label", "interval_text", "expected_evidence", "transcript_quote"],
+        },
+    },
+    {
         "name": "escalate_to_doctor",
         "description": (
             "Escalate to a licensed Alan doctor (or emergency care) when current symptoms or connected longitudinal "
@@ -273,6 +356,13 @@ Your job after the visit ends:
 2. Sync important durable updates into longitudinal memory using `save_memory` and/or `update_or_resolve_memory` (e.g., new prescriptions, dosage changes, lab orders, doctor-confirmed findings, or resolving an earlier issue).
 3. If the transcript contains casual small talk or non-clinical chatter (weather, weekend plans, traffic), call `skip_memory` so the member sees Mo's privacy restraint.
 4. After calling the tools, write a short, warm 2-3 sentence note to the patient confirming the visit was saved to their medical timeline on the appointment date and highlighting the single most helpful next step. Respect any communication preferences in memory.
+5. Evidence only, never advice:
+   - Everything you record must be traceable to a span of this transcript. You are reporting what was said in the room, not what you think about it. Never add a recommendation, an interpretation, a reassurance or a caution of your own, however helpful it would feel. If the doctor did not say it, it does not exist.
+   - Call `propose_clinical_fact` for every medication, dose, frequency, lab order, lab value, interval or finding, with the verbatim quote. Set `status_in_visit` honestly: `discussed_only` for anything merely floated as a possibility, which is not a decision and must never be recorded as one.
+   - Never put a medication name, a dose or a lab value into the visit summary unless you proposed it first. Those facts are held for the member to confirm, because speech recognition misreads exactly these tokens, and a wrong dose in memory contaminates every later session and brief.
+   - Call `record_commitment` for anything the visit commits the member to later. Give `interval_text` exactly as spoken. Do not compute a date.
+6. Fill the open complaints (`record_episode_slots`):
+   - The doctor usually establishes what the member could not: where it is, how severe, how long. Record those as slot fills, quoting the member or the doctor as spoken, so Mo never asks again about something settled in this visit.
 """
 
 RECORD_VISIT_TOOL: dict[str, Any] = {
@@ -339,6 +429,8 @@ def _default_state() -> dict[str, Any]:
         "visits": [],
         "skipped_memories": [],
         "episodes": [],
+        "pending_confirmations": [],
+        "commitments": [],
         "escalations": [],
         "traces": [],
         "totals": {
@@ -357,6 +449,8 @@ def load_state() -> dict[str, Any]:
                 data.setdefault("visits", [])
                 data.setdefault("next_visit_num", len(data["visits"]) + 1)
                 data.setdefault("episodes", [])
+                data.setdefault("pending_confirmations", [])
+                data.setdefault("commitments", [])
                 return data
         except Exception:
             pass
@@ -447,6 +541,109 @@ def _get_client() -> Anthropic:
     if not api_key or not base_url:
         raise RuntimeError("Missing HACKATHON_AI_KEY or HACKATHON_AI_BASE_URL in environment.")
     return Anthropic(api_key=api_key, base_url=base_url)
+
+
+_NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "a": 1, "an": 1,
+}
+_UNIT_DAYS = {"day": 1, "week": 7, "fortnight": 14, "month": 30, "year": 365}
+
+
+def parse_interval(interval_text: str) -> timedelta | None:
+    """'in six weeks' -> 42 days. Returns None when it cannot be parsed.
+
+    None is a result, not a failure: an unparsed interval leaves the commitment
+    undated rather than inventing a date, the same rule that keeps an unstated
+    symptom site out of the doctor brief.
+    """
+    if not interval_text:
+        return None
+    text = interval_text.strip().lower()
+    m = re.search(r"(\d+|" + "|".join(_NUMBER_WORDS) + r")\s*(day|week|fortnight|month|year)s?\b", text)
+    if not m:
+        return None
+    raw, unit = m.group(1), m.group(2)
+    count = int(raw) if raw.isdigit() else _NUMBER_WORDS.get(raw)
+    if not count:
+        return None
+    return timedelta(days=count * _UNIT_DAYS[unit])
+
+
+def schedule_commitments(state: dict[str, Any], appointment_date: str) -> list[dict[str, Any]]:
+    """Compute due dates from the appointment date. Rule only, no model."""
+    try:
+        base = datetime.strptime(appointment_date[:10], "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        return []
+    touched = []
+    for c in state.get("commitments", []):
+        if c.get("due_date") is not None or c.get("status") != "scheduled":
+            continue
+        delta = parse_interval(c.get("interval_text", ""))
+        c["due_date"] = (base + delta).isoformat() if delta else None
+        c["scheduled_from"] = base.isoformat()
+        touched.append(c)
+    return touched
+
+
+def reconcile_episodes(state: dict[str, Any], appointment_date: str, filled_labels: set[str]) -> list[str]:
+    """An episode a visit addressed moves to under_care, which stops the questions.
+
+    _next_unfilled_slot only looks at open episodes, so this transition silences
+    the question loop with no extra code: the doctor has taken it over.
+    Only an explicit resolution ever sets `resolved`; nothing is inferred.
+    """
+    moved = []
+    for ep in state.get("episodes", []):
+        if ep.get("status") != "open":
+            continue
+        if ep["label"].lower() in {l.lower() for l in filled_labels}:
+            ep["status"] = "under_care"
+            ep["under_care_since"] = appointment_date
+            moved.append(ep["label"])
+    return moved
+
+
+def _evidence_exists(state: dict[str, Any], commitment: dict[str, Any]) -> bool:
+    """Did anything in the record show this commitment was met?"""
+    kind = commitment.get("expected_evidence")
+    since = commitment.get("scheduled_from") or commitment.get("created_at", "")[:10]
+    if kind == "none" or not since:
+        return False
+    if kind == "visit":
+        return any((v.get("appointment_date") or "")[:10] > since for v in state.get("visits", []))
+    if kind == "lab_value":
+        return any(
+            m.get("category") == "lab" and (m.get("noted_date") or "") > since
+            for m in state.get("memories", [])
+        )
+    if kind == "memory_update":
+        label = commitment.get("label", "").lower()
+        return any(
+            label and label in (m.get("fact", "") or "").lower() and (m.get("noted_date") or "") > since
+            for m in state.get("memories", [])
+        )
+    return False
+
+
+def due_commitments(state: dict[str, Any], today: str | None = None) -> list[dict[str, Any]]:
+    """At most one overdue commitment, chosen by date. The cap is the feature:
+    three surfacings and it stops, which is the difference between a companion
+    and a nag."""
+    today = today or datetime.now(timezone.utc).date().isoformat()
+    out = []
+    for c in state.get("commitments", []):
+        if c.get("status") != "scheduled" or not c.get("due_date") or c["due_date"] > today:
+            continue
+        if _evidence_exists(state, c):
+            c["status"] = "met"
+            continue
+        if c.get("surfaced_count", 0) >= 3:
+            c["status"] = "dismissed"
+            continue
+        out.append(c)
+    return sorted(out, key=lambda c: c["due_date"])[:1]
 
 
 def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str] | None:
@@ -624,6 +821,67 @@ def _execute_tool(
                 "next_slot": nxt[1] if nxt else None,
             },
             {"kind": "episode", "item": episode, "next_slot": nxt[1] if nxt else None},
+        )
+
+    if name == "propose_clinical_fact":
+        route = route_proposed_fact(tool_input)
+        item = {
+            "id": str(uuid.uuid4())[:8],
+            "kind": tool_input["kind"],
+            "proposed_text": tool_input["proposed_text"],
+            "transcript_quote": tool_input["transcript_quote"],
+            "status_in_visit": tool_input["status_in_visit"],
+            "route": route,
+            "session_date": session["date_label"],
+            "created_at": ts,
+        }
+        if route == "pending":
+            item["status"] = "pending"
+            item["final_text"] = tool_input["proposed_text"]
+            item["corrected_by_member"] = False
+            state["pending_confirmations"].insert(0, item)
+            return (
+                {"status": "held_for_member_confirmation", "fact": item,
+                 "note": "Not in memory. It enters memory only once the member confirms or corrects it."},
+                {"kind": "pending_fact", "item": item},
+            )
+        if route == "discard":
+            item["reason"] = "discussed only, not decided by the doctor"
+            state["skipped_memories"].insert(0, {
+                "id": item["id"],
+                "snippet": item["proposed_text"],
+                "reason": item["reason"],
+                "session_date": session["date_label"],
+                "source_session": session["id"],
+                "created_at": ts,
+            })
+            return (
+                {"status": "discarded_discussed_only", "fact": item},
+                {"kind": "skipped", "item": item},
+            )
+        return (
+            {"status": "storable_finding", "fact": item,
+             "note": "Save it with save_memory, quoting the transcript."},
+            {"kind": "fact_ok", "item": item},
+        )
+
+    if name == "record_commitment":
+        item = {
+            "id": str(uuid.uuid4())[:8],
+            "label": tool_input["label"],
+            "interval_text": tool_input.get("interval_text", ""),
+            "expected_evidence": tool_input["expected_evidence"],
+            "transcript_quote": tool_input["transcript_quote"],
+            "due_date": None,
+            "status": "scheduled",
+            "surfaced_count": 0,
+            "session_date": session["date_label"],
+            "created_at": ts,
+        }
+        state["commitments"].insert(0, item)
+        return (
+            {"status": "commitment_recorded", "commitment": item},
+            {"kind": "commitment", "item": item},
         )
 
     if name == "escalate_to_doctor":
@@ -824,7 +1082,22 @@ def summarize_doctor_visit(
 
     visit_tools = [
         RECORD_VISIT_TOOL,
-        *[t for t in TOOLS if t["name"] in ("save_memory", "update_or_resolve_memory", "skip_memory")],
+        *[
+            t
+            for t in TOOLS
+            if t["name"]
+            in (
+                "save_memory",
+                "update_or_resolve_memory",
+                "skip_memory",
+                # The visit is where the questions Mo could not answer get answered.
+                # Without this the doctor fills a slot and the table never hears,
+                # so Mo re-asks next session what the doctor settled last week.
+                "record_episode_slots",
+                "propose_clinical_fact",
+                "record_commitment",
+            )
+        ],
     ]
 
     user_prompt = (
@@ -943,6 +1216,31 @@ def summarize_doctor_visit(
         "session_id": session["id"],
         "created_at": _now_iso(),
     }
+
+    # --- Post-visit rules. Nothing below consults the model. ---
+    fresh_pending = [p for p in state["pending_confirmations"] if p["status"] == "pending"]
+    visit_record["pending_confirmation_ids"] = [p["id"] for p in fresh_pending]
+
+    # Any dose in the summary must have been proposed. A number with no
+    # provenance is not evidence, so flag it rather than let it stand.
+    summary_blob = " ".join(
+        [visit_record["summary"], *visit_record["key_findings"], *visit_record["plan_and_medications"]]
+    )
+    proposed_blob = " ".join(p["proposed_text"] for p in fresh_pending)
+    visit_record["unsourced_quantities"] = [
+        q for q in re.findall(r"\b\d+(?:[.,]\d+)?\s?(?:mg|ml|g|µg|mcg|UI|IU)\b", summary_blob, re.I)
+        if q.lower() not in proposed_blob.lower()
+    ]
+
+    visit_record["scheduled_commitment_ids"] = [
+        c["id"] for c in schedule_commitments(state, clean_date)
+    ]
+    episode_labels = {
+        e["label"] for e in state.get("episodes", [])
+        if any(s.get("session_date") == date_display for s in (e.get("slots") or {}).values())
+    }
+    visit_record["episodes_under_care"] = reconcile_episodes(state, clean_date, episode_labels)
+
     state["visits"].append(visit_record)
     # Keep medical history timeline ordered chronologically (newest first or sortable on client)
     state["visits"].sort(key=lambda v: (v.get("appointment_date", ""), v.get("created_at", "")), reverse=True)
