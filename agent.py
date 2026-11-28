@@ -801,14 +801,37 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
         c for c in state.get("commitments", []) if c["id"] in set(visit.get("scheduled_commitment_ids", []))
     ]
 
-    under_care = set(visit.get("episodes_under_care", []))
+    # Unanswered history, from every complaint still live, not only the ones
+    # this visit touched. A complaint the appointment never got to is exactly
+    # what the clinician does not already know.
     open_questions = []
     for ep in state.get("episodes", []):
-        if ep["label"] not in under_care:
+        if ep.get("status") not in ("open", "under_care"):
             continue
         for key, question in EPISODE_SLOTS:
             if key not in (ep.get("slots") or {}):
-                open_questions.append({"episode": ep["label"], "slot": key, "question": question})
+                open_questions.append({
+                    "episode": ep["label"],
+                    "status": ep.get("status"),
+                    "slot": key,
+                    "question": question,
+                })
+
+    # Commitments from any visit that are past due with nothing showing they
+    # happened. A clinician wants to know the April bloods were never done.
+    outstanding = [
+        {
+            "label": c["label"],
+            "due_date": c["due_date"],
+            "as_spoken": c["interval_text"],
+            "agreed_at": c.get("session_date", ""),
+        }
+        for c in state.get("commitments", [])
+        if c.get("status") == "scheduled"
+        and c.get("due_date")
+        and c["due_date"] <= datetime.now(timezone.utc).date().isoformat()
+        and not _evidence_exists(state, c)
+    ]
 
     # Rules A3 and A6. An unconfirmed fact of a gated kind is "to verify" in
     # BOTH versions, never in the decided plan, and the doctor's copy carries
@@ -835,6 +858,7 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
                 {"heard": p.get("original_text", ""), "member_says": p["final_text"]} for p in corrected
             ],
             "never_asked": open_questions,
+            "outstanding_commitments": outstanding,
             "unsourced_quantities": visit.get("unsourced_quantities", []),
         },
     }
@@ -854,7 +878,8 @@ HARD RULES
 
 THE TWO EMAILS ARE DIFFERENT DOCUMENTS
 - patient: what was decided, what to do, by when. Anything under to_verify_with_your_doctor is written as still to be checked with the doctor, never as part of the decided plan and never as an instruction to follow.
-- doctor: NOT a copy of the plan. List every to_verify item with the verbatim quote so it can be settled, then the corrections and the unanswered history questions. Only what the doctor does not already know: what the transcription got wrong and the patient corrected, and the history questions the visit did not answer. A doctor does not need their own plan read back.
+- doctor: NOT a copy of the plan. List every to_verify item with the verbatim quote so it can be settled, then the corrections, then any outstanding_commitments that are past due with nothing showing they happened, then the unanswered history questions. State these as facts of record, never as a prompt to act.
+- If every doctor field is empty there is genuinely nothing to report: say so in one line rather than padding. Only what the doctor does not already know: what the transcription got wrong and the patient corrected, and the history questions the visit did not answer. A doctor does not need their own plan read back.
 
 Return ONLY valid JSON, no code fence:
 {"patient": {"subject": "...", "body": "..."}, "doctor": {"subject": "...", "body": "..."}}
