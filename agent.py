@@ -50,6 +50,11 @@ Core principles:
    - Ask at most one such question per turn, and never a question whose purpose is narrowing a diagnosis.
    - If no "Next question" line is present, every slot that matters is filled or the member has nothing open. Do not invent a question to fill the silence.
    - If the member does not know or would rather not say, record the slot as filled with their non-answer and move on. It becomes a `not_specified` line in the brief, which is more useful to a doctor than a guess.
+7. Things they have to come back for (`record_commitment`):
+   - Whenever the member mentions something scheduled or expected of them later, a repeat scan, bloods, a review appointment, a test before the next cycle, call `record_commitment`, whether they are telling you about a past appointment or planning a future one.
+   - Put the timing in `interval_text` exactly as they said it, even when it is vague: "periodically", "after the summer", "before the next cycle". Do not convert it, do not compute a date, do not guess one. A rule turns parseable intervals into dates and leaves the rest undated on purpose.
+   - Set `expected_evidence` to what would later show it was done: a visit, a lab value, a memory update, or none.
+   - This is the only way Mo can notice later that something did not happen, so record it even if it sounds routine.
 """
 
 # Ordered history slots. The NEXT question is the first applicable slot not yet
@@ -344,6 +349,10 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
 ]
+
+
+# Chat sees every tool except the transcription gate (see run_mo_chat).
+CHAT_TOOLS: list[dict[str, Any]] = [t for t in TOOLS if t["name"] != "propose_clinical_fact"]
 
 
 # ============================================================================
@@ -1119,7 +1128,11 @@ def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
             model=model_id,
             max_tokens=1400,
             system=system_prompt,
-            tools=TOOLS,
+            # propose_clinical_fact is deliberately absent from chat. The
+            # confirmation gate exists because a transcript is speech
+            # recognition output, not because the member is unreliable: what
+            # they typed themselves needs no confirming back to them.
+            tools=CHAT_TOOLS,
             messages=working_messages,
         )
         total_in += getattr(response.usage, "input_tokens", 0) or 0

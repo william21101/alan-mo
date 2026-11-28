@@ -61,40 +61,40 @@ def mem(fact, category, salience, noted, sid, *, temporary=False, status="active
     return mid
 
 
-# --- Who she is, and the arc of the illness -------------------------------
-mem("58 years old, works as a secondary school teacher in Lyon", "profile", "medium", "Jan 12", "sess_1")
-mem("Former smoker, stopped in 2019 after about 20 pack-years", "lifestyle", "high", "Jan 12", "sess_1")
-mem("Lives with her partner Hélène; a daughter at university in Nantes", "profile", "low", "Jan 12", "sess_1")
-mem("Prefers short, plain answers and dislikes long explanations", "preference", "medium", "Jan 12", "sess_1")
+# --- Who she is ----------------------------------------------------------
+mem("58 years old, secondary school teacher in Lyon", "profile", "medium", "Jan 12", "sess_1")
+mem("Former smoker, stopped 2019, about 20 pack-years", "lifestyle", "high", "Jan 12", "sess_1")
+mem("Lives with her partner Helene; daughter at university in Nantes", "profile", "low", "Jan 12", "sess_1")
+mem("Prefers short, plain answers", "preference", "medium", "Jan 12", "sess_1")
 
-mem("Dry cough since late December, worse lying down", "symptom_pattern", "high", "Jan 12", "sess_1")
-mem("Lost about 4 kg since November without trying", "symptom_pattern", "high", "Feb 04", "sess_2")
-mem("Chest CT 14 Feb 2026: 3.2 cm right upper lobe mass with mediastinal nodes", "condition_or_lab", "high", "Feb 04", "sess_2")
+# --- Her care team -------------------------------------------------------
+mem("Followed at Centre Leon Berard under Dr Lucas Picard, oncologist", "profile", "high", "Mar 18", "sess_3")
+mem("Medecin traitant is Dr Amine Berrada in Villeurbanne", "profile", "high", "Mar 18", "sess_3")
+mem("Bloods drawn at home by an infirmiere liberale", "preference", "medium", "Apr 02", "sess_4")
+mem("ALD 30 exemption granted April 2026", "profile", "medium", "Apr 02", "sess_4")
 
-mem(
-    "Non-small cell lung cancer, adenocarcinoma, right upper lobe, stage IIIA, diagnosed 18 Mar 2026",
-    "condition_or_lab", "high", "Mar 18", "sess_3",
-)
-mem("EGFR exon 19 deletion found on molecular testing", "condition_or_lab", "high", "Mar 18", "sess_3")
-mem("Under Dr Lucas Picard, oncologist, Centre Léon Bérard", "profile", "high", "Mar 18", "sess_3")
+# --- The arc of the illness ---------------------------------------------
+mem("Dry cough since December 2025, worse lying down", "symptom_pattern", "high", "Jan 12", "sess_1")
+mem("4 kg unintentional weight loss and exertional dyspnoea, Jan to Feb 2026", "symptom_pattern", "high", "Feb 04", "sess_2")
+mem("CT 14 Feb 2026: 3.2 cm right upper lobe mass with ipsilateral mediastinal nodes", "condition_or_lab", "high", "Feb 04", "sess_2")
+mem("PET and EBUS-TBNA late Feb 2026; RCP 11 Mar 2026", "condition_or_lab", "medium", "Mar 18", "sess_3")
+mem("Unresectable stage IIIA lung adenocarcinoma (T2aN2M0), diagnosed 18 Mar 2026", "condition_or_lab", "high", "Mar 18", "sess_3")
+mem("EGFR exon 19 deletion; PD-L1 15%", "condition_or_lab", "high", "Mar 18", "sess_3")
 
-mem(
-    "Grade 1 acneiform rash on face and upper chest since starting treatment",
-    "symptom_pattern", "medium", "Apr 02", "sess_4",
-)
-mem(
-    "Loose stools most mornings since April, manageable without medication",
-    "symptom_pattern", "medium", "Apr 02", "sess_4",
-)
-mem(
-    "Chest infection in May, treated with a week of antibiotics, fully recovered",
-    "acute_episode", "medium", "Jun 15", "sess_5", temporary=True, status="resolved",
-    history=[{"at": iso("2026-06-15"), "note": "resolved: fully recovered, no cough beyond baseline"}],
-)
-mem(
-    "Very tired by mid-afternoon on teaching days; has dropped to four days a week",
-    "lifestyle", "medium", "Jun 15", "sess_5",
-)
+# --- Treatment -----------------------------------------------------------
+mem("Definitive concurrent chemoradiotherapy April to May 2026: cisplatin-vinorelbine with 60 Gy in 30 fractions",
+    "medication", "high", "Mar 18", "sess_3")
+mem("Consolidation osimertinib 80 mg once daily from 10 Jun 2026, per LAURA", "medication", "high", "Jun 15", "sess_5")
+
+# --- On treatment --------------------------------------------------------
+mem("Grade 1 acneiform rash since starting treatment", "symptom_pattern", "medium", "Apr 02", "sess_4")
+mem("Intermittent loose stools, manageable without medication", "symptom_pattern", "medium", "Apr 02", "sess_4")
+mem("Radiation oesophagitis during May 2026, settled after radiotherapy ended", "acute_episode", "medium", "Jun 15", "sess_5",
+    temporary=True, status="resolved",
+    history=[{"at": iso("2026-06-15"), "note": "resolved: settled once radiotherapy finished"}])
+mem("Fatigue led her to drop to four teaching days a week", "lifestyle", "medium", "Jun 15", "sess_5")
+mem("Monitoring on osimertinib: FBC, LFTs, creatinine, and ECG for QTc at baseline and periodically",
+    "condition_or_lab", "high", "Jun 15", "sess_5")
 
 # --- Episodes: one open with gaps, one the oncologist has taken over ------
 state["episodes"] = [
@@ -128,16 +128,17 @@ state["episodes"] = [
 # --- Commitments: one dated, one deliberately unparseable ----------------
 state["commitments"] = [
     {
-        "id": "cm_1", "label": "blood test before next cycle", "interval_text": "in four weeks",
+        "id": "cm_1", "label": "bloods before next cycle", "interval_text": "in four weeks",
         "expected_evidence": "lab_value", "transcript_quote": "bloods again in four weeks before we go on",
         "due_date": "2026-04-15", "scheduled_from": "2026-03-18", "status": "scheduled",
         "surfaced_count": 0, "session_date": "Mar 18", "created_at": iso("2026-03-18"),
     },
     {
-        "id": "cm_2", "label": "repeat CT scan", "interval_text": "after the summer holidays",
-        "expected_evidence": "visit", "transcript_quote": "we'll rescan you after the summer holidays",
-        "due_date": None, "scheduled_from": "2026-03-18", "status": "scheduled",
-        "surfaced_count": 0, "session_date": "Mar 18", "created_at": iso("2026-03-18"),
+        # "periodically" does not parse, and is left undated rather than guessed.
+        "id": "cm_2", "label": "FBC, LFTs, creatinine and ECG for QTc", "interval_text": "at baseline and periodically",
+        "expected_evidence": "lab_value", "transcript_quote": "we'll check bloods and an ECG at baseline and periodically",
+        "due_date": None, "scheduled_from": "2026-06-10", "status": "scheduled",
+        "surfaced_count": 0, "session_date": "Jun 15", "created_at": iso("2026-06-15"),
     },
 ]
 
