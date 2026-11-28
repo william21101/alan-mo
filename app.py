@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Literal
 
@@ -41,7 +42,14 @@ from agent import (
     toggle_memory_status,
 )
 
-app = FastAPI(title="Mo — Longitudinal Memory Sandbox")
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    # Always start fresh from seed_camille.py on every dev restart and prod deploy
+    reset_state()
+    yield
+
+
+app = FastAPI(title="Mo — Longitudinal Memory Sandbox", lifespan=_lifespan)
 
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
