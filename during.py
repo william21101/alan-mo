@@ -74,9 +74,12 @@ STOPWORDS = set(
 # Light FR/EN stems so "depuis plusieurs mois" matches "for about six months".
 SYNONYMS: dict[str, list[str]] = {
     "mois": ["month", "months", "mois"],
-    "month": ["mois", "months"],
+    "month": ["mois", "months", "duration"],
+    "months": ["mois", "month", "duration"],
     "duree": ["depuis", "since", "month", "mois", "weeks", "semaines", "lasted", "durée"],
+    "duration": ["months", "month", "weeks", "lasted", "since"],
     "fatigue": ["tired", "fatigu", "exhaust", "épuis"],
+    "exhausted": ["fatigu", "exhaust", "tired", "épuis"],
     "épuisée": ["fatigu", "épuis", "tired", "exhaust", "crevée"],
     "toux": ["cough", "toux", "touss"],
     "cough": ["toux", "cough"],
@@ -582,21 +585,130 @@ def route_question(visit: dict[str, Any], message: str, t: int = 0) -> dict[str,
                 "Je ne peux pas répondre à ça. Pose la question au médecin avant de partir, ou je l'ajoute à ton message de suivi."
             ],
         }
-    if re.search(r"(oubli|forget|forgot|rien oublié|manqu|miss|missed)", msg, re.IGNORECASE):
-        ans = answer_forgotten_check(visit)
-        return {"kind": "forgotten_check", "answer": ans}
-    m = re.search(r"(il|elle|le médecin|he|she|the doctor) (en )?(a|did|had|already) (parlé|talk|mention|cover)", msg, re.IGNORECASE)
-    if m:
+    # Spoken, so no buttons: everything below is recognised from what she says.
+    if LEFT_OFFICE_RE.search(msg):                                      # E21
+        visit["left_office"] = True
+        visit["awaiting"] = None
+        return {
+            "kind": "left_office",
+            "messages": [
+                "Got it. Anything you tell me now will go into your follow-up note for the doctor."
+                if en else
+                "D'accord. Ce que tu me dis maintenant ira dans ton message de suivi pour le médecin."
+            ],
+        }
+    awaiting = visit.get("awaiting")
+    if awaiting == "covered_item":                                      # answer to "which point?"
+        visit["awaiting"] = None
+        item = _match_open_item(visit, msg)
+        if item:
+            mark_covered_by_member(visit, item["id"])
+            return {
+                "kind": "covered",
+                "messages": [
+                    f"Noted: \"{item['text']}\" is marked as covered."
+                    if en else
+                    f"Noté : « {item['text']} » est marqué comme abordé."
+                ],
+            }
+        return {
+            "kind": "clarify",
+            "messages": [
+                "I couldn't find that item on your checklist. Nothing changed."
+                if en else
+                "Je n'ai pas retrouvé ce point dans ta liste. Rien n'a changé."
+            ],
+        }
+    if awaiting == "add_point":                                         # answer to "what did you forget?"
+        visit["awaiting"] = None
+        return _point_added(visit, msg)
+    if COVERED_RE.search(msg):                                          # E20: "he mentioned it" / "il en a parlé"
+        item = _match_open_item(visit, COVERED_RE.sub(" ", msg))
+        if item:
+            mark_covered_by_member(visit, item["id"])
+            return {
+                "kind": "covered",
+                "messages": [
+                    f"Noted: \"{item['text']}\" is marked as covered."
+                    if en else
+                    f"Noté : « {item['text']} » est marqué comme abordé."
+                ],
+            }
         open_items = [i for i in visit["checklist"] if i["status"] in ("open", "not_raised", "partial")]
         if open_items:
+            visit["awaiting"] = "covered_item"
+            names = ", ".join(f"\"{i['text']}\"" if en else f"« {i['text']} »" for i in open_items[:MAX_ITEMS_IN_ANSWER])
             return {
                 "kind": "clarify",
-                "messages": ["Which item are you referring to? Pick it from the list." if en else "De quel point parles-tu ? Choisis-le dans la liste."],
-                "choices": [_public(i) for i in open_items[:MAX_ITEMS_IN_ANSWER]],
+                "messages": [
+                    f"Which item are you referring to? {names}?"
+                    if en else
+                    f"De quel point parles-tu ? {names} ?"
+                ],
             }
+        return {
+            "kind": "clarify",
+            "messages": [
+                "All items on your checklist are already marked as covered."
+                if en else
+                "Tous les points de ta liste sont déjà marqués comme abordés."
+            ],
+        }
+    is_question = msg.rstrip().endswith("?") or re.search(r"\b(est-ce que|ai-je|did i|have i|do i)\b", msg, re.IGNORECASE)
+    if VAGUE_FORGOT_RE.search(msg) and not is_question:                 # E22: one clarifying question
+        visit["awaiting"] = "add_point"
+        return {
+            "kind": "clarify",
+            "messages": [
+                "What did you forget? Tell me and I'll keep it for you."
+                if en else
+                "Qu'est-ce que tu as oublié ? Dis-le-moi, je le garde pour toi."
+            ],
+        }
+    if FORGOT_CHECK_RE.search(msg):                                     # "did I forget anything?"
+        return {"kind": "forgotten_check", "answer": answer_forgotten_check(visit)}
     if len(msg.split()) <= 2:                                           # E22
-        return {"kind": "clarify", "messages": ["Could you clarify what you'd like me to check?" if en else "Tu peux préciser ce que tu veux vérifier ?"], "choices": []}
-    # Anything else she types is a point she wants to add (E19).
+        return {
+            "kind": "clarify",
+            "messages": [
+                "Could you clarify what you'd like me to check?"
+                if en else
+                "Tu peux préciser ce que tu veux vérifier ?"
+            ],
+        }
+    return _point_added(visit, msg)                                     # E19: anything else is a point to add
+
+
+LEFT_OFFICE_RE = re.compile(
+    r"(j'ai quitté|j’ai quitté|je suis sortie?|je suis partie?|je suis dehors|plus dans le cabinet|"
+    r"i left|i'?ve left|left the office|out of the office)",
+    re.IGNORECASE,
+)
+COVERED_RE = re.compile(
+    r"\b(il|elle|le médecin|la médecin|le docteur|he|she|they|the doctor) (en )?(a |m'a |did |has |already )?(déjà |already )?"
+    r"(parlé|abordé|demandé|répondu|talked|mentioned|asked|covered)\w*( de| du| des| d'| about)?",
+    re.IGNORECASE,
+)
+VAGUE_FORGOT_RE = re.compile(
+    r"\bj'?\s?ai oublié (un truc|quelque chose|un point|de dire)|i forgot (something|a thing|a point|to)",
+    re.IGNORECASE,
+)
+FORGOT_CHECK_RE = re.compile(r"(oubli|forget|forgot|manqu|miss|missed)", re.IGNORECASE)
+
+
+def _match_open_item(visit: dict[str, Any], text: str) -> dict[str, Any] | None:
+    best, best_hits = None, 0
+    for item in visit["checklist"]:
+        if item["status"] not in ("open", "not_raised", "partial"):
+            continue
+        hits = _hits(_item_keywords(item), text)
+        if hits > best_hits:
+            best, best_hits = item, hits
+    return best
+
+
+def _point_added(visit: dict[str, Any], msg: str) -> dict[str, Any]:
+    en = _is_en(visit)
     res = add_member_point(visit, msg)
     if visit.get("left_office"):
         text = "Noted. Since you've left the office, I've added this to your follow-up note for the doctor." if en else "C'est noté. Tu as quitté le cabinet : je l'ajoute à ton message de suivi pour le médecin."

@@ -183,3 +183,47 @@ def test_step7_left_office_routes_points_to_followup():
     r = during.route_question(v, "demander pour le sport en salle")
     assert "quitté le cabinet" in r["messages"][0]
     assert during.answer_forgotten_check(v)["can_still_say"] is False
+
+
+def test_step7_is_fully_spoken_no_buttons():
+    v = new_visit()
+    during.match_span(v, LONG, 30)
+    during.finish_listening(v)
+    # vague -> one clarifying question, the spoken answer becomes a point
+    assert during.route_question(v, "J'ai oublié un truc")["kind"] == "clarify"
+    assert during.route_question(v, "demander un arrêt de travail")["kind"] == "point_added"
+    # "il en a parlé" naming the point -> covered directly
+    r = during.route_question(v, "Il en a parlé, de la fatigue")
+    assert r["kind"] == "covered" and item(v, "épuisée")["status"] == "covered_by_member"
+    # without naming it -> Mo asks which one, she answers orally
+    assert during.route_question(v, "Le médecin en a parlé")["kind"] == "clarify"
+    r = during.route_question(v, "la durée, depuis des mois")
+    assert r["kind"] == "covered" and item(v, "plusieurs mois")["status"] == "covered_by_member"
+    # leaving the office is said, not tapped
+    assert during.route_question(v, "Je suis sortie du cabinet")["kind"] == "left_office" and v["left_office"]
+    assert during.route_question(v, "Est-ce que j'ai oublié quelque chose ?")["kind"] == "forgotten_check"
+
+
+def test_step7_is_fully_spoken_no_buttons_en():
+    v = during.begin(use_demo_brief=True, end_in_seconds=90, lang="en-US")
+    during.give_consent(v, True, True)
+    during.press_start(v)
+    during.match_span(v, "The doctor asks where it hurts and I explain it bothers me when bending down to pick something up from the floor.", 30)
+    during.finish_listening(v)
+    # vague -> one clarifying question in English, the spoken answer becomes a point
+    r = during.route_question(v, "I forgot something")
+    assert r["kind"] == "clarify" and "What did you forget?" in r["messages"][0]
+    r = during.route_question(v, "ask for a sick note")
+    assert r["kind"] == "point_added" and "Noted." in r["messages"][0]
+    # "the doctor mentioned" naming the point -> covered directly
+    r = during.route_question(v, "The doctor already talked about the fatigue")
+    assert r["kind"] == "covered" and item(v, "exhausted")["status"] == "covered_by_member"
+    # without naming it -> Mo asks which one in English, she answers orally
+    r = during.route_question(v, "The doctor mentioned it")
+    assert r["kind"] == "clarify" and "Which item are you referring to?" in r["messages"][0]
+    r = during.route_question(v, "the duration, for several months")
+    assert r["kind"] == "covered" and item(v, "several months")["status"] == "covered_by_member"
+    # leaving the office is said in English, not tapped
+    r = during.route_question(v, "I've left the office")
+    assert r["kind"] == "left_office" and v["left_office"] and "follow-up note" in r["messages"][0]
+    assert during.route_question(v, "Did I forget anything?")["kind"] == "forgotten_check"
