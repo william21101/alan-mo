@@ -17,7 +17,11 @@ from agent import (
     summarize_doctor_visit,
     toggle_memory_status,
     build_followup_payloads,
+    confirm_visit_ended,
+    delete_my_copy,
     draft_followup_emails,
+    followup_send_status,
+    mark_followup_opened,
     due_commitments,
     resolve_confirmation,
 )
@@ -162,6 +166,42 @@ def api_draft_followups(visit_id: str, req: DraftRequest):
         raise HTTPException(status_code=404, detail="Visit not found")
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
+
+
+class EndVisitRequest(BaseModel):
+    source: Literal["member_button", "end_modal", "after_picker"] = "member_button"
+
+
+class OpenedRequest(BaseModel):
+    which: Literal["patient", "doctor"]
+
+
+@app.post("/api/visits/{visit_id}/end")
+def api_confirm_visit_ended(visit_id: str, req: EndVisitRequest):
+    """Camille's only gesture after the visit. Gate A1 depends on it."""
+    try:
+        return {"state": confirm_visit_ended(visit_id, req.source)}
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Visit not found")
+
+
+@app.post("/api/visits/{visit_id}/followups/opened")
+def api_followup_opened(visit_id: str, req: OpenedRequest):
+    try:
+        return {"state": mark_followup_opened(visit_id, req.which)}
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Visit not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/visits/{visit_id}/delete-my-copy")
+def api_delete_my_copy(visit_id: str):
+    """Erase her copy and state what is already outside Alan's reach."""
+    try:
+        return delete_my_copy(visit_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Visit not found")
 
 
 @app.get("/api/commitments/due")

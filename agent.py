@@ -702,6 +702,87 @@ def resolve_confirmation(item_id: str, action: str, corrected_text: str = "") ->
     return state
 
 
+def confirm_visit_ended(visit_id: str, source: str = "member_button") -> dict[str, Any]:
+    """Camille's only gesture after a visit: saying it is over.
+
+    Nothing may be sent before this (rule A1). The summary is still prepared;
+    only the send is held.
+    """
+    state = load_state()
+    visit = next((v for v in state.get("visits", []) if v["id"] == visit_id), None)
+    if visit is None:
+        raise KeyError(visit_id)
+    visit["ended_at"] = _now_iso()
+    visit["ended_source"] = source
+    save_state(state)
+    return state
+
+
+def followup_send_status(visit: dict[str, Any]) -> dict[str, Any]:
+    """Gate A1. The server cannot stop a mailto:, so it withholds the send
+    affordance and says why, rather than pretending to block an email client."""
+    if not visit.get("ended_at"):
+        return {
+            "status": "blocked",
+            "blocked_reason": "The end of the appointment has not been confirmed yet.",
+        }
+    return {"status": "allowed", "blocked_reason": None}
+
+
+def mark_followup_opened(visit_id: str, which: str) -> dict[str, Any]:
+    """Record that a draft was opened in a mail client.
+
+    Deliberately named 'opened', not 'sent': the app hands the draft to an
+    external client and never learns whether it left. delete_my_copy reports
+    this honestly rather than claiming delivery.
+    """
+    state = load_state()
+    visit = next((v for v in state.get("visits", []) if v["id"] == visit_id), None)
+    if visit is None:
+        raise KeyError(visit_id)
+    if which not in ("patient", "doctor"):
+        raise ValueError(f"Unknown draft: {which}")
+    visit.setdefault("followup_opened", {})[which] = _now_iso()
+    save_state(state)
+    return state
+
+
+def delete_my_copy(visit_id: str) -> dict[str, Any]:
+    """Erase her copy, and state plainly what is already outside Alan's reach.
+
+    Rule A10. Deleting her record cannot unsend a message she handed to her own
+    mail client, and saying so is the point.
+    """
+    state = load_state()
+    visit = next((v for v in state.get("visits", []) if v["id"] == visit_id), None)
+    if visit is None:
+        raise KeyError(visit_id)
+
+    opened = visit.get("followup_opened", {})
+    still_with_doctor = []
+    if opened.get("doctor"):
+        still_with_doctor.append(
+            f"The note for your doctor was opened in your mail app on {opened['doctor'][:10]}. "
+            "If you sent it, your doctor has it and deleting here cannot take it back."
+        )
+
+    state.setdefault("deleted_visits", []).append({
+        "id": visit["id"],
+        "date_display": visit.get("date_display", ""),
+        "doctor_name": visit.get("doctor_name", ""),
+        "deleted_at": _now_iso(),
+        "still_with_doctor": still_with_doctor,
+    })
+    state["visits"] = [v for v in state["visits"] if v["id"] != visit_id]
+    # Anything this visit was holding for confirmation goes with it.
+    ids = set(visit.get("pending_confirmation_ids", []))
+    state["pending_confirmations"] = [
+        p for p in state.get("pending_confirmations", []) if p["id"] not in ids
+    ]
+    save_state(state)
+    return {"deleted": True, "still_with_doctor": still_with_doctor, "state": state}
+
+
 def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dict[str, Any]:
     """Rule-selected content for the two notes. The model only phrases these.
 
@@ -729,6 +810,14 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
             if key not in (ep.get("slots") or {}):
                 open_questions.append({"episode": ep["label"], "slot": key, "question": question})
 
+    # Rules A3 and A6. An unconfirmed fact of a gated kind is "to verify" in
+    # BOTH versions, never in the decided plan, and the doctor's copy carries
+    # the verbatim quote so the clinician can settle it.
+    to_verify = [
+        {"kind": p["kind"], "heard_as": p["proposed_text"], "quote": p["transcript_quote"]}
+        for p in unresolved
+    ]
+
     return {
         "patient": {
             "visit_title": visit.get("title", ""),
@@ -737,10 +826,11 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
                 {"label": c["label"], "due_date": c["due_date"], "as_spoken": c["interval_text"]}
                 for c in commitments
             ],
-            "still_unconfirmed": [p["proposed_text"] for p in unresolved],
+            "to_verify_with_your_doctor": to_verify,
         },
         "doctor": {
             "visit_title": visit.get("title", ""),
+            "to_verify": to_verify,
             "misheard_and_corrected": [
                 {"heard": p.get("original_text", ""), "member_says": p["final_text"]} for p in corrected
             ],
@@ -763,8 +853,8 @@ HARD RULES
 - Write in the language of the payload content.
 
 THE TWO EMAILS ARE DIFFERENT DOCUMENTS
-- patient: what was decided, what to do, by when. Anything still unconfirmed is flagged as needing their check, not stated as fact.
-- doctor: NOT a copy. Only what the doctor does not already know: what the transcription got wrong and the patient corrected, and the history questions the visit did not answer. A doctor does not need their own plan read back.
+- patient: what was decided, what to do, by when. Anything under to_verify_with_your_doctor is written as still to be checked with the doctor, never as part of the decided plan and never as an instruction to follow.
+- doctor: NOT a copy of the plan. List every to_verify item with the verbatim quote so it can be settled, then the corrections and the unanswered history questions. Only what the doctor does not already know: what the transcription got wrong and the patient corrected, and the history questions the visit did not answer. A doctor does not need their own plan read back.
 
 Return ONLY valid JSON, no code fence:
 {"patient": {"subject": "...", "body": "..."}, "doctor": {"subject": "...", "body": "..."}}
@@ -812,7 +902,10 @@ def draft_followup_emails(visit_id: str, model: str = "claude-sonnet") -> dict[s
     visit["followup_drafts"] = drafts
     visit["followup_payload"] = payload
     save_state(state)
-    return {"drafts": drafts, "payload": payload, "state": state}
+    # Drafting is always allowed; the SEND is gated on the end of the visit
+    # being confirmed (A1). The summary gets prepared either way.
+    return {"drafts": drafts, "payload": payload,
+            "send": followup_send_status(visit), "state": state}
 
 
 def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str] | None:
