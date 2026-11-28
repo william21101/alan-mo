@@ -856,6 +856,10 @@
 
                 <!-- Optional compact collapsible Before summary if sent -->
                 <div id="visit-carry-along" class="hidden"></div>
+
+                <!-- Live Checklist Strip & Single Signal (shown when coming from Guided Checklist) -->
+                <div id="visit-checklist-bar" class="hidden"></div>
+                <div id="visit-signal-banner" class="hidden"></div>
               </div>
 
               <!-- Spacious Minimalist Live Transcript Canvas -->
@@ -1016,6 +1020,11 @@ let isTalkingToMo = false;
 let moPromptBuffer = "";
 let isMoChimingIn = false;
 const visitMoAbortControllers = new Map();
+let activeDuringVisit = null;
+let visitChecklistExpanded = false;
+let visitSignalDismissed = false;
+let visitDemoTimer = null;
+let visitDemoIdx = 0;
 let currentModel = "claude-sonnet";
 let mainTab = "onboarding";
 let memSubTab = "active";
@@ -1950,6 +1959,159 @@ function addVisitEntry(rawText) {
     });
   }
   renderVisitTranscript();
+  feedDuringSpan(clean, 0.9);
+}
+
+function stopVisitDemoPlayback() {
+  if (visitDemoTimer) {
+    clearInterval(visitDemoTimer);
+    visitDemoTimer = null;
+  }
+}
+
+function startVisitDemoPlayback() {
+  stopVisitDemoPlayback();
+  visitDemoIdx = 0;
+  visitHasListened = true;
+  isListening = true;
+  startVisitTimer();
+  updateVisitSheetUI();
+  updateDynamicIslandAndOrb();
+  renderVisitTranscript();
+
+  const pushNext = () => {
+    if (!visitDemoTimer) return;
+    if (visitDemoIdx >= DZ_DEMO_SCRIPT.length) {
+      stopVisitDemoPlayback();
+      return;
+    }
+    const line = DZ_DEMO_SCRIPT[visitDemoIdx++];
+    if (!isTalkingToMo) {
+      visitEntries.push({ id: `ve_${visitEntrySeq++}`, kind: "speech", text: line.text });
+      renderVisitTranscript();
+      feedDuringSpan(line.text, line.confidence ?? 0.9);
+    }
+  };
+  setTimeout(pushNext, 700);
+  visitDemoTimer = setInterval(pushNext, 3200);
+}
+
+async function feedDuringSpan(text, confidence = 0.9) {
+  if (!activeDuringVisit || !["LISTEN", "END_CHECK"].includes(activeDuringVisit.state)) return;
+  try {
+    const r = await dzApi("/span", {
+      span: text,
+      t: Math.max(visitRecordingSeconds, (activeDuringVisit.elapsed || 0) + 1),
+      confidence,
+    });
+    activeDuringVisit = r.visit;
+    if (r.signal && r.signal.status === "shown") {
+      visitSignalDismissed = false;
+    }
+    syncVisitChecklistUI();
+  } catch (_) {}
+}
+
+async function markVisitChecklistCovered(itemId) {
+  if (!activeDuringVisit) return;
+  try {
+    const r = await dzApi("/covered-by-member/" + itemId, {});
+    activeDuringVisit = r.visit;
+    visitSignalDismissed = true;
+    syncVisitChecklistUI();
+  } catch (_) {}
+}
+
+function toggleVisitChecklistExpanded() {
+  visitChecklistExpanded = !visitChecklistExpanded;
+  syncVisitChecklistUI();
+}
+
+function dismissVisitSignal() {
+  visitSignalDismissed = true;
+  syncVisitChecklistUI();
+}
+
+async function openChecklistRecapFromVisit() {
+  stopMic();
+  stopVisitDemoPlayback();
+  if (!activeDuringVisit) return;
+  try {
+    await dzApi("/tick", { t: visitRecordingSeconds, pressed_terminer: true });
+    activeDuringVisit = (await dzApi("/finish", {})).visit;
+  } catch (_) {}
+  const sheet = document.getElementById("visit-sheet");
+  if (sheet) { sheet.classList.add("hidden"); sheet.classList.remove("flex"); }
+  dzInit();
+  dz.visit = activeDuringVisit;
+  dz.appt = activeDuringVisit.appointment || DZ_APPOINTMENTS[0];
+  dz.screen = "recap";
+  dzRender();
+}
+
+function syncVisitChecklistUI() {
+  const bar = document.getElementById("visit-checklist-bar");
+  const sigEl = document.getElementById("visit-signal-banner");
+  if (!bar || !sigEl) return;
+
+  const v = activeDuringVisit;
+  if (!v || !(v.checklist || []).length) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    sigEl.classList.add("hidden");
+    sigEl.innerHTML = "";
+    return;
+  }
+
+  const total = v.checklist.length;
+  const coveredCount = v.checklist.filter(i => i.status === "covered" || i.status === "covered_by_member").length;
+  const itemsHTML = visitChecklistExpanded ? `
+    <div class="mt-2 pt-2 border-t border-[#E6EBF7] space-y-1.5 max-h-36 overflow-y-auto no-scrollbar">
+      ${v.checklist.map(i => {
+        const done = i.status === "covered" || i.status === "covered_by_member";
+        const partial = i.status === "partial";
+        return `
+          <div class="flex items-start justify-between gap-2 text-[11.5px]">
+            <div class="flex items-start gap-1.5 min-w-0">
+              <span class="mt-0.5 shrink-0 ${done ? "text-[#2F9E74]" : partial ? "text-[#5B5BE6]" : "text-[#C0C6DF]"}">${done ? "✓" : "○"}</span>
+              <span class="${done ? "line-through text-[#8A8FB0]" : "text-[#1F2340]"} leading-snug">${esc(i.text)}</span>
+            </div>
+            ${!done ? `<button type="button" onclick="markVisitChecklistCovered('${i.id}')" class="text-[10.5px] font-semibold text-[#5B5BE6] hover:underline shrink-0">Asked</button>` : `<span class="text-[10px] text-[#2F9E74] font-semibold shrink-0">Done</span>`}
+          </div>`;
+      }).join("")}
+    </div>` : "";
+
+  bar.classList.remove("hidden");
+  bar.innerHTML = `
+    <div class="alan-card px-3.5 py-2">
+      <div class="flex items-center justify-between gap-2 text-[11.5px]">
+        <button type="button" onclick="toggleVisitChecklistExpanded()" class="flex items-center gap-1.5 font-semibold text-[#1F2340] hover:text-[#5B5BE6] transition">
+          <span class="w-1.5 h-1.5 rounded-full ${coveredCount === total ? "bg-[#2F9E74]" : "bg-[#5B5BE6]"}"></span>
+          <span>Checklist · ${coveredCount}/${total} covered</span>
+          <span class="text-[#8A8FB0] text-[10px]">${visitChecklistExpanded ? "▴" : "▾"}</span>
+        </button>
+        <button type="button" onclick="openChecklistRecapFromVisit()" class="text-[11px] font-semibold text-[#5B5BE6] hover:underline shrink-0">
+          Recap →
+        </button>
+      </div>
+      ${itemsHTML}
+    </div>`;
+
+  const sig = (v.signals || [])[0];
+  if (sig && !visitSignalDismissed) {
+    sigEl.classList.remove("hidden");
+    sigEl.innerHTML = `
+      <div class="alan-card-alert px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12px]">
+        <span class="font-medium text-[#1F2340] leading-snug">${esc(sig.text)}</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="markVisitChecklistCovered('${sig.item_id}')" class="text-[11px] font-semibold text-[#5B5BE6] hover:underline">Asked</button>
+          <button type="button" onclick="dismissVisitSignal()" class="text-[11px] text-[#8A8FB0] hover:text-[#1F2340]">✕</button>
+        </div>
+      </div>`;
+  } else {
+    sigEl.classList.add("hidden");
+    sigEl.innerHTML = "";
+  }
 }
 
 async function invokeMoChimeIn(promptText) {
@@ -2040,6 +2202,7 @@ function abortAllMoChimeIns() {
 
 function loadSampleVisitTranscript() {
   abortAllMoChimeIns();
+  stopVisitDemoPlayback();
   visitEntries = [];
   visitInterimText = "";
   const lines = SAMPLE_VISIT_TRANSCRIPT.split("\n")
@@ -2047,17 +2210,19 @@ function loadSampleVisitTranscript() {
     .filter(Boolean);
   for (const text of lines) {
     visitEntries.push({ id: `ve_${visitEntrySeq++}`, kind: "speech", text });
+    feedDuringSpan(text, 0.9);
   }
   renderVisitTranscript();
 }
 
-function openVisitSheet() {
+function openVisitSheet(opts = {}) {
   stopChatMic(false);
   const meta = getActiveVisitMeta();
+  const appt = activeDuringVisit && activeDuringVisit.appointment;
   const docEl = document.getElementById("visit-doctor-banner");
-  if (docEl) docEl.textContent = meta.doctor;
+  if (docEl) docEl.textContent = (appt && appt.doctor) || meta.doctor;
   const dateEl = document.getElementById("visit-date-banner");
-  if (dateEl) dateEl.textContent = `${meta.specialty} · ${meta.dateDisplay}`;
+  if (dateEl) dateEl.textContent = `${(appt && appt.specialty) || meta.specialty} · ${(appt && appt.date ? formatVisitDateShort(appt.date) : meta.dateDisplay)}`;
 
   const latestSent = (getBefore().sent_briefs || [])[0];
   const carryEl = document.getElementById("visit-carry-along");
@@ -2079,13 +2244,19 @@ function openVisitSheet() {
   sheet.classList.remove("hidden");
   sheet.classList.add("flex");
   updateVisitLangHints();
-  if (!isListening) startMic();
+  syncVisitChecklistUI();
+  if (opts.demoMode) {
+    startVisitDemoPlayback();
+  } else if (!isListening) {
+    startMic();
+  }
   updateVisitSheetUI();
   renderVisitTranscript();
 }
 function closeVisitSheet() {
   isTalkingToMo = false;
   moPromptBuffer = "";
+  stopVisitDemoPlayback();
   stopMic();
   abortAllMoChimeIns();
   updateTalkToMoUI();
@@ -2100,7 +2271,10 @@ function toggleSpeechLang() {
   renderVisitTranscript();
   if (isListening) { stopMic(); startMic(); }
 }
-function toggleMic() { if (isListening) stopMic(); else startMic(); }
+function toggleMic() {
+  if (isListening) { stopVisitDemoPlayback(); stopMic(); }
+  else startMic();
+}
 function setVisitNotice(msg) {
   const el = document.getElementById("live-interim");
   if (!el) return;
@@ -2193,11 +2367,13 @@ function updateVisitSheetUI() {
   }
 }
 async function submitDoctorVisit() {
+  stopVisitDemoPlayback();
   stopMic();
   abortAllMoChimeIns();
   const transcript = serializeVisitTranscript();
   if (transcript.length < 10) { alert("Record or enter a conversation first (or tap 'Sample')."); return; }
   const meta = getActiveVisitMeta();
+  const appt = activeDuringVisit && activeDuringVisit.appointment;
   const saveBtn = document.getElementById("visit-save-btn");
   const visitOrb = document.getElementById("mo-visit-orb");
   saveBtn.disabled = true;
@@ -2206,14 +2382,17 @@ async function submitDoctorVisit() {
   isBusy = true;
   updateDynamicIslandAndOrb();
   try {
+    if (activeDuringVisit && ["LISTEN", "END_CHECK", "PAUSED"].includes(activeDuringVisit.state)) {
+      try { await dzApi("/finish", {}); } catch (_) {}
+    }
     const res = await fetch("/api/visits/summarize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         transcript,
-        appointment_date: meta.date,
-        doctor_name: meta.doctor,
-        specialty: meta.specialty,
+        appointment_date: (appt && appt.date) || meta.date,
+        doctor_name: (appt && appt.doctor) || meta.doctor,
+        specialty: (appt && appt.specialty) || meta.specialty,
         model: currentModel,
       }),
     });
@@ -2224,6 +2403,10 @@ async function submitDoctorVisit() {
     visitInterimText = "";
     visitHasListened = false;
     visitRecordingSeconds = 0;
+    activeDuringVisit = null;
+    visitChecklistExpanded = false;
+    visitSignalDismissed = false;
+    syncVisitChecklistUI();
     closeVisitSheet();
     setMainTab("timeline");
   } catch (err) {
@@ -3460,11 +3643,21 @@ async function dzRefused() {
 async function dzStartListening() {
   dzSafe(async () => {
     await dzApi("/consent", { doctor: true, member: true, mic_available: true });
-    dz.visit = (await dzApi("/listen/start", {})).visit;   // D1: the server refuses without consent
-    dz.screen = "listen"; dz.t = 0; dz.demoIdx = 0; dz.tab = "list";
-    dz.timer = setInterval(dzTick, 1000);
-    if (dz.micMode === "speech") dzStartSpeech(); else dz.notice = "Demo transcript running.";
-    updateDynamicIslandAndOrb(); dzRender();
+    const started = (await dzApi("/listen/start", {})).visit;   // D1: the server refuses without consent
+    const useDemo = dz.micMode === "demo";
+    const chosenLang = dz.lang || "en-US";
+    // Hand off seamlessly into the minimalist Doctor's Visit live transcript sheet with checklist attached
+    activeDuringVisit = started;
+    visitChecklistExpanded = true;
+    visitSignalDismissed = false;
+    visitEntries = [];
+    visitInterimText = "";
+    visitRecordingSeconds = 0;
+    speechLang = chosenLang;
+    const langBtn = document.getElementById("lang-btn");
+    if (langBtn) langBtn.textContent = speechLang === "fr-FR" ? "FR" : "EN";
+    dzExit();
+    openVisitSheet({ fromChecklist: true, demoMode: useDemo });
   });
 }
 function dzTab(t) { dz.tab = t; dzRender(); }
