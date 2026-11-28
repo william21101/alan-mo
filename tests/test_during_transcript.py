@@ -107,6 +107,58 @@ class DuringTranscriptTests(unittest.TestCase):
         self.assertIn("Mo (from memory):", agent.VISIT_SYSTEM_PROMPT)
         self.assertIn("Never attribute them to the doctor", agent.VISIT_SYSTEM_PROMPT)
 
+    def test_conclude_visit_saves_summary_and_transcript_to_memory(self):
+        transcript = (
+            "When did the back pain start? Around July on the lower right side. "
+            "Let's order a full blood panel and chest X-ray this week and follow up in two weeks."
+        )
+        fake = FakeAnthropicClient([
+            _fake_response(
+                [
+                    SimpleNamespace(
+                        type="tool_use",
+                        id="tu_v1",
+                        name="record_visit_summary",
+                        input={
+                            "title": "Oncology consult: lower right back pain",
+                            "summary": "Reviewed back pain starting in July and ordered a blood panel and chest X-ray.",
+                            "key_findings": ["Lower right back pain since July"],
+                            "plan_and_medications": ["Full blood panel and chest X-ray ordered"],
+                            "follow_ups": ["Follow-up visit in two weeks"],
+                        },
+                    )
+                ],
+                stop_reason="tool_use",
+            ),
+            _fake_response(
+                [_text_block("Saved your appointment summary and transcript to your history.")],
+                stop_reason="end_turn",
+            ),
+        ])
+        with patch.object(agent, "_get_client", return_value=fake):
+            out = agent.summarize_doctor_visit(
+                transcript=transcript,
+                appointment_date="2027-01-13",
+                doctor_name="Dr. Lucas Picard",
+                specialty="Oncologist",
+            )
+
+        visit = out["visit"]
+        state = out["state"]
+        self.assertIn("memory_id", visit)
+        visit_mem = next((m for m in state["memories"] if m["id"] == visit["memory_id"]), None)
+        self.assertIsNotNone(visit_mem)
+        self.assertEqual(visit_mem["category"], "doctor_visit")
+        self.assertEqual(visit_mem["visit_id"], visit["id"])
+        self.assertEqual(visit_mem["visit_title"], "Oncology consult: lower right back pain")
+        self.assertIn("ordered a blood panel", visit_mem["visit_summary"])
+        self.assertEqual(visit_mem["transcript"], transcript)
+
+        # Deleting the user's copy of the visit also erases the linked transcript memory
+        deleted = agent.delete_my_copy(visit["id"])
+        remaining_ids = [m["id"] for m in deleted["state"]["memories"]]
+        self.assertNotIn(visit["memory_id"], remaining_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

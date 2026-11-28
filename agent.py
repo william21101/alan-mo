@@ -734,6 +734,7 @@ def delete_visit(visit_id: str) -> dict[str, Any]:
     state["visits"] = [v for v in state["visits"] if v["id"] != visit_id]
     if len(state["visits"]) == before:
         raise KeyError(f"Visit {visit_id} not found")
+    state["memories"] = [m for m in state.get("memories", []) if m.get("visit_id") != visit_id]
     save_state(state)
     return state
 
@@ -1631,6 +1632,7 @@ def delete_my_copy(visit_id: str) -> dict[str, Any]:
         "still_with_doctor": still_with_doctor,
     })
     state["visits"] = [v for v in state["visits"] if v["id"] != visit_id]
+    state["memories"] = [m for m in state.get("memories", []) if m.get("visit_id") != visit_id]
     ids = set(visit.get("pending_confirmation_ids", []))
     state["pending_confirmations"] = [
         p for p in state.get("pending_confirmations", []) if p["id"] not in ids
@@ -2551,8 +2553,39 @@ def summarize_doctor_visit(
 
     visit_id = f"visit_{state['next_visit_num']}"
     state["next_visit_num"] += 1
+
+    # Always save a durable visit memory (summary + full transcript) into the user's longitudinal memory
+    visit_mem_id = f"mem_{state['next_memory_num']}"
+    state["next_memory_num"] += 1
+    mem_ts = _now_iso()
+    visit_memory = {
+        "id": visit_mem_id,
+        "fact": f"{recorded_summary['title']} ({clean_doctor}) — {recorded_summary['summary']}",
+        "category": "doctor_visit",
+        "salience": "high",
+        "is_temporary": False,
+        "status": "active",
+        "noted_date": date_display,
+        "source_session": session["id"],
+        "visit_id": visit_id,
+        "doctor_name": clean_doctor,
+        "specialty": clean_specialty,
+        "visit_title": recorded_summary["title"],
+        "visit_summary": recorded_summary["summary"],
+        "key_findings": recorded_summary.get("key_findings", []),
+        "plan_and_medications": recorded_summary.get("plan_and_medications", []),
+        "follow_ups": recorded_summary.get("follow_ups", []),
+        "transcript": transcript.strip(),
+        "created_at": mem_ts,
+        "last_updated_at": mem_ts,
+        "history": [],
+    }
+    state["memories"].insert(0, visit_memory)
+    saved_ids.append(visit_mem_id)
+
     visit_record = {
         "id": visit_id,
+        "memory_id": visit_mem_id,
         "appointment_date": clean_date,
         "date_display": date_display,
         "doctor_name": clean_doctor,
@@ -2567,7 +2600,7 @@ def summarize_doctor_visit(
         "updated_memory_ids": updated_ids,
         "skipped_count": len(skipped_items),
         "session_id": session["id"],
-        "created_at": _now_iso(),
+        "created_at": mem_ts,
     }
 
     # --- Post-visit rules. Nothing below consults the model. ---
