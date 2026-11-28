@@ -43,7 +43,31 @@ Core principles:
    - Never sharpen a vague description into a precise one. "It hurts in my belly" is "abdominal pain, site not specified by the member", never "epigastric pain". The same holds for laterality, onset, frequency and severity.
    - Whatever a doctor would want and the member never gave, list in `not_specified` instead of inferring it. Naming the gap is more useful to the doctor than filling it.
    - Keep the member's own negatives ("no fever"): they are informative.
+6. Asking the next question (`record_episode_slots`):
+   - When the member describes a new or ongoing physical complaint, call `record_episode_slots` with a short episode label and every history slot they just filled, quoting their own words. Call it again on later turns as they fill more.
+   - You do NOT choose what to ask next. A fixed clinical ordering does. If the system prompt below carries a "Next question" line, ask that question, in your own warm wording, and ask nothing else that turn.
+   - Ask at most one such question per turn, and never a question whose purpose is narrowing a diagnosis.
+   - If no "Next question" line is present, every slot that matters is filled or the member has nothing open. Do not invent a question to fill the silence.
+   - If the member does not know or would rather not say, record the slot as filled with their non-answer and move on. It becomes a `not_specified` line in the brief, which is more useful to a doctor than a guess.
 """
+
+# Ordered history slots. The NEXT question is the first applicable slot not yet
+# filled — chosen by this table, never by the model. Order is clinical: onset and
+# time course separate acute from chronic and change routing more than anything
+# else; site is needed for any referral; functional severity drives how soon an
+# appointment is needed; the rest refine. `prior` sits last because longitudinal
+# memory often answers it without asking.
+EPISODE_SLOTS: list[tuple[str, str]] = [
+    ("onset", "When did it start, and did it come on suddenly or gradually?"),
+    ("time_course", "Is it there all the time, or does it come and go?"),
+    ("site", "Where exactly do you feel it?"),
+    ("severity", "How much is it getting in the way of your normal day?"),
+    ("modifiers", "Is there anything that makes it better or worse?"),
+    ("character", "How would you describe what it actually feels like?"),
+    ("associated", "Have you noticed anything else happening alongside it?"),
+    ("prior", "Have you had anything like this before?"),
+]
+SLOT_KEYS = [k for k, _ in EPISODE_SLOTS]
 
 # ============================================================================
 # 4 Core Longitudinal Memory & Judgment Tools
@@ -137,6 +161,43 @@ TOOLS: list[dict[str, Any]] = [
                 },
             },
             "required": ["snippet", "reason"],
+        },
+    },
+    {
+        "name": "record_episode_slots",
+        "description": (
+            "Record which history slots the member has just filled for a physical complaint. Does not choose the "
+            "next question: a fixed clinical ordering does that. Call this whenever the member describes or adds "
+            "detail to a complaint."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "episode_label": {
+                    "type": "string",
+                    "description": "Short stable label for the complaint, e.g. 'dizziness' or 'left knee pain'. Reuse the same label as it continues.",
+                },
+                "filled_slots": {
+                    "type": "array",
+                    "description": "Only slots the member actually addressed this turn, including non-answers such as 'does not know'.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "slot": {
+                                "type": "string",
+                                "enum": SLOT_KEYS,
+                                "description": "Which history slot they filled.",
+                            },
+                            "member_said": {
+                                "type": "string",
+                                "description": "Their own words, verbatim and in the language they used.",
+                            },
+                        },
+                        "required": ["slot", "member_said"],
+                    },
+                },
+            },
+            "required": ["episode_label", "filled_slots"],
         },
     },
     {
@@ -277,6 +338,7 @@ def _default_state() -> dict[str, Any]:
         "memories": [],
         "visits": [],
         "skipped_memories": [],
+        "episodes": [],
         "escalations": [],
         "traces": [],
         "totals": {
@@ -294,6 +356,7 @@ def load_state() -> dict[str, Any]:
             if "sessions" in data and "active_session_id" in data:
                 data.setdefault("visits", [])
                 data.setdefault("next_visit_num", len(data["visits"]) + 1)
+                data.setdefault("episodes", [])
                 return data
         except Exception:
             pass
@@ -386,6 +449,22 @@ def _get_client() -> Anthropic:
     return Anthropic(api_key=api_key, base_url=base_url)
 
 
+def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str] | None:
+    """First unfilled slot, in EPISODE_SLOTS order, for the most recently updated open episode.
+
+    Deterministic: the table decides what is asked next, not the model. Returns
+    (episode, slot_key, question) or None when every slot is filled.
+    """
+    open_episodes = [e for e in state.get("episodes", []) if e.get("status") == "open"]
+    if not open_episodes:
+        return None
+    episode = max(open_episodes, key=lambda e: e.get("updated_at") or e.get("created_at") or "")
+    for key, question in EPISODE_SLOTS:
+        if key not in episode.get("slots", {}):
+            return episode, key, question
+    return None
+
+
 def _build_system_prompt(state: dict[str, Any], session: dict[str, Any]) -> tuple[str, list[str]]:
     sections = [
         MO_SYSTEM_PROMPT.strip(),
@@ -430,6 +509,25 @@ def _build_system_prompt(state: dict[str, Any], session: dict[str, Any]) -> tupl
                 + (f" Plan: {plan_txt}" if plan_txt else "")
             )
         sections.append("## Medical History Timeline (Recorded Doctor Visits)\n" + "\n".join(v_lines))
+
+    open_episodes = [e for e in state.get("episodes", []) if e.get("status") == "open"]
+    if open_episodes:
+        e_lines = []
+        for e in open_episodes[:4]:
+            filled = ", ".join(f"{k}: {v['member_said']}" for k, v in e.get("slots", {}).items()) or "nothing yet"
+            missing = ", ".join(k for k in SLOT_KEYS if k not in e.get("slots", {})) or "none"
+            e_lines.append(f"- {e['label']} (opened {e['opened_session']}) | filled -> {filled} | still missing -> {missing}")
+        sections.append("## Open Complaints & History Slots\n" + "\n".join(e_lines))
+
+    nxt = _next_unfilled_slot(state)
+    if nxt:
+        episode, slot_key, question = nxt
+        sections.append(
+            "## Next question (chosen by the slot table, not by you)\n"
+            f"Episode: {episode['label']} | Slot: {slot_key}\n"
+            f'Ask this and nothing else this turn, in your own warm wording: "{question}"\n'
+            "Already-filled slots are never asked again, including those filled in an earlier session."
+        )
 
     return "\n\n".join(sections), injected_ids
 
@@ -492,6 +590,41 @@ def _execute_tool(
         }
         state["skipped_memories"].insert(0, item)
         return {"status": "skipped_not_stored", "entry": item}, {"kind": "skipped", "item": item}
+
+    if name == "record_episode_slots":
+        label = tool_input["episode_label"].strip()
+        episode = next(
+            (e for e in state["episodes"] if e["label"].lower() == label.lower() and e["status"] == "open"),
+            None,
+        )
+        if episode is None:
+            episode = {
+                "id": str(uuid.uuid4())[:8],
+                "label": label,
+                "status": "open",
+                "slots": {},
+                "opened_session": session["date_label"],
+                "created_at": ts,
+            }
+            state["episodes"].insert(0, episode)
+        for entry in tool_input.get("filled_slots", []):
+            if entry.get("slot") in SLOT_KEYS:
+                episode["slots"][entry["slot"]] = {
+                    "member_said": entry.get("member_said", ""),
+                    "session_date": session["date_label"],
+                    "recorded_at": ts,
+                }
+        episode["updated_at"] = ts
+        nxt = _next_unfilled_slot(state)
+        return (
+            {
+                "status": "slots_recorded",
+                "episode": episode,
+                "filled": sorted(episode["slots"]),
+                "next_slot": nxt[1] if nxt else None,
+            },
+            {"kind": "episode", "item": episode, "next_slot": nxt[1] if nxt else None},
+        )
 
     if name == "escalate_to_doctor":
         item = {
