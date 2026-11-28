@@ -133,6 +133,19 @@ DEMO_BRIEF = {
     "not_specified": ["ce que je prends déjà comme traitement", "si ça a un lien avec mon travail"],
 }
 
+DEMO_BRIEF_EN = {
+    "patient_words": [
+        {"clinical_phrase": "symptom duration of several months", "member_said": "for several months"},
+        {"clinical_phrase": "fatigue", "member_said": "I am exhausted all the time"},
+        {"clinical_phrase": "nocturnal cough", "member_said": "my cough wakes me up at night"},
+    ],
+    "not_specified": ["what medication I am already taking", "whether it could be linked to my work"],
+}
+
+
+def _is_en(visit: dict[str, Any] | None) -> bool:
+    return bool(visit and str(visit.get("lang", "")).lower().startswith("en"))
+
 
 def _latest_brief(state: dict[str, Any]) -> dict[str, Any] | None:
     esc = state.get("escalations") or []
@@ -185,7 +198,8 @@ def load_checklist(brief: dict[str, Any] | None, state: dict[str, Any] | None = 
 # Visit object
 # ============================================================================
 def start_visit(state: dict[str, Any], use_demo_brief: bool = False, quick_answers: list[str] | None = None,
-                end_in_seconds: int = 90, appointment: dict[str, Any] | None = None) -> dict[str, Any]:
+                end_in_seconds: int = 90, appointment: dict[str, Any] | None = None,
+                lang: str = "fr") -> dict[str, Any]:
     """LOAD_CHECKLIST. The end time is simulated for the demo (open question 3)."""
     brief = _latest_brief(state)
     source = "brief"
@@ -194,10 +208,12 @@ def start_visit(state: dict[str, Any], use_demo_brief: bool = False, quick_answe
                  "not_specified": []}
         source = "quick_questions"
     elif not brief and use_demo_brief:
-        brief, source = DEMO_BRIEF, "demo"
+        brief = DEMO_BRIEF_EN if str(lang or "").lower().startswith("en") else DEMO_BRIEF
+        source = "demo"
     checklist = load_checklist(brief, state) if brief else []
     visit = {
         "id": f"dur_{uuid.uuid4().hex[:6]}",
+        "lang": lang or "fr",
         "state": "LOAD_CHECKLIST" if brief else "QUICK_QUESTIONS",
         "brief_source": source if brief else None,
         "checklist": checklist,
@@ -231,8 +247,8 @@ def get_visit() -> dict[str, Any] | None:
 
 
 def begin(use_demo_brief: bool = False, quick_answers: list[str] | None = None, end_in_seconds: int = 90,
-          appointment: dict[str, Any] | None = None) -> dict[str, Any]:
-    return _save(start_visit(load_state(), use_demo_brief, quick_answers, end_in_seconds, appointment))
+          appointment: dict[str, Any] | None = None, lang: str = "fr") -> dict[str, Any]:
+    return _save(start_visit(load_state(), use_demo_brief, quick_answers, end_in_seconds, appointment, lang))
 
 
 def set_left_office(visit: dict[str, Any], left: bool = True) -> dict[str, Any]:
@@ -370,7 +386,7 @@ def raise_signal(visit: dict[str, Any], item_id: str, t: int, confidence: float 
         item["deferred"] = True
         return {"status": "blocked", "blocked_reason": "drug_dose_or_lab"}
     # Allowed forms only (system prompt rule 3). No advice, no new topic.
-    text = f"Pense à mentionner : « {item['text']} »."
+    text = f"Remember to mention: \"{item['text']}\"." if _is_en(visit) else f"Pense à mentionner : « {item['text']} »."
     signal = {"item_id": item_id, "text": text, "t": t, "shown_at": _now_iso()}
     visit["signals"].append(signal)
     return {"status": "shown", "blocked_reason": None, "signal": signal}
@@ -469,19 +485,22 @@ def _public(item: dict[str, Any]) -> dict[str, Any]:
 
 def answer_forgotten_check(visit: dict[str, Any]) -> dict[str, Any]:
     """Three allowed sources, at most 3 items, then what could not be verified."""
+    en = _is_en(visit)
     items: list[dict[str, Any]] = []
     for i in visit["checklist"]:
         if i["status"] in ("open", "not_raised", "partial") and i["source"] != "slot":
+            part_txt = f" · partial: \"{i['quote']}\"" if en else f" · partiel : « {i['quote']} »"
             items.append({"text": i["text"], "source": "checklist", "origin": i["source"],
-                          "evidence": f"checklist:{i['id']}" + (f" · partiel : « {i['quote']} »" if i["quote"] else "")})
+                          "evidence": f"checklist:{i['id']}" + (part_txt if i["quote"] else "")})
     # (b) a question asked and not answered in the transcript.
     sentences = [s for sp in visit["spans"] for s in _sentences(sp["text"])]
     for idx, s in enumerate(sentences):
         if s.endswith("?"):
             following = " ".join(sentences[idx + 1: idx + 3])
             if len(following.split()) < 3:
-                items.append({"text": s.rstrip("?") + " (question posée, pas de réponse entendue)",
-                              "source": "unanswered_question", "evidence": f"« {s} »"})
+                unans = " (question asked, no answer heard)" if en else " (question posée, pas de réponse entendue)"
+                items.append({"text": s.rstrip("?") + unans,
+                              "source": "unanswered_question", "evidence": f"\"{s}\"" if en else f"« {s} »"})
     # (c) a history field that is still empty.
     for i in visit["checklist"]:
         if i["source"] == "slot" and i["status"] in ("open", "not_raised"):
@@ -489,14 +508,24 @@ def answer_forgotten_check(visit: dict[str, Any]) -> dict[str, Any]:
     items = items[:MAX_ITEMS_IN_ANSWER]
 
     gaps = list(visit["gaps"])
-    limits = ["Je n'entends qu'un micro, sans séparer les voix : je ne peux pas dire qui a parlé."]
-    if not visit["spans"]:
-        limits.append("Je n'ai pas de transcription de la consultation.")
-    if any(s["confidence"] < SIGNAL_CONFIDENCE_THRESHOLD for s in visit["spans"]):
-        limits.append("Certains passages étaient peu audibles : marqués « à vérifier ».")
-    if visit["consent"] and not (visit["consent"]["doctor"] and visit["consent"]["member"]):
-        limits.append("Sans écoute, ces points viennent uniquement de ce que tu m'as dicté.")
-    limits.append("Les médicaments, doses et valeurs d'analyses ne sont pas vérifiés ici.")
+    if en:
+        limits = ["I only hear a single microphone and cannot separate speakers, so I can't tell who spoke."]
+        if not visit["spans"]:
+            limits.append("I do not have a transcript of the consultation.")
+        if any(s["confidence"] < SIGNAL_CONFIDENCE_THRESHOLD for s in visit["spans"]):
+            limits.append("Some parts were hard to hear and are marked \"to verify\".")
+        if visit["consent"] and not (visit["consent"]["doctor"] and visit["consent"]["member"]):
+            limits.append("Without live listening, these items only come from what you entered.")
+        limits.append("Medications, doses, and lab values are not checked here.")
+    else:
+        limits = ["Je n'entends qu'un micro, sans séparer les voix : je ne peux pas dire qui a parlé."]
+        if not visit["spans"]:
+            limits.append("Je n'ai pas de transcription de la consultation.")
+        if any(s["confidence"] < SIGNAL_CONFIDENCE_THRESHOLD for s in visit["spans"]):
+            limits.append("Certains passages étaient peu audibles : marqués « à vérifier ».")
+        if visit["consent"] and not (visit["consent"]["doctor"] and visit["consent"]["member"]):
+            limits.append("Sans écoute, ces points viennent uniquement de ce que tu m'as dicté.")
+        limits.append("Les médicaments, doses et valeurs d'analyses ne sont pas vérifiés ici.")
     # D8: never claim full coverage.
     return {"items": items, "gaps": gaps, "limits": limits, "listened": bool(visit["spans"]),
             "can_still_say": not visit.get("left_office", False)}
@@ -506,15 +535,16 @@ def route_question(visit: dict[str, Any], message: str, t: int = 0) -> dict[str,
     """ASK_MO router. Returns a structured reply the UI renders as Mo bubbles.
 
     The post-visit conversation is NOT added to the visit transcript (D9)."""
+    en = _is_en(visit)
     msg = (message or "").strip()
     if RED_FLAG_RE.search(msg):                                         # D11 + escalate
         state = load_state()
         item = {
             "id": uuid.uuid4().hex[:8],
             "urgency": "same_day_doctor",
-            "longitudinal_brief": f"Pendant le rendez-vous, la membre a décrit : « {msg} ».",
+            "longitudinal_brief": f"During the appointment, the member described: \"{msg}\"." if en else f"Pendant le rendez-vous, la membre a décrit : « {msg} ».",
             "relevant_memory_ids": [],
-            "recommended_next_step": "En parler au médecin maintenant, avant de partir. Si ça s'aggrave, appeler le 15.",
+            "recommended_next_step": "Tell the doctor right now before leaving. If it gets worse, call 15 / 112." if en else "En parler au médecin maintenant, avant de partir. Si ça s'aggrave, appeler le 15.",
             "patient_words": [{"clinical_phrase": msg, "member_said": msg}],
             "not_specified": [],
             "session_date": "visit",
@@ -523,34 +553,55 @@ def route_question(visit: dict[str, Any], message: str, t: int = 0) -> dict[str,
         }
         state.setdefault("escalations", []).insert(0, item)
         save_state(state)
-        return {"kind": "escalation",
-                "messages": ["Ce que tu décris mérite l'avis du médecin tout de suite : dis-le-lui avant de partir.",
-                             "Si ça s'aggrave ou que tu as un doute, appelle le 15."]}
+        return {
+            "kind": "escalation",
+            "messages": [
+                "What you're describing needs the doctor's attention right away — tell them before you leave.",
+                "If it gets worse or you're unsure, call emergency services (15 / 112).",
+            ] if en else [
+                "Ce que tu décris mérite l'avis du médecin tout de suite : dis-le-lui avant de partir.",
+                "Si ça s'aggrave ou que tu as un doute, appelle le 15.",
+            ],
+        }
     if MEDICAL_QUESTION_RE.search(msg):                                 # D11
         if visit.get("left_office"):
             add_member_point(visit, msg)
-            return {"kind": "refusal",
-                    "messages": ["Je ne peux pas répondre à ça. Je l'ajoute aux questions de ton suivi pour le médecin."]}
-        return {"kind": "refusal",
-                "messages": ["Je ne peux pas répondre à ça. Pose la question au médecin avant de partir, "
-                             "ou je l'ajoute à ton message de suivi."]}
-    if re.search(r"(oubli|forget|forgot|rien oublié|manqu)", msg, re.IGNORECASE):
+            return {
+                "kind": "refusal",
+                "messages": [
+                    "I can't answer medical questions. I've added it to your follow-up notes for the doctor."
+                    if en else
+                    "Je ne peux pas répondre à ça. Je l'ajoute aux questions de ton suivi pour le médecin."
+                ],
+            }
+        return {
+            "kind": "refusal",
+            "messages": [
+                "I can't answer medical questions. Ask the doctor before you leave, or I can add it to your follow-up note."
+                if en else
+                "Je ne peux pas répondre à ça. Pose la question au médecin avant de partir, ou je l'ajoute à ton message de suivi."
+            ],
+        }
+    if re.search(r"(oubli|forget|forgot|rien oublié|manqu|miss|missed)", msg, re.IGNORECASE):
         ans = answer_forgotten_check(visit)
         return {"kind": "forgotten_check", "answer": ans}
-    m = re.search(r"(il|elle|le médecin|he|she|the doctor) (en )?(a|did|had) (parlé|talk|mention)", msg, re.IGNORECASE)
+    m = re.search(r"(il|elle|le médecin|he|she|the doctor) (en )?(a|did|had|already) (parlé|talk|mention|cover)", msg, re.IGNORECASE)
     if m:
         open_items = [i for i in visit["checklist"] if i["status"] in ("open", "not_raised", "partial")]
         if open_items:
-            return {"kind": "clarify", "messages": ["De quel point parles-tu ? Choisis-le dans la liste."],
-                    "choices": [_public(i) for i in open_items[:MAX_ITEMS_IN_ANSWER]]}
+            return {
+                "kind": "clarify",
+                "messages": ["Which item are you referring to? Pick it from the list." if en else "De quel point parles-tu ? Choisis-le dans la liste."],
+                "choices": [_public(i) for i in open_items[:MAX_ITEMS_IN_ANSWER]],
+            }
     if len(msg.split()) <= 2:                                           # E22
-        return {"kind": "clarify", "messages": ["Tu peux préciser ce que tu veux vérifier ?"], "choices": []}
+        return {"kind": "clarify", "messages": ["Could you clarify what you'd like me to check?" if en else "Tu peux préciser ce que tu veux vérifier ?"], "choices": []}
     # Anything else she types is a point she wants to add (E19).
     res = add_member_point(visit, msg)
     if visit.get("left_office"):
-        text = "C'est noté. Tu as quitté le cabinet : je l'ajoute à ton message de suivi pour le médecin."
+        text = "Noted. Since you've left the office, I've added this to your follow-up note for the doctor." if en else "C'est noté. Tu as quitté le cabinet : je l'ajoute à ton message de suivi pour le médecin."
     else:
-        text = "C'est noté. Tu peux encore le dire au médecin avant de partir. Je l'ajoute aussi à ton suivi."
+        text = "Noted. You can still bring it up before you leave, and I've also added it to your follow-up." if en else "C'est noté. Tu peux encore le dire au médecin avant de partir. Je l'ajoute aussi à ton suivi."
     return {"kind": "point_added", "messages": [text], "item": res}
 
 

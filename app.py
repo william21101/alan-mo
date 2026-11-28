@@ -393,6 +393,7 @@ class DuringStartRequest(BaseModel):
     use_demo_brief: bool = False
     quick_answers: list[str] = Field(default_factory=list, max_length=3)
     end_in_seconds: int = Field(default=90, ge=10, le=7200)
+    lang: str = Field(default="en-US", max_length=20)
 
 
 class DuringConsentRequest(BaseModel):
@@ -451,7 +452,7 @@ def api_during_get():
 @app.post("/api/during/start")
 def api_during_start(req: DuringStartRequest):
     appt = req.appointment.model_dump() if req.appointment else None
-    return {"visit": during.begin(req.use_demo_brief, req.quick_answers, req.end_in_seconds, appt)}
+    return {"visit": during.begin(req.use_demo_brief, req.quick_answers, req.end_in_seconds, appt, req.lang)}
 
 
 @app.post("/api/during/quick-questions")

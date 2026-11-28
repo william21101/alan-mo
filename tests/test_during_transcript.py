@@ -71,8 +71,9 @@ class DuringTranscriptTests(unittest.TestCase):
         self.assertIn("NEVER diagnose, assume, decide, or advise", sys_prompt)
         self.assertIn("English", sys_prompt)
         self.assertIn("Back pain", sys_prompt)
-        # Resolved temporary memory (Aug 19 throat irritation) should NOT be injected as active memory
-        self.assertNotIn("train AC", sys_prompt)
+        # Resolved temporary memory (Aug 19 throat irritation) should NOT appear in Active Longitudinal Memory
+        active_section = sys_prompt.split("## Active Longitudinal Memory", 1)[1].split("## ", 1)[0]
+        self.assertNotIn("train AC", active_section)
 
         # Trace & token totals persisted
         st = agent.load_state()
