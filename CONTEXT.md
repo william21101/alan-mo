@@ -62,3 +62,8 @@
 - **Do NOT run `git` commit/push or deploy to Qovery** until the user explicitly asks.
 - **UI taste:** Keep it serene, minimalist, and uncluttered — keep the animated Muse-style living Mo orb (no orbiting dots; bust portraits anchored flush to the bottom rim with `object-bottom` so the torso is never visibly cut off).
 - **Privacy/Security:** Never commit `.env`, `state.json`, or `data/`. Address the patient as "you" (never call the patient "Alan").
+
+## 7. UI rule: design system reference
+- The official company design system is not shareable. The **only** source of truth for UI is `docs/design-system-reference/DESIGN-SYSTEM-REFERENCE.md` and its screenshots in `docs/design-system-reference/screens/`.
+- Agents must use only the components, buttons, cards and backgrounds shown there. **Never invent a new one.** If a needed element has no example, stop and ask the user for a reference screen.
+- Ignore developer overlays visible in the screenshots (`Acceptance`, `HealthTab`, `TodayTab`, `ShopTab`, `InsuranceTab`, `MoConversationScreen`). Blurred areas are intentional redactions.
