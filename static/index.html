@@ -1222,8 +1222,54 @@ function renderChatTimeline() {
       </div>
     </div>` : "";
 
-  el.innerHTML = `<div class="space-y-4 pb-2">${rows}${thinkingRow}</div>`;
+  el.innerHTML = `<div class="space-y-4 pb-2">${renderConfirmationCard()}${rows}${thinkingRow}</div>`;
   el.scrollTop = el.scrollHeight;
+}
+
+// Nothing clinically load-bearing from a visit transcript enters memory until
+// it passes through this card. Speech recognition misreads doses, and a wrong
+// dose in memory contaminates every later session and brief.
+function renderConfirmationCard() {
+  const pending = (appState.pending_confirmations || []).filter(p => p.status === "pending");
+  if (!pending.length) return "";
+  return `
+    <div class="rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 space-y-2.5">
+      <div class="space-y-0.5">
+        <div class="text-[10px] font-semibold uppercase tracking-wide text-amber-700">Check before this is saved</div>
+        <p class="text-[11px] text-amber-900/80 leading-snug">Heard during your appointment. Nothing here is in your record yet.</p>
+      </div>
+      ${pending.map(p => `
+        <div class="rounded-xl bg-white border border-amber-200 p-2.5 space-y-1.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="text-[13px] font-medium text-zinc-900">${esc(p.proposed_text)}</div>
+            <span class="text-[9px] uppercase tracking-wide text-amber-600 whitespace-nowrap mt-0.5">${esc(p.kind.replaceAll("_", " "))}</span>
+          </div>
+          <div class="text-[11px] text-zinc-500 italic leading-snug">&ldquo;${esc(p.transcript_quote)}&rdquo;</div>
+          <div class="flex items-center gap-1.5 pt-0.5">
+            <button onclick="resolveConfirmation('${p.id}','confirm')" class="text-[11px] px-2.5 py-1 rounded-full bg-zinc-900 text-white hover:bg-emerald-600 transition">That's right</button>
+            <button onclick="correctConfirmation('${p.id}', ${JSON.stringify(p.proposed_text).replaceAll('"', "&quot;")})" class="text-[11px] px-2.5 py-1 rounded-full border border-zinc-300 text-zinc-700 hover:border-amber-500 transition">Not quite</button>
+            <button onclick="resolveConfirmation('${p.id}','drop')" class="text-[11px] px-2 py-1 text-zinc-400 hover:text-rose-600 transition">Didn't happen</button>
+          </div>
+        </div>
+      `).join("")}
+    </div>`;
+}
+
+async function resolveConfirmation(itemId, action, correctedText = "") {
+  const res = await fetch(`/api/confirmations/${itemId}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, corrected_text: correctedText }),
+  });
+  if (!res.ok) return;
+  appState = (await res.json()).state;
+  renderAll();
+}
+
+function correctConfirmation(itemId, current) {
+  const fixed = window.prompt("What did the doctor actually say?", current);
+  if (fixed === null || !fixed.trim()) return;
+  resolveConfirmation(itemId, "correct", fixed.trim());
 }
 
 function renderVisitsView() {
@@ -1318,17 +1364,96 @@ function renderMemoryView() {
       </div>
       <div class="font-medium text-rose-950">${esc(e.recommended_next_step)}</div>
       <div class="text-rose-900/80 leading-relaxed">${esc(e.longitudinal_brief)}</div>
+      ${(e.patient_words || []).length ? `
+        <div class="pt-1.5 mt-1 border-t border-rose-200/70 space-y-1">
+          <div class="text-[10px] uppercase tracking-wide text-rose-600/80 font-semibold">Traced to your words</div>
+          ${e.patient_words.map(p => `
+            <div class="text-[11px] leading-snug">
+              <span class="text-rose-950 font-medium">${esc(p.clinical_phrase)}</span>
+              <span class="text-rose-400"> &larr; </span>
+              <span class="text-rose-900/70 italic">&ldquo;${esc(p.member_said)}&rdquo;</span>
+            </div>`).join("")}
+        </div>` : ""}
+      ${(e.not_specified || []).length ? `
+        <div class="pt-1.5 mt-1 border-t border-rose-200/70 space-y-1">
+          <div class="text-[10px] uppercase tracking-wide text-rose-600/80 font-semibold">Not specified by you &mdash; not guessed</div>
+          <div class="text-[11px] text-rose-900/70 leading-snug">${e.not_specified.map(esc).join(" &middot; ")}</div>
+        </div>` : ""}
     </div>
   `).join("");
 }
 
+// Mirrors EPISODE_SLOTS in agent.py. Reorder both together.
+const SLOT_ORDER = [
+  ["onset", "When did it start, and did it come on suddenly or gradually?"],
+  ["time_course", "Is it there all the time, or does it come and go?"],
+  ["site", "Where exactly do you feel it?"],
+  ["severity", "How much is it getting in the way of your normal day?"],
+  ["modifiers", "Is there anything that makes it better or worse?"],
+  ["character", "How would you describe what it actually feels like?"],
+  ["associated", "Have you noticed anything else happening alongside it?"],
+  ["prior", "Have you had anything like this before?"],
+];
+
+function renderRuleState() {
+  const episodes = appState.episodes || [];
+  const commitments = (appState.commitments || []).filter(c => c.status === "scheduled");
+  if (!episodes.length && !commitments.length) return "";
+  const open = episodes.filter(e => e.status === "open");
+  const underCare = episodes.filter(e => e.status === "under_care");
+  const newest = open.length
+    ? open.reduce((a, b) => ((b.updated_at || b.created_at || "") > (a.updated_at || a.created_at || "") ? b : a))
+    : null;
+  const next = newest ? SLOT_ORDER.find(([k]) => !(newest.slots || {})[k]) : null;
+  return `
+    <div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-2 mb-3">
+      <div class="text-[10px] uppercase tracking-wide text-indigo-600 font-semibold">Decided by rule, not by the model</div>
+      ${episodes.map(e => {
+        const filled = SLOT_ORDER.filter(([k]) => (e.slots || {})[k]).map(([k]) => k);
+        const missing = SLOT_ORDER.filter(([k]) => !(e.slots || {})[k]).map(([k]) => k);
+        return `
+          <div class="space-y-0.5">
+            <div class="text-[11px] font-medium text-indigo-950">
+              ${esc(e.label)}
+              <span class="text-indigo-500/70">${filled.length}/${SLOT_ORDER.length}</span>
+              ${e.status === "under_care" ? `<span class="text-[9px] uppercase tracking-wide text-emerald-700 ml-1">under care &middot; questions stopped</span>` : ""}
+            </div>
+            <div class="mono text-[10px] break-words">
+              ${filled.map(k => `<span class="text-emerald-700">${esc(k)}</span>`).join(" &middot; ") || "<span class='text-indigo-400'>nothing yet</span>"}
+              ${missing.length ? " &middot; " + missing.map(k => `<span class="text-indigo-400">${esc(k)}</span>`).join(" &middot; ") : ""}
+            </div>
+          </div>`;
+      }).join("")}
+      <div class="pt-1.5 border-t border-indigo-200/70 text-[11px] text-indigo-900/80">
+        ${next
+          ? `Next question: <span class="mono text-indigo-700">${esc(next[0])}</span> &mdash; &ldquo;${esc(next[1])}&rdquo;`
+          : (underCare.length && !open.length
+              ? `A doctor has taken these over. Mo asks nothing further.`
+              : `All slots filled. Mo asks nothing further.`)}
+      </div>
+      ${commitments.length ? `
+        <div class="pt-1.5 border-t border-indigo-200/70 space-y-1">
+          <div class="text-[10px] uppercase tracking-wide text-indigo-600/80 font-semibold">Commitments from visits</div>
+          ${commitments.map(c => `
+            <div class="text-[11px] text-indigo-900/80 leading-snug">
+              ${esc(c.label)} &middot;
+              ${c.due_date
+                ? `<span class="mono text-indigo-700">due ${esc(c.due_date)}</span>`
+                : `<span class="text-indigo-400">undated &mdash; &ldquo;${esc(c.interval_text || "no timing given")}&rdquo; could not be parsed, so no date was guessed</span>`}
+            </div>`).join("")}
+        </div>` : ""}
+    </div>`;
+}
+
 function renderTraces() {
   const el = document.getElementById("trace-list");
-  if (!appState || !appState.traces.length) {
-    el.innerHTML = `<p class="text-zinc-400 py-6 text-center">No agent traces yet.</p>`;
+  if (!appState) return;
+  const rulePanel = renderRuleState();
+  if (!appState.traces.length) {
+    el.innerHTML = rulePanel + `<p class="text-zinc-400 py-6 text-center">No agent traces yet.</p>`;
     return;
   }
-  el.innerHTML = appState.traces.map(tr => `
+  el.innerHTML = rulePanel + appState.traces.map(tr => `
     <div class="rounded-xl border border-zinc-200/80 p-3 space-y-1.5">
       <div class="flex items-center justify-between text-[11px]">
         <span class="font-medium text-zinc-800">${esc(tr.session_date)} · ${esc(tr.model)}</span>
