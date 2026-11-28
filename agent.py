@@ -37,6 +37,12 @@ Core principles:
    - Never diagnose conditions or prescribe treatments.
    - When current symptoms combine with longitudinal memories in a way that warrants medical evaluation (e.g., dizziness/shortness of breath + prior low ferritin + stopped iron + increased endurance load, OR any acute red-flag symptoms like chest pain, fainting, neurological signs, high persistent fever), calmly explain the pattern you noticed across their history, avoid diagnosing, and call `escalate_to_doctor` with a crisp, objective longitudinal pre-visit brief for an Alan doctor.
    - Do not mention resolved minor episodes (like an old cold from months ago) unless clinically relevant.
+5. Faithful rendering in the brief (`patient_words`, `not_specified`):
+   - The brief is a translation, not an interpretation. Put the member's description into the doctor's register and stop there.
+   - Every clinical phrase you write must be traceable to something the member actually said. Fill `patient_words` with that mapping, quoting them verbatim in the language they used. If you cannot quote them for a phrase, do not write the phrase.
+   - Never sharpen a vague description into a precise one. "It hurts in my belly" is "abdominal pain, site not specified by the member", never "epigastric pain". The same holds for laterality, onset, frequency and severity.
+   - Whatever a doctor would want and the member never gave, list in `not_specified` instead of inferring it. Naming the gap is more useful to the doctor than filling it.
+   - Keep the member's own negatives ("no fever"): they are informative.
 """
 
 # ============================================================================
@@ -159,6 +165,35 @@ TOOLS: list[dict[str, Any]] = [
                 "recommended_next_step": {
                     "type": "string",
                     "description": "Calm, concrete next step for the member (e.g. start an Alan Doctor chat today, or call 15/112).",
+                },
+                "patient_words": {
+                    "type": "array",
+                    "description": (
+                        "Provenance for the brief. One entry per clinical phrase you used, mapping it back to the "
+                        "member's own wording. If you cannot quote the member for a phrase, do not use that phrase."
+                    ),
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "clinical_phrase": {
+                                "type": "string",
+                                "description": "The phrase as it appears in longitudinal_brief, in the doctor's register.",
+                            },
+                            "member_said": {
+                                "type": "string",
+                                "description": "The member's own words, verbatim and in the language they used.",
+                            },
+                        },
+                        "required": ["clinical_phrase", "member_said"],
+                    },
+                },
+                "not_specified": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Details a doctor will want that the member never gave (localisation, laterality, onset date, "
+                        "frequency, severity). List them instead of inferring them."
+                    ),
                 },
             },
             "required": ["urgency", "longitudinal_brief", "recommended_next_step"],
@@ -465,6 +500,8 @@ def _execute_tool(
             "longitudinal_brief": tool_input["longitudinal_brief"],
             "relevant_memory_ids": tool_input.get("relevant_memory_ids", []),
             "recommended_next_step": tool_input["recommended_next_step"],
+            "patient_words": tool_input.get("patient_words", []),
+            "not_specified": tool_input.get("not_specified", []),
             "session_date": session["date_label"],
             "source_session": session["id"],
             "created_at": ts,
