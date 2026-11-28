@@ -32,6 +32,9 @@
   - `POST /api/visits/summarize` (`{transcript, appointment_date, doctor_name, specialty, model}`), `DELETE /api/visits/{id}`
   - `POST /api/reset`
 - `static/index.html` — Single-file Tailwind + vanilla JS minimalist **iPhone 16 Pro iOS shell** (proportionally scaled `393×852` frame on desktop, native full-bleed PWA on real phones), reactive Dynamic Island, 3 native bottom tabs (`Mo`, `Timeline`, `Memory`), in-phone Visit Listening & Session sheets, and discreet desktop trace/model/reset bar.
+- `during.py` — **During phase** (docs/agent-during.md), deterministic, no model call: checklist from the Before brief (D3), span matching with mandatory verbatim quote (D4), `raise_signal` gate (max 1 signal, no drug/dose/lab, 60 s sensitive silence), end-of-visit check (D13: modal at end time, re-ask 10 min, pause after 5 min), "did I forget anything?" answer (max 3 items + gaps + limits), medical-question refusal. State persisted as `state.json → during`. Tests: `tests/test_during.py` (acceptance T1–T18).
+  - Routes `/api/during/*` (start, quick-questions, consent, listen/start, span, gap, tick, end-answer, resume, finish, no-audio, covered-by-member/{id}, point, ask, handoff, reset). Hand-off reuses `POST /api/visits/summarize` (After phase).
+  - UI: `▶ Pendant le RDV` on the Timeline tab opens a full-screen overlay styled from `docs/design-system-reference` (`.dz-*` classes, tokens on `:root`). Consent toggle and end-of-visit modal are marked placeholders (not in the design system). Demo mode plays a scripted transcript with a simulated end time of 60 s.
 - `static/manifest.json` — iOS/Android standalone PWA manifest.
 - `static/mo-avatar.png`, `static/mo-hero.png` — Optimized Alan marmot mascots from `alan.com/en/mo-terms-and-conditions`.
 - `Dockerfile`, `requirements.txt`, `.env.example`, `.gitignore`, `.dockerignore`.

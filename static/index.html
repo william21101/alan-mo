@@ -11,6 +11,8 @@
   <link rel="manifest" href="/static/manifest.json" />
   <link rel="icon" href="/static/mo-avatar.png" type="image/png" />
   <link rel="apple-touch-icon" href="/static/mo-avatar.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -441,6 +443,111 @@
         animation: none !important;
       }
     }
+  
+    /* ==========================================================================
+       DURING phase — tokens and components from docs/design-system-reference
+       (colours are read by eye from the reference screens, marked ~ in the doc)
+       ========================================================================== */
+    :root {
+      --dz-primary: #5B5BE6;              /* ~ primary action */
+      --dz-primary-grad: linear-gradient(180deg, #6C6CF1 0%, #5656E2 100%);
+      --dz-text: #1F2340;                 /* ~ text strong */
+      --dz-muted: #8A8FB0;                /* ~ text muted */
+      --dz-card: #FBFCFF;                 /* ~ card surface */
+      --dz-border: #E4E8F8;
+      --dz-alert: #FDF1E4;                /* ~ alert surface */
+      --dz-warn: #EE6C3A;
+      --dz-red: #E5484D;                  /* ~ notification / recording */
+      --dz-info: #E8F0FF;                 /* pale blue info card (4.15) */
+      --dz-ok: #2F9E74;
+    }
+    .dz-screen {
+      position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column;
+      padding-top: 54px; color: var(--dz-text);
+      font-family: "Nunito", "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #DCE0FF 0%, #EEF0FF 22%, #FFFFFF 48%);   /* lavender -> white */
+    }
+    .dz-screen.dz-chat { background: #F4F6FF; }                                    /* chat: almost flat */
+    @media (max-width: 500px) { .dz-screen { padding-top: calc(env(safe-area-inset-top, 0px) + 14px); } }
+    .dz-screen * { box-sizing: border-box; }
+    .dz-head { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; min-height: 48px; }
+    .dz-head-right { min-width: 48px; display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; }
+    .dz-avatar { width: 44px; height: 44px; border-radius: 9999px; background: #E3EAFF; overflow: hidden; display: flex; align-items: flex-end; justify-content: center; }
+    .dz-avatar img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+    .dz-grab { width: 38px; height: 4px; border-radius: 9999px; background: #CBD0EA; margin: 8px auto 6px; }
+    .dz-icon-btn { width: 42px; height: 42px; border-radius: 16px; border: 1px solid var(--dz-border); background: rgba(255,255,255,.9);
+      color: var(--dz-primary); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .dz-scroll { flex: 1; overflow-y: auto; padding: 6px 18px 130px; scrollbar-width: none; }
+    .dz-scroll::-webkit-scrollbar { display: none; }
+    .dz-stat { font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; margin: 10px 0 4px; }
+    .dz-sub { color: var(--dz-muted); font-size: 14.5px; line-height: 1.45; margin: 0 0 14px; }
+    .dz-overline { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dz-primary); font-weight: 800; }
+    .dz-card { background: var(--dz-card); border: 1px solid var(--dz-border); border-radius: 26px; padding: 16px; box-shadow: 0 8px 24px -16px rgba(91,91,230,.35); }
+    .dz-info { background: var(--dz-info); border-radius: 26px; padding: 16px; }
+    .dz-alert { background: var(--dz-alert); border-radius: 26px; padding: 16px; }
+    .dz-alert-title { display: flex; gap: 10px; align-items: flex-start; font-weight: 800; font-size: 16px; line-height: 1.25; }
+    .dz-alert-title svg { flex: none; margin-top: 1px; color: var(--dz-warn); }
+    .dz-alert p { margin: 6px 0 0 34px; color: #5E6283; font-size: 13.5px; line-height: 1.45; }
+    .dz-btn { border: 0; cursor: pointer; border-radius: 9999px; padding: 13px 22px; font: inherit; font-weight: 800; font-size: 15px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .dz-btn[disabled] { opacity: .4; cursor: not-allowed; }
+    .dz-btn-primary { background: var(--dz-primary); color: #fff; }
+    .dz-btn-secondary { background: #fff; color: var(--dz-primary); border: 1px solid var(--dz-border); }
+    .dz-btn-outline { background: #fff; color: var(--dz-primary); border: 1px solid var(--dz-border); width: 100%; }
+    .dz-btn-block { width: 100%; }
+    .dz-send { width: 48px; height: 48px; border-radius: 9999px; border: 0; background: var(--dz-primary-grad); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+    .dz-field { width: 100%; background: #fff; border: 1px solid var(--dz-border); border-radius: 9999px; padding: 14px 18px; font: inherit; font-size: 15px; color: var(--dz-text); outline: none; }
+    .dz-field::placeholder { color: var(--dz-muted); }
+    .dz-field:focus { border-color: #B9BAF5; }
+    .dz-seg { display: inline-flex; padding: 3px; gap: 2px; }
+    .dz-seg button { border: 0; background: transparent; color: var(--dz-muted); font: inherit; font-weight: 700; font-size: 15px; padding: 9px 16px; border-radius: 9999px; cursor: pointer; }
+    .dz-seg button.on { background: #fff; color: var(--dz-primary); box-shadow: 0 2px 10px -4px rgba(91,91,230,.4); }
+    .dz-tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--dz-border); margin: 0 18px 10px; }
+    .dz-tabs button { background: none; border: 0; font: inherit; font-weight: 700; font-size: 15px; color: var(--dz-muted); padding: 8px 0 10px; border-bottom: 3px solid transparent; margin-bottom: -1px; cursor: pointer; }
+    .dz-tabs button.on { color: var(--dz-primary); border-bottom-color: var(--dz-primary); }
+    .dz-chip { border: 1px solid var(--dz-border); background: #fff; color: var(--dz-muted); border-radius: 9999px; padding: 6px 12px; font: inherit; font-weight: 700; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+    .dz-chip.on, .dz-chip.tint { background: #ECEBFF; color: var(--dz-primary); border-color: #D7D6FB; }
+    .dz-chip.ok { background: #E6F6EF; color: var(--dz-ok); border-color: #CBEBDD; }
+    .dz-row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 4px; border-bottom: 1px solid var(--dz-border); }
+    .dz-row:last-child { border-bottom: 0; }
+    .dz-row-ic { flex: none; width: 36px; height: 36px; border-radius: 12px; background: #ECEBFF; color: var(--dz-primary); display: flex; align-items: center; justify-content: center; }
+    .dz-row-ic.ok { background: #E6F6EF; color: var(--dz-ok); }
+    .dz-row-t { font-weight: 700; font-size: 15px; line-height: 1.3; }
+    .dz-row-s { color: var(--dz-muted); font-size: 12.5px; margin-top: 3px; line-height: 1.4; }
+    .dz-linkbtn { background: none; border: 0; padding: 0; color: var(--dz-primary); font: inherit; font-weight: 800; font-size: 12.5px; cursor: pointer; margin-top: 4px; }
+    .dz-bubble { max-width: 86%; padding: 13px 16px; border-radius: 24px; font-size: 15px; line-height: 1.45; margin: 0 0 8px; }
+    .dz-bubble.mo { background: #fff; border: 1px solid var(--dz-border); }
+    .dz-bubble.me { background: var(--dz-primary-grad); color: #fff; margin-left: auto; }
+    .dz-lu { text-align: right; color: var(--dz-muted); font-size: 12px; margin: -2px 4px 10px; }
+    .dz-sep { display: flex; align-items: center; gap: 10px; color: var(--dz-muted); font-size: 13px; margin: 14px 0; }
+    .dz-sep::before, .dz-sep::after { content: ""; flex: 1; height: 6px;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='6'%3E%3Cpath d='M0 3 Q4 0 8 3 T16 3' fill='none' stroke='%23C9CDE6' stroke-width='1.2'/%3E%3C/svg%3E") repeat-x center; }
+    .dz-composer { display: flex; align-items: center; gap: 10px; }
+    .dz-composer .plus, .dz-composer .mic { color: var(--dz-primary); background: none; border: 0; cursor: pointer; padding: 4px; display: flex; }
+    .dz-dock { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 18px 26px; background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.92) 30%); }
+    .dz-float { position: absolute; right: 18px; bottom: 96px; background: #fff; border: 1px solid var(--dz-border); border-radius: 9999px; padding: 10px 16px 10px 12px;
+      display: flex; align-items: center; gap: 8px; color: var(--dz-primary); font-weight: 800; font-size: 14px; box-shadow: 0 10px 28px -12px rgba(91,91,230,.5); cursor: pointer; }
+    .dz-float i { width: 26px; height: 26px; border-radius: 9999px; background: var(--dz-primary); color: #fff; display: flex; align-items: center; justify-content: center; font-style: normal; }
+    .dz-rec { width: 9px; height: 9px; border-radius: 9999px; background: var(--dz-red); animation: rec-pulse 1.1s ease-in-out infinite; }
+    .dz-live { color: var(--dz-muted); font-size: 13px; font-style: italic; min-height: 18px; margin: 4px 2px 8px; }
+    .dz-scrim { position: absolute; inset: 0; z-index: 5; background: rgba(31,35,64,.28); backdrop-filter: blur(2px); display: flex; align-items: center; justify-content: center; padding: 22px; }
+    .dz-modal { background: #fff; border-radius: 30px; padding: 22px 20px 18px; width: 100%; box-shadow: 0 24px 60px -20px rgba(31,35,64,.5); }
+    .dz-ph { display: inline-block; font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #9A5B1C; background: #FFF1DB; border: 1px dashed #E9B565; border-radius: 9999px; padding: 3px 9px; margin-bottom: 10px; }
+    .dz-toggle { flex: none; width: 46px; height: 28px; border-radius: 9999px; background: #D9DCF0; border: 0; position: relative; cursor: pointer; transition: background .2s; }
+    .dz-toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 9999px; background: #fff; transition: transform .2s; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+    .dz-toggle.on { background: var(--dz-primary); }
+    .dz-toggle.on::after { transform: translateX(18px); }
+    .dz-pop { animation: sheet-up 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+    .dz-tx p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.5; }
+    .dz-tx .gap { color: var(--dz-warn); font-size: 12.5px; font-weight: 700; }
+    .dz-progress { display: flex; gap: 6px; margin: 4px 0 18px; }
+    .dz-progress span { flex: 1; height: 4px; border-radius: 9999px; background: #DCDFF3; }
+    .dz-progress span.on { background: var(--dz-primary); }
+    .dz-phase { cursor: pointer; display: block; width: 100%; text-align: left; font: inherit; color: inherit; margin-bottom: 12px; }
+    .dz-phase:hover { border-color: #CFD2F6; }
+    .dz-row.dz-phase { display: flex; align-items: center; }
+    .dz-consent-ind { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; color: var(--dz-ok); background: #E6F6EF; border-radius: 9999px; padding: 4px 10px; }
+    .dz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dz-chips .dz-chip { font-size: 14px; padding: 10px 14px; }
   </style>
 </head>
 <body>
@@ -606,16 +713,22 @@
                =============================================================== -->
           <div id="view-timeline" class="hidden flex-1 flex-col min-h-0 overflow-y-auto no-scrollbar pb-24">
             <div class="alan-bg-peach pt-3 px-5 pb-0 shrink-0">
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between gap-2">
                 <div>
                   <h2 class="text-[21px] font-semibold tracking-tight text-[#1F2340]">Visits</h2>
                   <p class="text-[12.5px] text-[#6E7491]">Doctor conversations &amp; summaries</p>
                 </div>
-                <button onclick="openVisitSheet()"
-                  class="alan-btn-primary text-[12.5px] px-4 py-2 flex items-center gap-1.5">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                  <span>Listen</span>
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="openOnboarding()" title="Guided During checklist"
+                    class="alan-btn-secondary text-[11.5px] px-3 py-2">
+                    Checklist
+                  </button>
+                  <button onclick="openVisitSheet()"
+                    class="alan-btn-primary text-[12.5px] px-4 py-2 flex items-center gap-1.5">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                    <span>Listen</span>
+                  </button>
+                </div>
               </div>
               <svg class="w-full h-6 mt-3 -mx-5 block" style="width:calc(100% + 2.5rem)" viewBox="0 0 393 26" preserveAspectRatio="none" aria-hidden="true">
                 <path d="M0,20 Q196.5,-4 393,20 L393,26 L0,26 Z" fill="#FFFFFF" />
@@ -833,6 +946,9 @@
               </div>
             </div>
           </div>
+
+          <!-- DURING phase overlay (rendered by dzRender) -->
+          <div id="during-screen" class="hidden"></div>
 
         </div>
       </div>
@@ -2891,6 +3007,661 @@ function renderTraces() {
 
 setMemSubTab("active");
 fetchState();
+
+// ============================================================================
+// DURING phase (docs/user-flow-during.md, docs/agent-during.md)
+// The server owns every rule (consent, one signal, drug ban, end modal...).
+// This client renders the state it returns and feeds it the transcript.
+// ============================================================================
+const DZ_DEMO_END_IN = 60; // simulated appointment end time (spec open question 3)
+const DZ_DEMO_SCRIPT = [   // scripted transcript, used when the mic or network fails (E4)
+  { t: 4,  text: "Bonjour Camille, asseyez-vous. Alors, qu'est-ce qui vous amène aujourd'hui ?" },
+  { t: 12, text: "Je tousse beaucoup, surtout la nuit, ça me réveille presque toutes les nuits et je dors très mal." },
+  { t: 22, text: "D'accord. Je vais écouter vos poumons, respirez profondément. Voilà. Vous avez de la fièvre le soir ?" },
+  { t: 30, text: "Non, pas de fièvre, mais je transpire un peu quand je dors." },
+  { t: 40, text: "Je dois être franc avec vous : l'imagerie montre une masse, nous allons faire une biopsie pour en savoir plus." },
+  { t: 50, text: "Je comprends. Et ensuite, qu'est-ce qui se passe ?" },
+  { t: 55, text: "On vous rappellera dans la semaine pour fixer le rendez-vous.", confidence: 0.4 },
+];
+const DZ_SOURCE_LABEL = {
+  checklist: "dans ton brief", unanswered_question: "question posée, pas de réponse entendue",
+  empty_slot: "information encore manquante à ton historique",
+};
+const DZ_STATUS = {
+  covered: ["Abordé", "ok"], partial: ["En partie", "tint"], covered_by_member: ["Abordé (toi)", "ok"],
+  not_raised: ["Pas encore", ""], open: ["En attente", ""],
+};
+
+// Appointments Alan knows about (demo data). Several upcoming -> she picks one (step 1 edge case).
+const DZ_APPOINTMENTS = [
+  { id: "rdv_1", doctor: "Dr Lucas Picard", specialty: "Oncologue", when: "Aujourd'hui · 14:30", date: "2027-01-13" },
+  { id: "rdv_2", doctor: "Dr Inès Morel", specialty: "Dermatologue", when: "Mardi 9 mars · 10:00", date: "2027-03-09" },
+];
+const DZ_DURATIONS = ["Quelques jours", "Quelques semaines", "Plusieurs mois", "Plus d'un an", "Je ne sais pas"];
+const DZ_ACTIVE = ["QUICK_QUESTIONS", "LOAD_CHECKLIST", "CONSENT_GIVEN", "NO_AUDIO", "LISTEN", "END_CHECK", "PAUSED", "RECAP", "ASK_MO"];
+
+let dz = null; // client-side view state; the visit itself lives on the server
+function dzStore(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) { return null; } }
+
+function dzIcon(n) {
+  const a = 'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
+  return ({
+    close: `<svg ${a}><path d="M18 6 6 18M6 6l12 12"/></svg>`,
+    check: `<svg ${a}><path d="m5 12 5 5L20 7"/></svg>`,
+    warn: `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 1.8 20.2c-.4.8.1 1.8 1 1.8h18.4c.9 0 1.4-1 1-1.8L12 2.5Zm0 6.8c.6 0 1 .4 1 1v4.5c0 .6-.4 1-1 1s-1-.4-1-1v-4.5c0-.6.4-1 1-1Zm0 9.2a1.2 1.2 0 1 1 0-2.4 1.2 1.2 0 0 1 0 2.4Z"/></svg>`,
+    mic: `<svg ${a}><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>`,
+    plus: `<svg ${a}><path d="M12 5v14M5 12h14"/></svg>`,
+    send: `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M21.4 2.6 2.9 10.1c-.8.3-.8 1.4 0 1.7l6.8 2.5 2.5 6.8c.3.8 1.4.8 1.7 0l7.5-18.5c.3-.8-.5-1.6-1-1Z"/></svg>`,
+    list: `<svg ${a}><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>`,
+    chat: `<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/></svg>`,
+  })[n] || "";
+}
+function dzApi(path, body, method) {
+  return fetch("/api/during" + path, {
+    method: method || (body === undefined ? "GET" : "POST"),
+    headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  }).then(async (r) => {
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.detail || ("HTTP " + r.status));
+    return data;
+  });
+}
+function dzHead(right) {
+  return `<div class="dz-head">
+    <button class="dz-icon-btn" onclick="dzClose()" aria-label="Fermer">${dzIcon("close")}</button>
+    <div class="dz-avatar"><img src="/static/mo-avatar.png" alt="Mo" /></div>
+    <div class="dz-head-right">${right || ""}</div>
+  </div><div class="dz-grab"></div>`;
+}
+function dzClock(t) { return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; }
+function dzVisit() { return dz && dz.visit; }
+
+// ---- lifecycle -------------------------------------------------------------
+function dzListLabel(v) { return v && v.brief_source === "quick_questions" ? "dans tes réponses" : "dans ton brief"; }
+function dzInit() {
+  stopMic(); stopChatMic(false);
+  if (dz) { dzStopListening(); clearInterval(dz.timer); }
+  dz = { visit: null, screen: "loading", tab: "list", t: 0, timer: null, micMode: dzStore("dz.mode") || "demo", demoIdx: 0,
+         chat: [], signalDismissed: false, interim: "", notice: "", busy: false, queue: Promise.resolve(),
+         recog: null, listening: false, lastFinalT: 0, error: "", handoffErr: "", consent: { doctor: false, member: false },
+         lang: dzStore("dz.lang") || "fr-FR", appt: null, current: null, choices: [],
+         quick: { step: 0, reason: "", duration: "", point: "", points: [] } };
+  dzMount();
+}
+
+// Step 1 of every flow: the onboarding where Camille picks her phase (user-flow-before.md, step 1).
+async function openOnboarding() {
+  dzInit(); dz.screen = "phases"; dzRender();
+  try {
+    const { visit } = await dzApi("");
+    dz.current = visit && DZ_ACTIVE.includes(visit.state) ? visit : null;   // draft kept when she comes back
+  } catch (_) { dz.current = null; }
+  dzRender();
+}
+function dzChoosePhase(phase) {
+  if (phase === "during") {
+    if (dz.current) return dzResumeVisit(dz.current);
+    dz.screen = "appointments"; return dzRender();
+  }
+  // Before / After live in the rest of the app for now.
+  dzExit();
+  if (phase === "before") {
+    selectPhase("before");
+  } else {
+    setMainTab("timeline");
+  }
+}
+// "Elle choisit During trop tôt" is safe: no mic until consent + her start.
+async function openDuring(appt) {
+  if (!dz) dzInit();
+  dz.appt = appt || DZ_APPOINTMENTS[0];
+  dz.screen = "loading"; dzRender();
+  try {
+    const { visit } = await dzApi("/start", { appointment: dz.appt, use_demo_brief: false, quick_answers: [], end_in_seconds: DZ_DEMO_END_IN });
+    dz.visit = visit;
+    dz.screen = visit.state === "QUICK_QUESTIONS" ? "quick" : "checklist";
+  } catch (e) { dz.error = e.message; dz.screen = "error"; }
+  dzRender();
+}
+function dzPickAppointment(id) { openDuring(DZ_APPOINTMENTS.find((a) => a.id === id)); }
+function dzResumeVisit(v) {
+  dzInit();
+  dz.visit = v; dz.t = v.elapsed || 0; dz.appt = v.appointment || DZ_APPOINTMENTS[0];
+  if (v.consent) dz.consent = { ...v.consent };
+  const map = { QUICK_QUESTIONS: "quick", LOAD_CHECKLIST: "checklist", CONSENT_GIVEN: "consent", NO_AUDIO: "noaudio", RECAP: "recap", ASK_MO: "ask" };
+  if (["LISTEN", "END_CHECK", "PAUSED"].includes(v.state)) {
+    dz.screen = "listen"; dz.signalDismissed = true;
+    dz.demoIdx = DZ_DEMO_SCRIPT.filter((s) => s.t <= dz.t).length;
+    dz.timer = setInterval(dzTick, 1000);
+    if (v.state === "LISTEN" && dz.micMode === "speech") dzStartSpeech();
+  } else {
+    dz.screen = map[v.state] || "checklist";
+  }
+  dzRender();
+}
+function dzMount() {
+  const el = document.getElementById("during-screen");
+  el.classList.remove("hidden");
+  el.className = "dz-screen dz-pop";
+}
+// The X always goes back to the onboarding; the visit stays saved on the server.
+function dzClose() {
+  if (!dz || dz.screen === "phases") return dzExit();
+  openOnboarding();
+}
+function dzExit() {
+  if (dz) { dzStopListening(); clearInterval(dz.timer); }
+  const el = document.getElementById("during-screen");
+  el.className = "hidden"; el.innerHTML = "";
+  dz = null; updateDynamicIslandAndOrb();
+}
+
+// ---- rendering -------------------------------------------------------------
+function dzRender() {
+  const el = document.getElementById("during-screen");
+  if (!dz || !el) return;
+  const v = dz.visit;
+  el.classList.toggle("dz-chat", dz.screen === "ask");
+  const views = { phases: dzViewPhases, appointments: dzViewAppointments,
+                  loading: dzViewLoading, error: dzViewError, quick: dzViewQuick, checklist: dzViewChecklist,
+                  consent: dzViewConsent, listen: dzViewListen, noaudio: dzViewNoAudio, recap: dzViewRecap,
+                  ask: dzViewAsk, done: dzViewDone };
+  el.innerHTML = (views[dz.screen] || dzViewLoading)(v);
+  const sc = el.querySelector("[data-autoscroll]");
+  if (sc) sc.scrollTop = sc.scrollHeight;
+}
+function dzViewPhases() {
+  const cur = dz.current;
+  const resume = cur ? `<div class="dz-info" style="margin-bottom:16px">
+      <div class="dz-row-t">Tu as un rendez-vous en cours avec Mo</div>
+      <div class="dz-row-s">${esc((cur.appointment && cur.appointment.doctor) || "")} · tout ce que tu as commencé est gardé.</div>
+      <p style="margin:12px 0 0"><button class="dz-btn dz-btn-primary" onclick="dzChoosePhase('during')">Reprendre</button></p></div>` : "";
+  const card = (phase, over, title, desc, hint) => `<button class="dz-card dz-phase" onclick="dzChoosePhase('${phase}')">
+      <div class="dz-overline">${over}</div>
+      <div class="dz-row-t" style="font-size:18px;margin-top:4px">${title}</div>
+      <div class="dz-row-s" style="font-size:13.5px">${desc}</div>
+      <div class="dz-row-s" style="color:var(--dz-primary);font-weight:700;margin-top:8px">${hint} ›</div></button>`;
+  return dzHead() + `<div class="dz-scroll">
+    <h1 class="dz-stat">Où en es-tu de ton rendez-vous ?</h1>
+    <p class="dz-sub">Choisis le moment. Tu peux revenir ici à tout moment.</p>
+    ${resume}
+    ${card("before", "Avant", "Préparer mon rendez-vous", "Raconte ce qui ne va pas avec tes mots. Mo prépare un message clair pour ton spécialiste.", "Mon rendez-vous n'a pas encore eu lieu")}
+    ${card("during", "Pendant", "Je suis en consultation", "Mo écoute, avec l'accord du médecin, et te rappelle ce que tu voulais dire.", "Je suis chez le médecin")}
+    ${card("after", "Après", "Revenir sur mon rendez-vous", "Vérifie ce qui a été dit et décidé, et prépare le suivi.", "Ma consultation est terminée")}
+  </div>`;
+}
+function dzViewAppointments() {
+  const rows = DZ_APPOINTMENTS.map((a) => `<button class="dz-row dz-phase" style="border:0;border-bottom:1px solid var(--dz-border);background:none;margin:0" onclick="dzPickAppointment('${a.id}')">
+      <div class="dz-row-ic">${dzIcon("list")}</div>
+      <div style="flex:1"><div class="dz-row-t">${esc(a.doctor)}</div><div class="dz-row-s">${esc(a.specialty)} · ${esc(a.when)}</div></div>
+      <span style="color:var(--dz-muted)">›</span></button>`).join("");
+  return dzHead() + `<div class="dz-scroll">
+    <h1 class="dz-stat">Quel rendez-vous ?</h1>
+    <p class="dz-sub">Tu as plusieurs rendez-vous à venir. Choisis celui où tu es.</p>
+    <div class="dz-card">${rows}</div></div>`;
+}
+function dzViewLoading() { return dzHead() + `<div class="dz-scroll"><p class="dz-sub">Je prépare ta liste…</p></div>`; }
+function dzViewError() {
+  return dzHead() + `<div class="dz-scroll"><h1 class="dz-stat">Oups</h1>
+    <div class="dz-alert"><div class="dz-alert-title">${dzIcon("warn")}<span>Je n'ai pas pu charger ta liste</span></div>
+    <p>${esc(dz.error)}</p><p><button class="dz-btn dz-btn-primary" onclick="openDuring()">Réessayer</button></p></div></div>`;
+}
+function dzChecklistRows(v, withActions) {
+  return v.checklist.map((i) => {
+    const [label, cls] = DZ_STATUS[i.status] || DZ_STATUS.open;
+    const ok = i.status === "covered" || i.status === "covered_by_member";
+    const quote = (i.status === "covered" || i.status === "partial") && i.quote ? `<div class="dz-row-s">« ${esc(i.quote)} »</div>` : "";
+    const act = withActions && (i.status === "open" || i.status === "not_raised")
+      ? `<button class="dz-linkbtn" onclick="dzCoveredByMe('${i.id}')">Je l'ai déjà demandé</button>` : "";
+    return `<div class="dz-row"><div class="dz-row-ic ${ok ? "ok" : ""}">${ok ? dzIcon("check") : dzIcon("list")}</div>
+      <div style="flex:1;min-width:0"><div class="dz-row-t">${esc(i.text)}${i.priority === "high" ? ' <span class="dz-chip tint" style="padding:2px 8px;font-size:11px;cursor:default">important</span>' : ""}</div>${quote}${act}</div>
+      <span class="dz-chip ${cls}" style="cursor:default">${label}</span></div>`;
+  }).join("");
+}
+// "Aucun brief Before" -> 3 questions rapides sur le motif, one per screen.
+function dzViewQuick(v) {
+  const q = dz.quick, step = q.step;
+  const bar = `<div class="dz-progress">${[0, 1, 2].map((i) => `<span class="${i <= step ? "on" : ""}"></span>`).join("")}</div>`;
+  const intro = step === 0 ? `<div class="dz-info" style="margin-bottom:16px"><div class="dz-row-t">Tu n'as pas préparé ce rendez-vous</div>
+      <div class="dz-row-s">Pas grave. 3 questions rapides et je saurai quoi te rappeler pendant la consultation.</div></div>` : "";
+  let body = "";
+  if (step === 0) {
+    body = `<h1 class="dz-stat" style="font-size:26px">Pourquoi viens-tu voir le médecin aujourd'hui ?</h1>
+      <p class="dz-sub">Avec tes mots, comme tu le dirais à un proche.</p>
+      <input id="dz-q-reason" class="dz-field" value="${esc(q.reason)}" oninput="dz.quick.reason=this.value" placeholder="Ex : une toux qui ne passe pas" />`;
+  } else if (step === 1) {
+    body = `<h1 class="dz-stat" style="font-size:26px">Depuis combien de temps ça dure ?</h1>
+      <p class="dz-sub">Le médecin le demande presque toujours.</p>
+      <div class="dz-chips">${DZ_DURATIONS.map((d) => `<button class="dz-chip ${q.duration === d ? "on" : ""}" onclick="dzQuickDuration('${d.replace("'", "\\'")}')">${d}</button>`).join("")}</div>`;
+  } else {
+    const pts = q.points.map((p, i) => `<div class="dz-row" style="align-items:center"><div class="dz-row-ic">${dzIcon("check")}</div><div class="dz-row-t" style="flex:1">${esc(p)}</div>
+        <button class="dz-linkbtn" onclick="dzQuickRemove(${i})">Retirer</button></div>`).join("");
+    body = `<h1 class="dz-stat" style="font-size:26px">Qu'est-ce que tu ne veux pas oublier de dire ou de demander ?</h1>
+      <p class="dz-sub">Je te le rappellerai si ce n'est pas abordé. Un point à la fois.</p>
+      ${pts ? `<div class="dz-card" style="margin-bottom:12px">${pts}</div>` : ""}
+      <form class="dz-composer" onsubmit="dzQuickAdd(event)">
+        <input id="dz-q-point" class="dz-field" value="${esc(q.point)}" oninput="dz.quick.point=this.value" placeholder="Ex : je suis épuisée tout le temps" autocomplete="off" />
+        <button class="dz-send" aria-label="Ajouter">${dzIcon("plus")}</button></form>`;
+  }
+  const next = step < 2 ? `<button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzQuickNext()">Suivant</button>`
+                        : `<button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzQuickSubmit()">Voir ma liste</button>`;
+  const back = step > 0 ? `<button class="dz-linkbtn" onclick="dzQuickBack()">‹ Retour</button>` : `<span></span>`;
+  return dzHead(`<span style="color:var(--dz-muted)">${step + 1} sur 3</span>`) + `<div class="dz-scroll">
+    ${bar}${intro}${body}
+    <p class="dz-live" style="color:var(--dz-warn);font-style:normal">${esc(dz.notice)}</p>
+    ${next}
+    <div style="display:flex;justify-content:space-between;margin-top:14px">${back}
+      <button class="dz-linkbtn" onclick="${step < 2 ? "dzQuickNext(true)" : "dzQuickSubmit()"}">Passer</button></div>
+    <div style="text-align:center;margin-top:22px"><button class="dz-linkbtn" style="color:var(--dz-muted)" onclick="dzUseDemoBrief()">Démo : utiliser un brief déjà préparé</button></div>
+  </div>`;
+}
+function dzViewChecklist(v) {
+  const src = { brief: "ton brief « Avant »", demo: "le brief de démo", quick_questions: "tes réponses" }[v.brief_source] || "ton brief";
+  return dzHead() + `<div class="dz-scroll">
+    <h1 class="dz-stat">${v.checklist.length} points à ne pas oublier</h1>
+    <p class="dz-sub">Je les ai pris dans ${src}. Je n'en ajoute aucun de moi-même.</p>
+    <div class="dz-card">${dzChecklistRows(v, false) || '<p class="dz-sub">Aucun point.</p>'}</div>
+    <div style="height:16px"></div>
+    <button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzGoConsent()">Continuer</button>
+  </div>`;
+}
+function dzToggle(key, label) {
+  return `<div class="dz-row" style="align-items:center"><div style="flex:1" class="dz-row-t">${label}</div>
+    <button class="dz-toggle ${dz.consent[key] ? "on" : ""}" onclick="dzSetConsent('${key}')" role="switch" aria-checked="${dz.consent[key]}" aria-label="${esc(label)}"></button></div>`;
+}
+function dzViewConsent() {
+  const both = dz.consent.doctor && dz.consent.member;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  return dzHead() + `<div class="dz-scroll">
+    <h1 class="dz-stat">Demande l'accord du médecin</h1>
+    <p class="dz-sub">Rien ne démarre sans son accord et le tien. Tu peux arrêter à tout moment.</p>
+    <div class="dz-info" style="margin-bottom:14px"><div class="dz-overline">Tu peux lui dire</div>
+      <div class="dz-row-t" style="margin-top:6px">« J'utilise Mo, l'assistant d'Alan, pour ne rien oublier de ce que je voulais vous dire. Il peut écouter notre échange, ça vous va ? »</div>
+      <div class="dz-row-s">S'il refuse, aucun souci : tu me diras tes points après.</div></div>
+    <div class="dz-card">
+      <span class="dz-ph">À valider · interrupteur absent du design system</span>
+      ${dzToggle("doctor", "Le médecin est d'accord")}
+      ${dzToggle("member", "Je suis d'accord pour le traitement de l'audio")}
+    </div>
+    <div style="height:14px"></div>
+    <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:4px"><div class="dz-seg">
+      <button class="${dz.micMode === "speech" ? "on" : ""}" onclick="dzSetMode('speech')">Micro</button>
+      <button class="${dz.micMode === "demo" ? "on" : ""}" onclick="dzSetMode('demo')">Transcript démo</button>
+    </div><div class="dz-seg">
+      <button class="${dz.lang === "fr-FR" ? "on" : ""}" onclick="dzSetLang('fr-FR')">Français</button>
+      <button class="${dz.lang === "en-US" ? "on" : ""}" onclick="dzSetLang('en-US')">English</button>
+    </div></div>
+    ${dz.micMode === "speech" && !SR ? '<p class="dz-sub" style="text-align:center;margin-top:6px">Ce navigateur ne sait pas écouter : passe en démo ou saisis les phrases à la main.</p>' : ""}
+    <div style="height:14px"></div>
+    <button class="dz-btn dz-btn-primary dz-btn-block" ${both ? "" : "disabled"} onclick="dzStartListening()">Commencer l'écoute</button>
+    <div style="height:10px"></div>
+    <button class="dz-btn dz-btn-secondary dz-btn-block" onclick="dzRefused()">Le médecin refuse</button>
+  </div>`;
+}
+function dzViewListen(v) {
+  const st = v.state;
+  const sig = v.signals[0];
+  const sigCard = sig && !dz.signalDismissed ? `<div class="dz-alert dz-pop" style="margin-bottom:12px">
+      <div class="dz-alert-title">${dzIcon("warn")}<span>${esc(sig.text)}</span></div>
+      <p style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px"><button class="dz-btn dz-btn-secondary" style="padding:8px 14px;font-size:13px" onclick="dzCoveredByMe('${sig.item_id}')">Je l'ai demandé</button>
+      <button class="dz-btn dz-btn-secondary" style="padding:8px 14px;font-size:13px" onclick="dzDismissSignal()">Plus tard</button></p></div>` : "";
+  const paused = st === "PAUSED" ? `<div class="dz-info" style="margin-bottom:12px"><div class="dz-row-t">Écoute en pause</div>
+      <div class="dz-row-s">Pas de réponse à la question de fin. La transcription est conservée.</div>
+      <p style="margin:12px 0 0"><button class="dz-btn dz-btn-primary" onclick="dzResume()">Reprendre l'écoute</button></p></div>` : "";
+  let body;
+  if (dz.tab === "list") {
+    body = `<div class="dz-card">${dzChecklistRows(v, true)}</div>`;
+  } else {
+    const spans = v.spans.map((s) => `<p>${esc(s.text)}${s.confidence < 0.6 ? ' <span class="dz-chip" style="cursor:default;padding:2px 8px;font-size:11px">à vérifier</span>' : ""}</p>`).join("");
+    const gaps = v.gaps.map((g) => `<p class="gap">Écoute interrompue ${g.from}–${g.to}</p>`).join("");
+    body = `<div class="dz-card dz-tx">${spans || '<p class="dz-sub" style="margin:0">Rien d\'entendu pour l\'instant.</p>'}${gaps}</div>
+      <div class="dz-live">${esc(dz.interim || dz.notice)}</div>`;
+  }
+  const manual = dz.tab === "tx" ? `<form class="dz-composer" style="margin-bottom:10px" onsubmit="dzManualSpan(event)"><span class="plus">${dzIcon("plus")}</span>
+      <input id="dz-manual" class="dz-field" placeholder="Ajouter une phrase à la main" autocomplete="off" />
+      <button class="dz-send" aria-label="Envoyer">${dzIcon("send")}</button></form>` : "";
+  const modal = st === "END_CHECK" ? `<div class="dz-scrim"><div class="dz-modal dz-pop">
+      <span class="dz-ph">À valider · fenêtre absente du design system</span>
+      <div class="dz-stat" style="font-size:22px;margin:4px 0 14px">Votre rendez-vous est-il toujours en cours, ou terminé ?</div>
+      <button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzEndAnswer('finished')">Terminé</button>
+      <div style="height:8px"></div>
+      <button class="dz-btn dz-btn-secondary dz-btn-block" onclick="dzEndAnswer('ongoing')">Toujours en cours</button>
+    </div></div>` : "";
+  const heard = st === "LISTEN" ? `<span class="dz-rec"></span> ${dzClock(dz.t)}` : dzClock(dz.t);
+  const indicator = st === "PAUSED" ? "" : `<div style="padding:0 18px"><span class="dz-consent-ind">${dzIcon("check")} Accord du médecin · ${dz.micMode === "demo" ? "démo" : dz.lang === "fr-FR" ? "français" : "english"}</span></div>`;
+  return dzHead(heard) + `<h1 class="dz-stat" style="padding:0 18px;font-size:24px">${st === "PAUSED" ? "En pause" : "J'écoute"}</h1>${indicator}
+    <div class="dz-tabs" style="margin-top:6px"><button class="${dz.tab === "list" ? "on" : ""}" onclick="dzTab('list')">Ma liste</button>
+      <button class="${dz.tab === "tx" ? "on" : ""}" onclick="dzTab('tx')">Transcription</button></div>
+    <div class="dz-scroll" ${dz.tab === "tx" ? 'data-autoscroll style="padding-bottom:200px"' : ""}>${sigCard}${paused}${body}</div>
+    <div class="dz-dock">${manual}<button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzFinish()">Terminer</button></div>${modal}`;
+}
+function dzViewNoAudio(v) {
+  const pts = v.member_points.map((p) => `<div class="dz-row"><div class="dz-row-ic">${dzIcon("check")}</div><div class="dz-row-t">${esc(p.text)}</div></div>`).join("");
+  return dzHead() + `<div class="dz-scroll">
+    <h1 class="dz-stat">Sans écoute</h1>
+    <p class="dz-sub">Pas de souci. Dis-moi ce que tu voulais aborder, je le range pour ton suivi. Je ne fais que structurer tes mots.</p>
+    ${pts ? `<div class="dz-card" style="margin-bottom:14px">${pts}</div>` : ""}
+    <form class="dz-composer" onsubmit="dzNoAudioAdd(event)"><span class="plus">${dzIcon("plus")}</span>
+      <input id="dz-na" class="dz-field" placeholder="Un point à garder" autocomplete="off" />
+      <button class="dz-send" aria-label="Ajouter">${dzIcon("send")}</button></form>
+    <div style="height:16px"></div>
+    <button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzNoAudioDone()">Voir le récap</button>
+  </div>`;
+}
+function dzViewRecap(v) {
+  const unc = v.checklist.filter((i) => ["open", "not_raised", "partial"].includes(i.status))
+    .sort((a, b) => (a.priority !== "high") - (b.priority !== "high")).slice(0, 3);
+  const total = v.checklist.filter((i) => ["open", "not_raised", "partial"].includes(i.status)).length;
+  const signaled = new Set(v.signals.map((s) => s.item_id));
+  const cards = unc.map((i) => `<div class="dz-alert" style="margin-bottom:10px"><div class="dz-alert-title">${dzIcon("warn")}<span>${esc(i.text)}</span></div>
+      <p>${i.status === "partial" && i.quote ? `Abordé en partie : « ${esc(i.quote)} »` : "Je ne l'ai pas entendu dans la consultation."}
+      ${signaled.has(i.id) ? " Je te l'ai signalé pendant la consultation." : i.deferred ? " Je l'ai gardé pour la fin." : ""} <em>(${dzListLabel(v)})</em></p></div>`).join("")
+    + (total > unc.length ? `<p class="dz-sub" style="margin:4px 4px 0">+ ${total - unc.length} autre${total - unc.length > 1 ? "s" : ""} point${total - unc.length > 1 ? "s" : ""} dans ta liste : demande-moi.</p>` : "");
+  const done = v.checklist.filter((i) => i.status === "covered" || i.status === "covered_by_member");
+  return dzHead() + `<div class="dz-scroll">
+    <h1 class="dz-stat">${total ? `${total} point${total > 1 ? "s" : ""} à vérifier` : "Rien en attente dans ta liste"}</h1>
+    <p class="dz-sub">${total ? "D'après ce que j'ai entendu." : "Je ne peux pas tout vérifier pour autant : demande-moi ce qui reste incertain."}</p>
+    ${cards || `<div class="dz-info" style="margin-bottom:10px"><div class="dz-row-t">Ce que j'ai compris</div><div class="dz-row-s">Les points de ta liste ont été abordés ou marqués par toi. Les médicaments, doses et valeurs ne sont pas vérifiés ici.</div></div>`}
+    ${done.length ? `<div class="dz-overline" style="margin:16px 4px 6px">Déjà abordés</div><div class="dz-card">${dzChecklistRows({ checklist: done }, false)}</div>` : ""}
+  </div>
+  <div class="dz-float" onclick="dzGoAsk()"><i>${dzIcon("chat")}</i>Ai-je oublié quelque chose ?</div>
+  <div class="dz-dock"><button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzGoAsk()">Demander à Mo</button></div>`;
+}
+function dzAnswerBubbles(ans) {
+  const out = [];
+  if (ans.items.length) {
+    const n = ans.items.length, pl = n > 1;
+    const intro = ans.listened
+      ? `D'après ce que j'ai entendu, ${n} point${pl ? "s" : ""} n'${pl ? "ont" : "a"} pas été abordé${pl ? "s" : ""} :`
+      : `Je n'ai pas écouté la consultation. Voici ${pl ? `les ${n} points` : "le point"} de ta liste que tu n'as pas marqué${pl ? "s" : ""} comme abordé${pl ? "s" : ""} :`;
+    const label = (i) => i.origin === "member_added" ? "ajouté par toi" : i.source === "checklist" ? dzListLabel(dz.visit) : (DZ_SOURCE_LABEL[i.source] || "");
+    out.push(intro + "<br>" + ans.items.map((i) => `• ${esc(i.text)} <span style="color:var(--dz-muted)">(${label(i)})</span>`).join("<br>"));
+  } else {
+    out.push("Je n'ai pas de point en attente dans ta liste.");
+  }
+  if (ans.items.length) out.push(ans.can_still_say ? "Tu peux encore le dire au médecin avant de partir." : "Tu as quitté le cabinet : écris-moi le point et je l'ajoute à ton suivi pour le médecin.");
+  ans.gaps.forEach((g) => out.push(`Je n'ai rien entendu entre ${g.from} et ${g.to} : je ne peux pas dire si c'était dedans.`));
+  out.push("Ce que je ne peux pas vérifier : " + ans.limits.map(esc).join(" "));
+  return out;
+}
+function dzViewAsk(v) {
+  const msgs = dz.chat.map((m) => m.role === "me"
+    ? `<div class="dz-bubble me">${esc(m.text)}</div><div class="dz-lu">lu ✓✓</div>`
+    : `<div class="dz-bubble mo">${m.html}</div>`).join("");
+  const chips = ["Ai-je oublié quelque chose ?", "Il en a parlé", "Ajouter un point"].concat(v.left_office ? [] : ["J'ai quitté le cabinet"])
+    .map((c) => `<button class="dz-chip on" onclick="dzAskChip('${c}')">${c}</button>`).join("");
+  const choices = dz.choices && dz.choices.length ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px">${dz.choices.map((c) => `<button class="dz-chip" onclick="dzPickCovered('${c.id}')">${esc(c.text)}</button>`).join("")}</div>` : "";
+  const now = new Date(); const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return dzHead(`<button class="dz-btn dz-btn-secondary" style="padding:8px 14px;font-size:13px" onclick="dzHandoff()">Terminer</button>`) +
+    `<div class="dz-scroll" data-autoscroll style="padding-bottom:150px">
+      <div class="dz-sep">Aujourd'hui à ${hhmm}</div>
+      <div class="dz-bubble mo">Je suis là. Tu veux que je vérifie si tu as oublié quelque chose ?</div>
+      ${msgs}${choices}
+      ${dz.handoffErr ? `<div class="dz-alert" style="margin-top:10px"><div class="dz-alert-title">${dzIcon("warn")}<span>Je n'ai pas pu préparer le résumé</span></div><p>${esc(dz.handoffErr)}</p><p><button class="dz-btn dz-btn-primary" onclick="dzHandoff()">Réessayer</button> <button class="dz-btn dz-btn-secondary" onclick="dzClose()">Plus tard</button></p></div>` : ""}
+    </div>
+    <div class="dz-dock"><div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none">${chips}</div>
+      <form class="dz-composer" onsubmit="dzAskSubmit(event)"><span class="plus">${dzIcon("plus")}</span>
+        <input id="dz-ask" class="dz-field" placeholder="Ton message" autocomplete="off" />
+        <span class="mic">${dzIcon("mic")}</span></form></div>`;
+}
+function dzViewDone() {
+  return dzHead() + `<div class="dz-scroll"><h1 class="dz-stat">C'est enregistré</h1>
+    <p class="dz-sub">Le rendez-vous est dans ta chronologie. Je te propose de confirmer les détails médicaux avec toi, un par un.</p>
+    <button class="dz-btn dz-btn-primary dz-btn-block" onclick="dzChoosePhase('after')">Voir ma chronologie</button></div>`;
+}
+
+// ---- actions ---------------------------------------------------------------
+async function dzSafe(fn) {
+  try { return await fn(); }
+  catch (e) { dz.notice = "Erreur : " + e.message; dzRender(); }
+}
+function dzQuickNext(skip) {
+  const q = dz.quick; dz.notice = "";
+  if (q.step === 0 && skip) q.reason = "";
+  if (q.step === 1 && skip) q.duration = "";
+  q.step = Math.min(2, q.step + 1); dzRender();
+}
+function dzQuickBack() { dz.quick.step = Math.max(0, dz.quick.step - 1); dz.notice = ""; dzRender(); }
+function dzQuickDuration(d) { dz.quick.duration = dz.quick.duration === d ? "" : d; dzRender(); }
+function dzQuickAdd(ev) {
+  ev.preventDefault();
+  const t = dz.quick.point.trim();
+  if (t) { dz.quick.points.push(t); dz.quick.point = ""; }
+  dzRender();
+  const i = document.getElementById("dz-q-point"); if (i) i.focus();
+}
+function dzQuickRemove(i) { dz.quick.points.splice(i, 1); dzRender(); }
+async function dzQuickSubmit() {
+  const q = dz.quick;
+  if (q.point.trim()) { q.points.push(q.point.trim()); q.point = ""; }
+  const answers = [], important = [];
+  if (q.reason.trim()) { answers.push(q.reason.trim()); important.push(false); }
+  if (q.duration && q.duration !== "Je ne sais pas") { answers.push("depuis " + q.duration.toLowerCase()); important.push(false); }
+  q.points.forEach((p) => { answers.push(p); important.push(true); });   // "points marqués importants"
+  if (!answers.length) { dz.notice = "Réponds à au moins une question pour que je puisse t'aider."; return dzRender(); }
+  dzSafe(async () => { dz.visit = (await dzApi("/quick-questions", { answers, important })).visit; dz.notice = ""; dz.screen = "checklist"; dzRender(); });
+}
+async function dzUseDemoBrief() {
+  dzSafe(async () => { dz.visit = (await dzApi("/start", { appointment: dz.appt, use_demo_brief: true, quick_answers: [], end_in_seconds: DZ_DEMO_END_IN })).visit; dz.screen = "checklist"; dzRender(); });
+}
+function dzGoConsent() { dz.screen = "consent"; dzRender(); }
+function dzSetConsent(k) { dz.consent[k] = !dz.consent[k]; dzRender(); }
+function dzSetMode(m) { dz.micMode = m; dzStore("dz.mode", m); dzRender(); }
+function dzSetLang(l) { dz.lang = l; dzStore("dz.lang", l); dzRender(); }
+async function dzRefused() {
+  dzSafe(async () => {
+    dz.visit = (await dzApi("/consent", { doctor: false, member: dz.consent.member, mic_available: true })).visit;
+    dz.screen = "noaudio"; dzRender();
+  });
+}
+async function dzStartListening() {
+  dzSafe(async () => {
+    await dzApi("/consent", { doctor: true, member: true, mic_available: true });
+    dz.visit = (await dzApi("/listen/start", {})).visit;   // D1: the server refuses without consent
+    dz.screen = "listen"; dz.t = 0; dz.demoIdx = 0; dz.tab = "list";
+    dz.timer = setInterval(dzTick, 1000);
+    if (dz.micMode === "speech") dzStartSpeech(); else dz.notice = "Transcript de démo en cours.";
+    updateDynamicIslandAndOrb(); dzRender();
+  });
+}
+function dzTab(t) { dz.tab = t; dzRender(); }
+function dzDismissSignal() { dz.signalDismissed = true; dzRender(); }
+function dzEnqueue(fn) { dz.queue = dz.queue.then(fn).catch((e) => { dz.notice = "Erreur : " + e.message; }); return dz.queue; }
+
+async function dzSendSpan(text, confidence) {
+  return dzEnqueue(async () => {
+    if (!dz || !["LISTEN", "END_CHECK"].includes(dz.visit.state)) return;
+    const r = await dzApi("/span", { span: text, t: dz.t, confidence: confidence ?? 0.9 });
+    dz.visit = r.visit;
+    if (r.signal && r.signal.status === "shown") {
+      dz.signalDismissed = false;
+      if (navigator.vibrate) navigator.vibrate(60);          // one discreet vibration
+    }
+    dzRender();
+  });
+}
+async function dzTick() {
+  if (!dz || !dz.visit) return;
+  const st = dz.visit.state;
+  if (st === "LISTEN" || st === "END_CHECK" || st === "PAUSED") dz.t += 1;
+  if (dz.micMode === "demo" && st === "LISTEN") {
+    while (dz.demoIdx < DZ_DEMO_SCRIPT.length && DZ_DEMO_SCRIPT[dz.demoIdx].t <= dz.t) {
+      const s = DZ_DEMO_SCRIPT[dz.demoIdx++];
+      dzSendSpan(s.text, s.confidence);
+    }
+  }
+  if (dz.t % 2 === 0) {
+    dzEnqueue(async () => {
+      if (!dz) return;
+      const r = await dzApi("/tick", { t: dz.t, pressed_terminer: false });
+      const changed = r.visit.state !== dz.visit.state;
+      dz.visit = r.visit;
+      if (changed) { if (r.visit.state === "PAUSED") dzStopListening(true); dzRender(); }
+    });
+  }
+  const clk = document.querySelector("#during-screen .dz-head-right");
+  if (clk && dz.screen === "listen") clk.innerHTML = (st === "LISTEN" ? '<span class="dz-rec"></span> ' : "") + dzClock(dz.t);
+}
+async function dzEndAnswer(answer) {
+  dzSafe(async () => {
+    dz.visit = (await dzApi("/end-answer", { answer, t: dz.t })).visit;
+    if (answer === "finished") dzToRecap(); else dzRender();
+  });
+}
+async function dzResume() {
+  dzSafe(async () => {
+    dz.visit = (await dzApi("/resume", { t: dz.t })).visit;
+    if (dz.micMode === "speech") dzStartSpeech();
+    dzRender();
+  });
+}
+async function dzFinish() {
+  dzSafe(async () => {
+    await dzEnqueue(async () => {});
+    await dzApi("/tick", { t: dz.t, pressed_terminer: true });   // T18: no modal after Terminer
+    dz.visit = (await dzApi("/finish", {})).visit;
+    dzToRecap();
+  });
+}
+function dzToRecap() { dzStopListening(); clearInterval(dz.timer); dz.screen = "recap"; updateDynamicIslandAndOrb(); dzRender(); }
+async function dzCoveredByMe(id) {
+  dzSafe(async () => { dz.visit = (await dzApi("/covered-by-member/" + id, {})).visit; dz.signalDismissed = true; dzRender(); });
+}
+async function dzManualSpan(ev) {
+  ev.preventDefault();
+  const input = document.getElementById("dz-manual");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  dz.tab = "tx";
+  dzSendSpan(text, 0.9);
+}
+async function dzNoAudioAdd(ev) {
+  ev.preventDefault();
+  const input = document.getElementById("dz-na");
+  const text = input.value.trim();
+  if (!text) return;
+  dzSafe(async () => { dz.visit = (await dzApi("/point", { text })).visit; dzRender(); });
+}
+async function dzNoAudioDone() {
+  dzSafe(async () => { dz.visit = (await dzApi("/no-audio", { points: [] })).visit; dz.screen = "recap"; dzRender(); });
+}
+
+// ---- ASK_MO ----------------------------------------------------------------
+function dzGoAsk() { dz.screen = "ask"; dz.choices = []; dzRender(); }
+async function dzLeftOffice() {
+  dzSafe(async () => {
+    dz.visit = (await dzApi("/left-office", {})).visit;
+    dz.chat.push({ role: "me", text: "J'ai quitté le cabinet" });
+    dz.chat.push({ role: "mo", html: "D'accord. Ce que tu ajoutes maintenant ira dans ton message de suivi pour le médecin." });
+    dzRender();
+  });
+}
+function dzAskChip(c) {
+  if (c === "J'ai quitté le cabinet") return dzLeftOffice();
+  if (c === "Ajouter un point") { const i = document.getElementById("dz-ask"); i.placeholder = "Écris le point à ajouter"; i.focus(); return; }
+  if (c === "Il en a parlé") { dzAsk("Il en a parlé"); return; }
+  dzAsk(c);
+}
+async function dzAskSubmit(ev) {
+  ev.preventDefault();
+  const input = document.getElementById("dz-ask");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  dzAsk(text);
+}
+async function dzAsk(text) {
+  dz.chat.push({ role: "me", text });
+  dzRender();
+  dzSafe(async () => {
+    const r = await dzApi("/ask", { text });           // D9: never appended to the visit transcript
+    dz.visit = r.visit; dz.choices = [];
+    const rep = r.reply;
+    if (rep.kind === "forgotten_check") dzAnswerBubbles(rep.answer).forEach((h) => dz.chat.push({ role: "mo", html: h }));
+    else (rep.messages || []).forEach((m) => dz.chat.push({ role: "mo", html: esc(m) }));
+    if (rep.kind === "clarify") dz.choices = rep.choices || [];
+    dzRender();
+  });
+}
+async function dzPickCovered(id) {
+  dzSafe(async () => {
+    dz.visit = (await dzApi("/covered-by-member/" + id, {})).visit; dz.choices = [];
+    dz.chat.push({ role: "mo", html: "Noté : je le marque comme abordé." });
+    dzRender();
+  });
+}
+async function dzHandoff() {
+  dz.handoffErr = "";
+  dzSafe(async () => {
+    const { handoff } = await dzApi("/handoff", {});
+    if (handoff.transcript.trim().length < 10) { dz.screen = "done"; dzRender(); return; }
+    try {
+      const res = await fetch("/api/visits/summarize", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transcript: handoff.transcript, appointment_date: (dz.appt && dz.appt.date) || VISIT_INFO.date,
+                               doctor_name: (dz.appt && dz.appt.doctor) || VISIT_INFO.doctor,
+                               specialty: (dz.appt && dz.appt.specialty) || VISIT_INFO.specialty, model: currentModel }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Échec du résumé");
+      appState = data.state; renderAll();
+      dz.screen = "done"; dzRender();
+    } catch (e) {                       // D12: keep the transcript, readable error + manual action
+      dz.handoffErr = e.message; dz.screen = "ask"; dzRender();
+    }
+  });
+}
+
+// ---- speech (reuses the Web Speech API, D10 restart) ------------------------
+function dzStartSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { dz.notice = "Micro non disponible ici : saisis les phrases à la main."; dz.micMode = "manual"; dz.tab = "tx"; return; }
+  dzStopListening(true);
+  const rec = new SR();
+  rec.lang = dz.lang; rec.continuous = true; rec.interimResults = true;
+  dz.recog = rec; dz.listening = true;
+  rec.onresult = (event) => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const alt = event.results[i][0];
+      if (event.results[i].isFinal) dzSendSpan(alt.transcript.trim(), typeof alt.confidence === "number" && alt.confidence > 0 ? alt.confidence : 0.9);
+      else interim += alt.transcript;
+    }
+    dz.interim = interim.trim();
+    const live = document.querySelector("#during-screen .dz-live");
+    if (live) live.textContent = dz.interim;
+  };
+  rec.onerror = (e) => {
+    dz.notice = e.error === "not-allowed" ? "Micro bloqué : saisis les phrases à la main." : "Micro : " + e.error;
+    if (e.error === "not-allowed") { dz.listening = false; dz.micMode = "manual"; dz.tab = "tx"; dzRender(); }
+  };
+  rec.onend = () => {                                     // E5: restart and record the gap
+    if (!dz || !dz.listening || dz.recog !== rec || dz.visit.state !== "LISTEN") return;
+    const from = dz.t;
+    dz.notice = "Écoute interrompue";
+    setTimeout(() => {
+      if (!dz || !dz.listening) return;
+      try { rec.start(); } catch (_) {}
+      if (dz.t - from >= 3) dzEnqueue(async () => { dz.visit = (await dzApi("/gap", { start: from, end: dz.t, reason: "listening_interrupted" })).visit; dzRender(); });
+    }, 1000);
+  };
+  try { rec.start(); } catch (e) { dz.notice = e.message; }
+}
+// Deep links: /?during opens the guided During checklist directly; /?phases opens phase picker.
+(function () {
+  const params = new URLSearchParams(location.search);
+  window.addEventListener("load", () => setTimeout(() => {
+    if (params.has("during")) { dzInit(); dz.screen = "appointments"; dzRender(); }
+    else if (params.has("phases")) { openOnboarding(); }
+  }, 300));
+})();
+function dzStopListening(keepFlag) {
+  if (!dz) return;
+  dz.listening = false;
+  if (dz.recog) { try { dz.recog.onend = null; dz.recog.stop(); } catch (_) {} dz.recog = null; }
+}
 </script>
 </body>
 </html>
