@@ -646,6 +646,101 @@ def due_commitments(state: dict[str, Any], today: str | None = None) -> list[dic
     return sorted(out, key=lambda c: c["due_date"])[:1]
 
 
+def resolve_confirmation(item_id: str, action: str, corrected_text: str = "") -> dict[str, Any]:
+    """Member confirms, corrects or drops a held clinical fact.
+
+    Only this moves a gated fact into memory. A correction is kept as a
+    correction, not silently overwritten: the doctor should learn their
+    instruction was misheard, so it reaches the doctor follow-up.
+    """
+    state = load_state()
+    item = next((p for p in state["pending_confirmations"] if p["id"] == item_id), None)
+    if item is None:
+        raise KeyError(item_id)
+    if action == "confirm":
+        item["status"] = "confirmed"
+    elif action == "correct":
+        item["status"] = "corrected"
+        item["corrected_by_member"] = True
+        item["original_text"] = item["proposed_text"]
+        item["final_text"] = corrected_text.strip() or item["proposed_text"]
+    elif action == "drop":
+        item["status"] = "dropped"
+    else:
+        raise ValueError(f"Unknown action: {action}")
+    item["resolved_at"] = _now_iso()
+
+    if item["status"] in ("confirmed", "corrected"):
+        state["next_memory_num"] = state.get("next_memory_num", 1)
+        mem = {
+            "id": f"mem_{state['next_memory_num']}",
+            "fact": item["final_text"],
+            "category": "lab" if item["kind"] in ("lab_value", "lab_order") else "medication",
+            "salience": "high",
+            "status": "active",
+            "is_temporary": False,
+            "noted_date": item.get("session_date", ""),
+            "source": "doctor_visit_confirmed",
+            "transcript_quote": item["transcript_quote"],
+            "corrected_by_member": item.get("corrected_by_member", False),
+            "created_at": _now_iso(),
+        }
+        state["next_memory_num"] += 1
+        state["memories"].insert(0, mem)
+        item["memory_id"] = mem["id"]
+
+    save_state(state)
+    return state
+
+
+def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dict[str, Any]:
+    """Rule-selected content for the two notes. The model only phrases these.
+
+    The two are deliberately not the same document. A doctor does not need
+    their own plan read back; they need what the member left unsaid and what
+    got misheard.
+    """
+    ids = set(visit.get("pending_confirmation_ids", []))
+    items = [p for p in state.get("pending_confirmations", []) if p["id"] in ids]
+
+    settled = [p for p in items if p["status"] in ("confirmed", "corrected")]
+    corrected = [p for p in items if p["status"] == "corrected"]
+    unresolved = [p for p in items if p["status"] == "pending"]
+
+    commitments = [
+        c for c in state.get("commitments", []) if c["id"] in set(visit.get("scheduled_commitment_ids", []))
+    ]
+
+    under_care = set(visit.get("episodes_under_care", []))
+    open_questions = []
+    for ep in state.get("episodes", []):
+        if ep["label"] not in under_care:
+            continue
+        for key, question in EPISODE_SLOTS:
+            if key not in (ep.get("slots") or {}):
+                open_questions.append({"episode": ep["label"], "slot": key, "question": question})
+
+    return {
+        "patient": {
+            "visit_title": visit.get("title", ""),
+            "confirmed_changes": [p["final_text"] for p in settled],
+            "commitments": [
+                {"label": c["label"], "due_date": c["due_date"], "as_spoken": c["interval_text"]}
+                for c in commitments
+            ],
+            "still_unconfirmed": [p["proposed_text"] for p in unresolved],
+        },
+        "doctor": {
+            "visit_title": visit.get("title", ""),
+            "misheard_and_corrected": [
+                {"heard": p.get("original_text", ""), "member_says": p["final_text"]} for p in corrected
+            ],
+            "never_asked": open_questions,
+            "unsourced_quantities": visit.get("unsourced_quantities", []),
+        },
+    }
+
+
 def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str] | None:
     """First unfilled slot, in EPISODE_SLOTS order, for the most recently updated open episode.
 
@@ -715,6 +810,26 @@ def _build_system_prompt(state: dict[str, Any], session: dict[str, Any]) -> tupl
             missing = ", ".join(k for k in SLOT_KEYS if k not in e.get("slots", {})) or "none"
             e_lines.append(f"- {e['label']} (opened {e['opened_session']}) | filled -> {filled} | still missing -> {missing}")
         sections.append("## Open Complaints & History Slots\n" + "\n".join(e_lines))
+
+    pending = [p for p in state.get("pending_confirmations", []) if p["status"] == "pending"]
+    if pending:
+        sections.append(
+            "## Held for confirmation (NOT in memory)\n"
+            + "\n".join(f"- {p['kind']}: {p['proposed_text']}" for p in pending[:6])
+            + "\nThese came from a visit transcript and the member has not confirmed them. "
+            "Do not treat them as established, do not repeat them back as fact, and do not act on them."
+        )
+
+    due = due_commitments(state)
+    if due:
+        c = due[0]
+        c["surfaced_count"] = c.get("surfaced_count", 0) + 1
+        sections.append(
+            "## Overdue commitment (raise this once, gently)\n"
+            f"'{c['label']}' was due {c['due_date']}, agreed at a visit: \"{c['transcript_quote']}\".\n"
+            "Nothing in the record shows it happened. Mention it once, ask whether it is done, and accept the answer. "
+            "Do not repeat it later in the same session, and never add advice about why it matters."
+        )
 
     nxt = _next_unfilled_slot(state)
     if nxt:
