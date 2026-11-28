@@ -2720,7 +2720,7 @@ def generate_mo_visit_share(
     started = time.perf_counter()
     response = client.messages.create(
         model=model_id,
-        max_tokens=320,
+        max_tokens=600,
         system=system_prompt,
         messages=[{"role": "user", "content": user_content}],
     )

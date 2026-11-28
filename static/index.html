@@ -402,12 +402,42 @@
     .mo-dot:nth-child(2) { animation-delay: 0.16s; }
     .mo-dot:nth-child(3) { animation-delay: 0.32s; }
     .rec-dot { animation: rec-pulse 1.1s ease-in-out infinite; }
+    @keyframes rec-bar {
+      0%, 100% { transform: scaleY(0.35); opacity: 0.55; }
+      50%      { transform: scaleY(1);    opacity: 1; }
+    }
+    .rec-bar {
+      display: inline-block;
+      width: 2.5px;
+      height: 12px;
+      border-radius: 9999px;
+      background: #ED4E4E;
+      transform-origin: center;
+      animation: rec-bar 0.9s ease-in-out infinite;
+    }
+    .rec-bar:nth-child(2) { animation-delay: 0.15s; height: 16px; }
+    .rec-bar:nth-child(3) { animation-delay: 0.30s; height: 10px; }
+    .rec-bar:nth-child(4) { animation-delay: 0.45s; height: 14px; }
+    @keyframes live-caret {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    .live-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      margin-left: 2px;
+      vertical-align: -2px;
+      border-radius: 1px;
+      background: #5B5BE6;
+      animation: live-caret 1s steps(1) infinite;
+    }
 
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
     @media (prefers-reduced-motion: reduce) {
-      .mo-orb::before, .mo-orb::after, .mo-ripple, .mo-mascot, .mo-hero-mascot, .mo-dot, .rec-dot {
+      .mo-orb::before, .mo-orb::after, .mo-ripple, .mo-mascot, .mo-hero-mascot, .mo-dot, .rec-dot, .rec-bar, .live-caret {
         animation: none !important;
       }
     }
@@ -656,18 +686,20 @@
           </div>
 
           <!-- ===============================================================
-               SHEET 1: DOCTOR'S VISIT CONVERSATION (Flagship Minimalist Sheet)
+               SHEET 1: DOCTOR'S VISIT LIVE TRANSCRIPT (Minimalist Recording)
                =============================================================== -->
           <div id="visit-sheet" class="hidden absolute inset-0 z-30 bg-[#1F2340]/26 backdrop-blur-[2px] flex-col justify-end">
-            <div class="sheet-animate bg-[#F5F8FD] rounded-t-[32px] shadow-2xl flex flex-col max-h-[92%] overflow-hidden">
+            <div class="sheet-animate bg-[#F5F8FD] rounded-t-[32px] shadow-2xl flex flex-col h-[92%] overflow-hidden">
+              <!-- Minimal Header -->
               <div class="px-5 pt-3.5 pb-2 flex items-center justify-between shrink-0">
                 <button onclick="closeVisitSheet()" class="alan-icon-btn w-9 h-9 rounded-[14px] flex items-center justify-center text-[#1F2340]" aria-label="Close">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
                 </button>
                 <div class="flex flex-col items-center">
-                  <div class="flex items-center gap-1.5 text-[12.5px] font-semibold text-[#1F2340]">
+                  <div id="visit-rec-pill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-[#E6EBF7] text-[12px] font-semibold text-[#1F2340]">
                     <span id="visit-rec-dot" class="hidden w-2 h-2 rounded-full bg-[#ED4E4E] rec-dot"></span>
-                    <span>Doctor's visit</span>
+                    <span id="visit-rec-status">Doctor's visit</span>
+                    <span id="visit-rec-timer" class="hidden mono text-[11px] font-medium text-[#6E7491] pl-0.5">00:00</span>
                   </div>
                   <div class="w-9 h-1 rounded-full bg-[#C8CFE5] mt-1.5"></div>
                 </div>
@@ -677,64 +709,58 @@
                 </button>
               </div>
 
-              <div class="px-5 pb-4 space-y-3.5 overflow-y-auto no-scrollbar flex-1 min-h-0">
-                <!-- Calm Centered Listening Orb -->
-                <div class="flex flex-col items-center pt-1">
-                  <div id="mo-visit-orb" onclick="toggleMic()" class="mo-orb w-20 h-20 mb-2.5">
-                    <span class="mo-ripple"></span>
-                    <div class="mo-orb-inner w-20 h-20">
-                      <img src="/static/mo-avatar.png" alt="Mo listening" class="mo-mascot w-full h-full object-contain object-bottom" />
+              <!-- Compact Live Recording Bar -->
+              <div class="px-5 pb-3 shrink-0 space-y-2.5">
+                <div class="alan-card px-3.5 py-2.5 flex items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div id="mo-visit-orb" onclick="toggleMic()" class="mo-orb w-11 h-11 shrink-0">
+                      <span class="mo-ripple"></span>
+                      <div class="mo-orb-inner w-11 h-11">
+                        <img src="/static/mo-avatar.png" alt="Mo" class="mo-mascot w-full h-full object-contain object-bottom" />
+                      </div>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <div id="visit-doctor-banner" class="text-[13px] font-semibold text-[#1F2340] truncate">Dr. Lucas Picard</div>
+                        <div id="visit-wave" class="hidden items-center gap-[2.5px] h-4 shrink-0" aria-hidden="true">
+                          <i class="rec-bar"></i><i class="rec-bar"></i><i class="rec-bar"></i><i class="rec-bar"></i>
+                        </div>
+                      </div>
+                      <div id="visit-date-banner" class="text-[11px] text-[#6E7491] truncate">Oncologist · Jan 13, 2027</div>
                     </div>
                   </div>
                   <button id="mic-toggle-btn" type="button" onclick="toggleMic()"
-                    class="alan-btn-primary text-[13.5px] px-6 py-2.5 flex items-center gap-2">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-                    <span id="mic-btn-label">Start listening</span>
+                    class="alan-btn-primary text-[12px] px-3.5 py-1.5 flex items-center gap-1.5 shrink-0">
+                    <span id="mic-btn-label">Record</span>
                   </button>
-                  <p id="live-interim" class="text-[11.5px] text-[#5B5BE6] mt-1.5 min-h-[16px] text-center font-medium px-2"></p>
                 </div>
 
-                <!-- Quiet Visit Metadata Line -->
-                <div class="text-center space-y-0.5">
-                  <div id="visit-doctor-banner" class="text-[13px] font-semibold text-[#1F2340]">Dr. Lucas Picard · Oncologist</div>
-                  <div id="visit-date-banner" class="text-[11.5px] text-[#6E7491]">Saint Louis Hospital · Jan 13, 2027 · Consent active</div>
-                </div>
+                <p id="live-interim" class="hidden text-[11px] text-[#5B5BE6] text-center font-medium px-2"></p>
 
                 <!-- Optional compact collapsible Before summary if sent -->
                 <div id="visit-carry-along" class="hidden"></div>
+              </div>
 
-                <!-- 3-Speaker Live Conversation Transcript (Doctor, Camille, Mo) -->
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <label class="text-[11.5px] font-semibold text-[#6E7491]">Conversation</label>
-                      <button type="button" onclick="loadSampleVisitTranscript()" class="text-[11px] font-medium text-[#5B5BE6] hover:underline">Use sample</button>
-                    </div>
-                    <div class="inline-flex items-center gap-0.5 rounded-full bg-white border border-[#DCE3F5] p-0.5 text-[10.5px] font-semibold">
-                      <span class="pl-2 pr-1 text-[#8A8FB0] font-medium">Speaking:</span>
-                      <button type="button" id="spk-btn-doctor" onclick="setVisitSpeaker('doctor')"
-                        class="px-2.5 py-0.5 rounded-full bg-[#1F2340] text-white transition">Doctor</button>
-                      <button type="button" id="spk-btn-camille" onclick="setVisitSpeaker('camille')"
-                        class="px-2.5 py-0.5 rounded-full text-[#6E7491] hover:text-[#1F2340] transition">Camille</button>
-                    </div>
-                  </div>
+              <!-- Spacious Minimalist Live Transcript Canvas -->
+              <div class="px-5 pb-3 flex-1 min-h-0 flex flex-col gap-2">
+                <div id="visit-transcript-list"
+                  class="flex-1 min-h-0 overflow-y-auto no-scrollbar rounded-[24px] border border-[#DCE3F5] bg-white px-4 py-3.5 space-y-3 shadow-[0_2px_12px_rgba(31,35,64,0.03)]">
+                </div>
 
-                  <div id="visit-transcript-list"
-                    class="min-h-[168px] max-h-[245px] overflow-y-auto no-scrollbar rounded-[22px] border border-[#DCE3F5] bg-white p-3 space-y-2 shadow-[0_2px_10px_rgba(31,35,64,0.03)]">
-                  </div>
+                <!-- Discreet fallback input (for typing or prompting Mo in noisy rooms) -->
+                <form onsubmit="submitManualVisitLine(event)" class="flex items-center gap-1.5 shrink-0">
+                  <input id="visit-manual-input" type="text" autocomplete="off"
+                    placeholder="Type transcript or say 'Mo, share please'…"
+                    class="flex-1 h-9 px-3.5 rounded-full border border-[#DCE3F5] bg-white text-[12.5px] text-[#1F2340] placeholder:text-[#8A8FB0] focus:outline-none focus:border-[#5B5BE6] min-w-0" />
+                  <button type="submit" class="alan-btn-secondary h-9 px-3.5 text-[12px] shrink-0">Add</button>
+                </form>
 
-                  <!-- Manual text input fallback for noisy rooms / non-mic demos -->
-                  <form onsubmit="submitManualVisitLine(event)" class="flex items-center gap-1.5">
-                    <input id="visit-manual-input" type="text" autocomplete="off"
-                      placeholder="Type as Doctor… (or 'Mo, share please')"
-                      class="flex-1 h-9 px-3.5 rounded-full border border-[#DCE3F5] bg-white text-[12.5px] text-[#1F2340] placeholder:text-[#8A8FB0] focus:outline-none focus:border-[#5B5BE6] min-w-0" />
-                    <button type="submit" class="alan-btn-secondary h-9 px-3.5 text-[12px] shrink-0">Add</button>
-                  </form>
-
-                  <div class="flex items-center justify-between gap-2 px-1 text-[10.5px] text-[#8A8FB0]">
-                    <span id="visit-trigger-hint">Say &ldquo;Mo, share please&rdquo; or &ldquo;Mo, chime in&rdquo; to invite Mo</span>
+                <div class="flex items-center justify-between gap-2 px-1 text-[10.5px] text-[#8A8FB0] shrink-0">
+                  <span id="visit-trigger-hint" class="truncate">Say &ldquo;Mo, share please&rdquo; to chime in</span>
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <button type="button" onclick="loadSampleVisitTranscript()" class="hover:text-[#1F2340] transition">Sample</button>
                     <button type="button" id="mo-chime-btn" onclick="triggerMoChimeInManual()"
-                      class="font-semibold text-[#5B5BE6] hover:underline shrink-0">
+                      class="font-semibold text-[#5B5BE6] hover:underline">
                       Ask Mo
                     </button>
                   </div>
@@ -867,9 +893,10 @@ const BEFORE_STEP_META = {
 
 let visitEntries = [];
 let visitEntrySeq = 1;
-let visitActiveSpeaker = "doctor";
 let visitInterimText = "";
 let visitHasListened = false;
+let visitRecordingSeconds = 0;
+let visitTimerId = null;
 let isMoChimingIn = false;
 const visitMoAbortControllers = new Map();
 let currentModel = "claude-sonnet";
@@ -1508,14 +1535,36 @@ const VISIT_INFO = {
   date: "2027-01-13",
 };
 
-const MO_TRIGGER_RE_EN = /\b(?:(?:hey|hi|ok|okay)\s+)?mo(?:e)?[,\s]+(?:please\s+)?(?:share(?:\s+please)?|chime\s+in(?:\s+please)?|jump\s+in(?:\s+please)?|speak(?:\s+for\s+me)?(?:\s+please)?|help\s+(?:me\s+)?remember|remind\s+(?:me|us|the\s+doctor)|what\s+do\s+you\s+remember|can\s+you\s+(?:share|chime\s+in|help|remind))(?:\s+please)?\b/i;
-const MO_TRIGGER_RE_FR = /\b(?:(?:salut|hey|ok)\s+)?mo(?:e)?[,\s]+(?:s['’]il\s+te\s+pla[îi]t\s+)?(?:partage|interviens|aide[- ]moi(?:\s+[àa]\s+me\s+souvenir)?|rappelle[- ](?:moi|nous)|peux[- ]tu\s+(?:partager|intervenir|rappeler))(?:\s+s['’]il\s+te\s+pla[îi]t)?\b/i;
+const MO_TRIGGER_RE_EN = /\b(?:(?:hey|hi|ok|okay)\s+mo(?:e)?\b[^.?!]*|mo(?:e)?[,\s]+(?:please\s+)?(?:share|chime\s+in|jump\s+in|speak|help|remind|tell|check|look\s+up|what|when|can\s+you|could\s+you)[^.?!]*)/i;
+const MO_TRIGGER_RE_FR = /\b(?:(?:salut|hey|ok)\s+mo(?:e)?\b[^.?!]*|mo(?:e)?[,\s]+(?:s['’]il\s+te\s+pla[îi]t\s+)?(?:partage|interviens|aide|rappelle|dis|v[ée]rifie|qu['’]est|quand|peux[- ]tu|pourrais[- ]tu)[^.?!]*)/i;
 
 function formatVisitDateShort(isoDate) {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "Jan 13, 2027";
   const [y, m, d] = isoDate.split("-").map(Number);
   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   return `${months[m - 1] || ""} ${d}, ${y}`;
+}
+
+function formatRecTimer(secs) {
+  const mm = String(Math.floor(secs / 60)).padStart(2, "0");
+  const ss = String(secs % 60).padStart(2, "0");
+  return `${mm}:${ss}`;
+}
+
+function startVisitTimer() {
+  if (visitTimerId) return;
+  visitTimerId = setInterval(() => {
+    visitRecordingSeconds += 1;
+    const tEl = document.getElementById("visit-rec-timer");
+    if (tEl) tEl.textContent = formatRecTimer(visitRecordingSeconds);
+  }, 1000);
+}
+
+function stopVisitTimer() {
+  if (visitTimerId) {
+    clearInterval(visitTimerId);
+    visitTimerId = null;
+  }
 }
 
 function getActiveVisitMeta() {
@@ -1542,9 +1591,9 @@ function getActiveVisitMeta() {
 function detectMoTrigger(text) {
   const src = String(text || "");
   const mEn = src.match(MO_TRIGGER_RE_EN);
-  if (mEn) return mEn[0];
+  if (mEn) return mEn[0].trim();
   const mFr = src.match(MO_TRIGGER_RE_FR);
-  if (mFr) return mFr[0];
+  if (mFr) return mFr[0].trim();
   return null;
 }
 
@@ -1558,36 +1607,19 @@ function highlightTriggerHTML(text, triggerMatch) {
   return `${esc(before)}<strong class="text-[#DC2626] font-semibold">${esc(match)}</strong>${esc(after)}`;
 }
 
-function setVisitSpeaker(speaker) {
-  visitActiveSpeaker = speaker === "camille" ? "camille" : "doctor";
-  updateSpeakerToggleUI();
-  renderVisitTranscript();
-}
-
-function updateSpeakerToggleUI() {
-  const docBtn = document.getElementById("spk-btn-doctor");
-  const camBtn = document.getElementById("spk-btn-camille");
+function updateVisitLangHints() {
   const manualInput = document.getElementById("visit-manual-input");
-  const isFr = speechLang === "fr-FR";
-  if (docBtn && camBtn) {
-    docBtn.className = visitActiveSpeaker === "doctor"
-      ? "px-2.5 py-0.5 rounded-full bg-[#1F2340] text-white transition"
-      : "px-2.5 py-0.5 rounded-full text-[#6E7491] hover:text-[#1F2340] transition";
-    camBtn.className = visitActiveSpeaker === "camille"
-      ? "px-2.5 py-0.5 rounded-full bg-[#5B5BE6] text-white transition"
-      : "px-2.5 py-0.5 rounded-full text-[#6E7491] hover:text-[#1F2340] transition";
-  }
-  if (manualInput) {
-    const who = visitActiveSpeaker === "camille" ? "Camille" : "Doctor";
-    manualInput.placeholder = isFr
-      ? `Écrire comme ${who}… (ou « Mo, partage s'il te plaît »)`
-      : `Type as ${who}… (or 'Mo, share please')`;
-  }
   const hint = document.getElementById("visit-trigger-hint");
+  const isFr = speechLang === "fr-FR";
+  if (manualInput) {
+    manualInput.placeholder = isFr
+      ? "Écrire ou dire « Mo, partage s'il te plaît »…"
+      : "Type transcript or say 'Mo, share please'…";
+  }
   if (hint) {
     hint.textContent = isFr
-      ? "Dites « Mo, partage s'il te plaît » pour inviter Mo"
-      : "Say \"Mo, share please\" or \"Mo, chime in\" to invite Mo";
+      ? "Dites « Mo, partage s'il te plaît »"
+      : "Say \"Mo, share please\" to chime in";
   }
 }
 
@@ -1598,59 +1630,68 @@ function renderVisitTranscript() {
   if (!visitEntries.length && !visitInterimText) {
     const isFr = speechLang === "fr-FR";
     list.innerHTML = `
-      <div class="h-full min-h-[140px] flex flex-col items-center justify-center text-center px-3 text-[12px] text-[#8A8FB0] space-y-1">
-        <p class="font-medium text-[#6E7491]">${isFr ? "Mo écoute en silence et transcrit." : "Mo listens quietly and builds the transcript."}</p>
-        <p>${isFr ? "Mo répond par écrit uniquement quand vous lui demandez d'intervenir." : "Mo only chimes in (as text) when you prompt Mo with your voice."}</p>
+      <div class="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-4 space-y-2">
+        ${isListening ? `
+          <div class="flex items-center gap-1 h-5 mb-1" aria-hidden="true">
+            <i class="rec-bar"></i><i class="rec-bar"></i><i class="rec-bar"></i><i class="rec-bar"></i>
+          </div>
+          <p class="text-[13px] font-medium text-[#1F2340]">${isFr ? "Enregistrement en cours…" : "Recording…"}</p>
+          <p class="text-[12px] text-[#8A8FB0] leading-relaxed">${isFr ? "Les mots apparaissent ici au fil de la consultation. Mo reste silencieux tant que vous ne l'invitez pas." : "Words appear here as you speak. Mo stays quiet unless you prompt Mo to chime in."}</p>
+        ` : `
+          <p class="text-[13px] font-medium text-[#6E7491]">${isFr ? "Prêt à transcrire la consultation" : "Ready to transcribe"}</p>
+          <p class="text-[12px] text-[#8A8FB0] leading-relaxed">${isFr ? "Appuyez sur Enregistrer ou écrivez ci-dessous. Mo n'intervient que si vous le lui demandez." : "Tap Record or type below. Mo only chimes in when you ask."}</p>
+        `}
       </div>`;
     return;
   }
 
-  const rows = visitEntries.map(e => {
-    if (e.speaker === "mo") {
+  const rows = [];
+  for (let i = 0; i < visitEntries.length; i++) {
+    const e = visitEntries[i];
+    const isLast = i === visitEntries.length - 1;
+    if (e.kind === "mo") {
       if (e.removed) {
-        return `
-          <div class="rounded-2xl bg-[#F3F5FA] border border-[#E2E7F4] px-3 py-2 flex items-center justify-between gap-2 text-[11.5px] text-[#8A8FB0]">
+        rows.push(`
+          <div class="rounded-2xl bg-[#F3F5FA] border border-[#E2E7F4] px-3.5 py-2 flex items-center justify-between gap-2 text-[11.5px] text-[#8A8FB0]">
             <span>${e.text ? "Mo's note removed from the transcript" : "Mo's note canceled"}</span>
             ${e.text ? `<button type="button" onclick="restoreMoEntry('${e.id}')" class="font-semibold text-[#5B5BE6] hover:underline shrink-0">Restore</button>` : ""}
-          </div>`;
+          </div>`);
+      } else {
+        rows.push(`
+          <div class="rounded-2xl bg-[#EEF1FE] border border-[#C7D2FE] px-3.5 py-2.5 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10.5px] font-semibold text-[#5B5BE6]">Mo · from your memory</span>
+              <button type="button" onclick="removeMoEntry('${e.id}')"
+                class="text-[10.5px] font-semibold text-[#DC2626] hover:underline shrink-0">
+                Wrong? Remove
+              </button>
+            </div>
+            ${e.loading
+              ? `<div class="inline-flex items-center gap-1.5 text-[12.5px] italic text-[#565E7E]">
+                   <span>Checking your saved memory</span>
+                   <span class="inline-flex gap-1"><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i></span>
+                 </div>`
+              : `<p class="text-[13px] italic text-[#1F2340] leading-relaxed whitespace-pre-wrap">${esc(e.text)}</p>`}
+          </div>`);
       }
-      return `
-        <div class="rounded-2xl bg-[#EEF1FE] border border-[#C7D2FE] px-3 py-2.5 space-y-1">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10.5px] font-semibold text-[#5B5BE6]">Mo · from your memory</span>
-            <button type="button" onclick="removeMoEntry('${e.id}')"
-              class="text-[10.5px] font-semibold text-[#DC2626] hover:underline shrink-0">
-              Wrong? Remove
-            </button>
-          </div>
-          ${e.loading
-            ? `<div class="inline-flex items-center gap-1.5 text-[12px] italic text-[#565E7E]">
-                 <span>Checking your saved memory</span>
-                 <span class="inline-flex gap-1"><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i></span>
-               </div>`
-            : `<p class="text-[12.5px] italic text-[#1F2340] leading-relaxed whitespace-pre-wrap">${esc(e.text)}</p>`}
-        </div>`;
+      continue;
     }
 
-    const isCamille = e.speaker === "camille";
-    return `
-      <div class="rounded-2xl px-3 py-2 space-y-0.5 ${isCamille ? "bg-[#EBF4FF] border border-[#D4E6FF]" : "bg-[#F8FAFE] border border-[#E6EBF7]"}">
-        <div class="text-[10px] font-semibold uppercase tracking-wide ${isCamille ? "text-[#5B5BE6]" : "text-[#6E7491]"}">
-          ${isCamille ? "Camille" : "Doctor"}
-        </div>
-        <div class="text-[12.5px] text-[#1F2340] leading-relaxed whitespace-pre-wrap">${highlightTriggerHTML(e.text, e.triggerMatch)}</div>
-      </div>`;
-  });
-
-  if (visitInterimText) {
-    const isCamille = visitActiveSpeaker === "camille";
+    // Plain minimalist spoken transcript text (no doctor/patient labels)
+    const inlineInterim = (isLast && visitInterimText && !e.triggerMatch)
+      ? ` <span class="text-[#8A8FB0]">${esc(visitInterimText)}</span><span class="live-caret"></span>`
+      : "";
     rows.push(`
-      <div class="rounded-2xl px-3 py-2 space-y-0.5 border border-dashed ${isCamille ? "bg-[#EBF4FF]/60 border-[#A5B4FC]" : "bg-[#F8FAFE] border-[#CBD5E1]"}">
-        <div class="text-[10px] font-semibold uppercase tracking-wide ${isCamille ? "text-[#5B5BE6]" : "text-[#6E7491]"}">
-          ${isCamille ? "Camille" : "Doctor"} · speaking…
-        </div>
-        <div class="text-[12.5px] italic text-[#565E7E] leading-relaxed">${esc(visitInterimText)}</div>
-      </div>`);
+      <p class="text-[13.5px] text-[#1F2340] leading-relaxed whitespace-pre-wrap">${highlightTriggerHTML(e.text, e.triggerMatch)}${inlineInterim}</p>`);
+  }
+
+  const lastEntry = visitEntries[visitEntries.length - 1];
+  const interimAppendedInline = lastEntry && lastEntry.kind === "speech" && !lastEntry.triggerMatch;
+  if (visitInterimText && !interimAppendedInline) {
+    rows.push(`
+      <p class="text-[13.5px] text-[#8A8FB0] leading-relaxed">${esc(visitInterimText)}<span class="live-caret"></span></p>`);
+  } else if (isListening && !visitInterimText) {
+    rows.push(`<div class="pt-0.5"><span class="live-caret"></span></div>`);
   }
 
   list.innerHTML = rows.join("");
@@ -1660,23 +1701,18 @@ function renderVisitTranscript() {
 function serializeVisitTranscript() {
   return visitEntries
     .filter(e => !e.removed && !e.loading && (e.text || "").trim())
-    .map(e => {
-      const label = e.speaker === "mo" ? "Mo (from memory)" : (e.speaker === "camille" ? "Camille" : "Doctor");
-      return `${label}: ${e.text.trim()}`;
-    })
-    .join("\n");
+    .map(e => (e.kind === "mo" ? `Mo (from memory): ${e.text.trim()}` : e.text.trim()))
+    .join("\n\n");
 }
 
-function addVisitEntry(rawText, explicitSpeaker = null) {
+function addVisitEntry(rawText) {
   const clean = String(rawText || "").trim();
   if (!clean) return;
   const triggerMatch = detectMoTrigger(clean);
   if (triggerMatch) {
-    visitActiveSpeaker = "camille";
-    updateSpeakerToggleUI();
     visitEntries.push({
       id: `ve_${visitEntrySeq++}`,
-      speaker: "camille",
+      kind: "speech",
       text: clean,
       triggerMatch,
     });
@@ -1685,14 +1721,13 @@ function addVisitEntry(rawText, explicitSpeaker = null) {
     return;
   }
 
-  const speaker = explicitSpeaker || visitActiveSpeaker;
   const last = visitEntries[visitEntries.length - 1];
-  if (!explicitSpeaker && last && last.speaker === speaker && !last.triggerMatch) {
+  if (last && last.kind === "speech" && !last.triggerMatch) {
     last.text = `${last.text} ${clean}`.trim();
   } else {
     visitEntries.push({
       id: `ve_${visitEntrySeq++}`,
-      speaker,
+      kind: "speech",
       text: clean,
     });
   }
@@ -1705,18 +1740,18 @@ function submitManualVisitLine(e) {
   const text = (input.value || "").trim();
   if (!text) return;
   input.value = "";
-  addVisitEntry(text, visitActiveSpeaker);
+  addVisitEntry(text);
 }
 
 function triggerMoChimeInManual() {
   const phrase = speechLang === "fr-FR" ? "Mo, partage s'il te plaît." : "Mo, share please.";
-  addVisitEntry(phrase, "camille");
+  addVisitEntry(phrase);
 }
 
 async function invokeMoChimeIn(promptText) {
   const entry = {
     id: `ve_${visitEntrySeq++}`,
-    speaker: "mo",
+    kind: "mo",
     text: "",
     loading: true,
     removed: false,
@@ -1753,8 +1788,6 @@ async function invokeMoChimeIn(promptText) {
         const tc = document.getElementById("token-counter");
         if (tc) tc.textContent = `${t.turns} turns · ${t.input_tokens + t.output_tokens} tok`;
       }
-      visitActiveSpeaker = "doctor";
-      updateSpeakerToggleUI();
     }
   } catch (err) {
     if (err.name !== "AbortError" && !entry.removed) {
@@ -1805,16 +1838,11 @@ function loadSampleVisitTranscript() {
   abortAllMoChimeIns();
   visitEntries = [];
   visitInterimText = "";
-  for (const line of SAMPLE_VISIT_TRANSCRIPT.split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    if (/^Camille:/i.test(trimmed)) {
-      visitEntries.push({ id: `ve_${visitEntrySeq++}`, speaker: "camille", text: trimmed.replace(/^Camille:\s*/i, "") });
-    } else if (/^Mo(?:\s*\([^)]*\))?:/i.test(trimmed)) {
-      visitEntries.push({ id: `ve_${visitEntrySeq++}`, speaker: "mo", text: trimmed.replace(/^Mo(?:\s*\([^)]*\))?:\s*/i, ""), loading: false, removed: false });
-    } else {
-      visitEntries.push({ id: `ve_${visitEntrySeq++}`, speaker: "doctor", text: trimmed.replace(/^Doctor:\s*/i, "") });
-    }
+  const lines = SAMPLE_VISIT_TRANSCRIPT.split("\n")
+    .map(l => l.trim().replace(/^(?:Doctor|Camille):\s*/i, ""))
+    .filter(Boolean);
+  for (const text of lines) {
+    visitEntries.push({ id: `ve_${visitEntrySeq++}`, kind: "speech", text });
   }
   renderVisitTranscript();
 }
@@ -1823,9 +1851,9 @@ function openVisitSheet() {
   stopChatMic(false);
   const meta = getActiveVisitMeta();
   const docEl = document.getElementById("visit-doctor-banner");
-  if (docEl) docEl.textContent = `${meta.doctor} · ${meta.specialty}`;
+  if (docEl) docEl.textContent = meta.doctor;
   const dateEl = document.getElementById("visit-date-banner");
-  if (dateEl) dateEl.textContent = `${meta.hospital} · ${meta.dateDisplay} · Consent active`;
+  if (dateEl) dateEl.textContent = `${meta.specialty} · ${meta.dateDisplay}`;
 
   const latestSent = (getBefore().sent_briefs || [])[0];
   const carryEl = document.getElementById("visit-carry-along");
@@ -1843,12 +1871,13 @@ function openVisitSheet() {
       carryEl.classList.add("hidden");
     }
   }
-  updateSpeakerToggleUI();
-  updateVisitSheetUI();
-  renderVisitTranscript();
   const sheet = document.getElementById("visit-sheet");
   sheet.classList.remove("hidden");
   sheet.classList.add("flex");
+  updateVisitLangHints();
+  if (!isListening) startMic();
+  updateVisitSheetUI();
+  renderVisitTranscript();
 }
 function closeVisitSheet() {
   stopMic();
@@ -1860,23 +1889,37 @@ function closeVisitSheet() {
 function toggleSpeechLang() {
   speechLang = speechLang === "en-US" ? "fr-FR" : "en-US";
   document.getElementById("lang-btn").textContent = speechLang === "en-US" ? "EN" : "FR";
-  updateSpeakerToggleUI();
+  updateVisitLangHints();
   renderVisitTranscript();
   if (isListening) { stopMic(); startMic(); }
 }
 function toggleMic() { if (isListening) stopMic(); else startMic(); }
+function setVisitNotice(msg) {
+  const el = document.getElementById("live-interim");
+  if (!el) return;
+  el.textContent = msg || "";
+  el.classList.toggle("hidden", !msg);
+}
 function startMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    document.getElementById("live-interim").textContent = "Mic unsupported here — type below or tap 'Use sample'.";
+    setVisitNotice("Mic unavailable here — type below or tap Sample.");
+    updateVisitSheetUI();
     return;
   }
+  setVisitNotice("");
   visitHasListened = true;
   recognition = new SR();
   recognition.lang = speechLang;
   recognition.continuous = true;
   recognition.interimResults = true;
-  recognition.onstart = () => { isListening = true; updateVisitSheetUI(); updateDynamicIslandAndOrb(); };
+  recognition.onstart = () => {
+    isListening = true;
+    startVisitTimer();
+    updateVisitSheetUI();
+    updateDynamicIslandAndOrb();
+    renderVisitTranscript();
+  };
   recognition.onresult = (event) => {
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1888,21 +1931,18 @@ function startMic() {
     }
     visitInterimText = interim.trim();
     renderVisitTranscript();
-    if (!isMoChimingIn) {
-      document.getElementById("live-interim").textContent = "Listening…";
-    }
   };
   recognition.onerror = (event) => {
     if (event.error === "no-speech" || event.error === "aborted") return;
-    document.getElementById("live-interim").textContent =
-      event.error === "not-allowed" ? "Mic blocked — type below or tap 'Use sample'." : `Mic: ${event.error}`;
+    setVisitNotice(event.error === "not-allowed" ? "Mic blocked — type below or tap Sample." : `Mic: ${event.error}`);
     stopMic();
   };
   recognition.onend = () => { if (isListening && recognition) { try { recognition.start(); } catch (_) { stopMic(); } } };
-  try { recognition.start(); } catch (err) { document.getElementById("live-interim").textContent = err.message; }
+  try { recognition.start(); } catch (err) { setVisitNotice(err.message); }
 }
 function stopMic() {
   isListening = false;
+  stopVisitTimer();
   if (recognition) { try { recognition.onend = null; recognition.stop(); } catch (_) {} recognition = null; }
   if (visitInterimText) {
     const pending = visitInterimText;
@@ -1911,37 +1951,45 @@ function stopMic() {
   }
   updateVisitSheetUI();
   updateDynamicIslandAndOrb();
+  renderVisitTranscript();
 }
 function updateVisitSheetUI() {
   const orb = document.getElementById("mo-visit-orb");
   const dot = document.getElementById("visit-rec-dot");
+  const recStatus = document.getElementById("visit-rec-status");
+  const recTimer = document.getElementById("visit-rec-timer");
+  const wave = document.getElementById("visit-wave");
   const label = document.getElementById("mic-btn-label");
   const btn = document.getElementById("mic-toggle-btn");
-  const statusEl = document.getElementById("live-interim");
   if (!orb || !dot || !label || !btn) return;
 
   orb.classList.toggle("state-speaking", isMoChimingIn);
   if (isListening) {
     orb.classList.toggle("state-listening", !isMoChimingIn);
     dot.classList.remove("hidden");
+    if (recStatus) recStatus.textContent = isMoChimingIn ? "Mo recalling…" : "Recording";
+    if (recTimer) {
+      recTimer.textContent = formatRecTimer(visitRecordingSeconds);
+      recTimer.classList.remove("hidden");
+    }
+    if (wave) { wave.classList.remove("hidden"); wave.classList.add("flex"); }
     label.textContent = "Pause";
-    btn.className = "text-[13.5px] px-6 py-2.5 rounded-full bg-[#ED4E4E] text-white font-semibold transition flex items-center gap-2";
-    if (statusEl) statusEl.textContent = isMoChimingIn ? "Mo is recalling from your memory…" : "Listening…";
+    btn.className = "text-[12px] px-3.5 py-1.5 rounded-full bg-[#ED4E4E] text-white font-semibold transition flex items-center gap-1.5 shrink-0";
   } else {
     orb.classList.remove("state-listening");
     dot.classList.add("hidden");
-    label.textContent = visitHasListened ? "Continue listening" : "Start listening";
-    btn.className = "alan-btn-primary text-[13.5px] px-6 py-2.5 flex items-center gap-2";
-    if (statusEl && !statusEl.textContent.startsWith("Mic")) {
-      statusEl.textContent = isMoChimingIn ? "Mo is recalling from your memory…" : "";
-    }
+    if (recStatus) recStatus.textContent = isMoChimingIn ? "Mo recalling…" : (visitHasListened ? "Paused" : "Doctor's visit");
+    if (recTimer) recTimer.classList.toggle("hidden", !visitHasListened);
+    if (wave) { wave.classList.add("hidden"); wave.classList.remove("flex"); }
+    label.textContent = visitHasListened ? "Resume" : "Record";
+    btn.className = "alan-btn-primary text-[12px] px-3.5 py-1.5 flex items-center gap-1.5 shrink-0";
   }
 }
 async function submitDoctorVisit() {
   stopMic();
   abortAllMoChimeIns();
   const transcript = serializeVisitTranscript();
-  if (transcript.length < 10) { alert("Record or enter a conversation first (or tap 'Use sample')."); return; }
+  if (transcript.length < 10) { alert("Record or enter a conversation first (or tap 'Sample')."); return; }
   const meta = getActiveVisitMeta();
   const saveBtn = document.getElementById("visit-save-btn");
   const visitOrb = document.getElementById("mo-visit-orb");
@@ -1968,7 +2016,7 @@ async function submitDoctorVisit() {
     visitEntries = [];
     visitInterimText = "";
     visitHasListened = false;
-    visitActiveSpeaker = "doctor";
+    visitRecordingSeconds = 0;
     closeVisitSheet();
     setMainTab("timeline");
   } catch (err) {
@@ -2166,7 +2214,8 @@ async function resetDemo() {
     visitEntries = [];
     visitInterimText = "";
     visitHasListened = false;
-    visitActiveSpeaker = "doctor";
+    visitRecordingSeconds = 0;
+    stopVisitTimer();
     closeReviewSheet();
     closeSpecialistSheet();
     closeVisitSheet();
