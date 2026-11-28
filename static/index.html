@@ -445,7 +445,7 @@
             <div class="px-5 py-2 flex items-center justify-between shrink-0">
               <div class="flex items-center gap-1.5 text-[11px] text-zinc-500">
                 <span id="visit-rec-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 rec-dot"></span>
-                <span id="visit-status-label">Doctor's visit · with consent</span>
+                <span id="visit-status-label">Doctor's visit · Saint Louis Hospital · 13 January 2027</span>
               </div>
               <button onclick="closeVisitSheet()" class="text-xs font-medium text-zinc-400 hover:text-zinc-800">Cancel</button>
             </div>
@@ -474,30 +474,12 @@
               </div>
 
               <!-- Visit information (static, read-only) -->
-              <div class="grid grid-cols-3 gap-2 bg-white border border-zinc-200/80 rounded-2xl px-3 py-2.5">
-                <div>
-                  <div class="text-[10px] uppercase tracking-wide text-zinc-400 mb-0.5">Appointment date</div>
-                  <div id="visit-info-date" class="text-[11px] text-zinc-800"></div>
-                </div>
-                <div>
-                  <div class="text-[10px] uppercase tracking-wide text-zinc-400 mb-0.5">Doctor</div>
-                  <div class="text-[11px] text-zinc-800">Dr. Claire Laurent</div>
-                </div>
-                <div>
-                  <div class="text-[10px] uppercase tracking-wide text-zinc-400 mb-0.5">Specialty</div>
-                  <div class="text-[11px] text-zinc-800">General Practitioner</div>
-                </div>
-              </div>
+              <p class="text-[12px] text-zinc-800 text-center font-medium">Dr. Lucas Picard · Oncologist · Camille Martin</p>
 
               <div>
-                <div class="flex items-center justify-between mb-1">
-                  <label class="text-[10px] uppercase tracking-wide text-zinc-400">Transcript</label>
-                  <button type="button" onclick="loadSampleVisit()" class="text-[11px] text-indigo-600 hover:text-indigo-800">
-                    Load sample visit
-                  </button>
-                </div>
-                <textarea id="visit-transcript" rows="5"
-                  placeholder="Tap 'Start listening' during the appointment, or paste/load a sample visit..."
+                <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Live conversation transcript</label>
+                <textarea id="visit-transcript" rows="5" oninput="visitFinalText = this.value"
+                  placeholder="Tap 'Start listening' during the appointment, or type the conversation here..."
                   class="w-full text-xs leading-relaxed p-3 rounded-2xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300 resize-none"></textarea>
               </div>
             </div>
@@ -580,14 +562,7 @@ const SESSION_PROMPTS = [
   }
 ];
 
-const SAMPLE_VISIT_TRANSCRIPT = `Doctor: Good morning! Crazy rain in Paris today, right? Glad you made it in. Tell me what's been going on this week.
-Patient: Yeah, totally soaked getting here. Basically I've been feeling lightheaded when standing up and really out of breath on easy runs since ramping up for my half-marathon. I had low ferritin of 14 back in January, and I actually stopped the standard iron tablets in February because they upset my stomach.
-Doctor: Thanks for telling me that — that's super helpful context. Let's check your blood pressure and pulse. Blood pressure is 112 over 70, heart rate 68, lungs sound completely clear.
-Patient: Good to hear my lungs are fine. Is it okay to keep running?
-Doctor: Let's ease off high-intensity runs for the next two weeks — light walks or easy jogs only if you feel steady. I'm ordering a repeat CBC and ferritin blood panel to check your levels now. Instead of ferrous sulfate, let's switch you to gentler iron bisglycinate 25 mg every other morning with vitamin C, away from coffee.
-Patient: Every other morning makes way more sense for my stomach.
-Doctor: Exactly. Let's do a follow-up check in 6 weeks after the new bloodwork, and come back sooner or call if you ever faint, have chest pain, or shortness of breath at rest.`;
-
+let visitFinalText = "";
 let currentModel = "claude-sonnet";
 let mainTab = "chat";
 let memSubTab = "active";
@@ -792,12 +767,7 @@ function todayISO() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-const VISIT_INFO = { doctor: "Dr. Claire Laurent", specialty: "General Practitioner" };
-
-function renderVisitInfo() {
-  const el = document.getElementById("visit-info-date");
-  if (el) el.textContent = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-}
+const VISIT_INFO = { doctor: "Dr. Lucas Picard", specialty: "Oncologist", date: "2027-01-13" };
 
 function makeAppointment() {
   if (isBusy) return;
@@ -807,7 +777,6 @@ function makeAppointment() {
 }
 
 function openVisitSheet() {
-  renderVisitInfo();
   const sheet = document.getElementById("visit-sheet");
   sheet.classList.remove("hidden");
   sheet.classList.add("flex");
@@ -829,7 +798,7 @@ function toggleMic() {
 function startMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    document.getElementById("live-interim").textContent = "Mic unsupported here — type or load sample visit.";
+    document.getElementById("live-interim").textContent = "Mic unsupported here — type the conversation instead.";
     return;
   }
   recognition = new SR();
@@ -847,18 +816,21 @@ function startMic() {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const piece = event.results[i][0].transcript;
       if (event.results[i].isFinal) {
-        const sep = box.value && !box.value.endsWith("\n") && !box.value.endsWith(" ") ? " " : "";
-        box.value += sep + piece.trim();
-        box.scrollTop = box.scrollHeight;
+        const sep = visitFinalText && !visitFinalText.endsWith("\n") && !visitFinalText.endsWith(" ") ? " " : "";
+        visitFinalText += sep + piece.trim();
       } else {
         interim += piece;
       }
     }
-    document.getElementById("live-interim").textContent = interim ? `“${interim.trim()}”` : "Listening…";
+    const interimText = interim.trim();
+    const sep = interimText && visitFinalText && !visitFinalText.endsWith("\n") && !visitFinalText.endsWith(" ") ? " " : "";
+    box.value = visitFinalText + sep + interimText;
+    box.scrollTop = box.scrollHeight;
+    document.getElementById("live-interim").textContent = "Listening…";
   };
   recognition.onerror = (event) => {
     document.getElementById("live-interim").textContent =
-      event.error === "not-allowed" ? "Mic blocked — type or load sample visit." : `Mic: ${event.error}`;
+      event.error === "not-allowed" ? "Mic blocked — type the conversation instead." : `Mic: ${event.error}`;
     stopMic();
   };
   recognition.onend = () => {
@@ -883,32 +855,24 @@ function stopMic() {
 function updateVisitSheetUI() {
   const orb = document.getElementById("mo-visit-orb");
   const dot = document.getElementById("visit-rec-dot");
-  const status = document.getElementById("visit-status-label");
   const label = document.getElementById("mic-btn-label");
   const btn = document.getElementById("mic-toggle-btn");
   if (isListening) {
     orb.classList.add("state-listening");
     dot.classList.remove("hidden");
-    status.textContent = "Listening to appointment…";
     label.textContent = "Pause";
     btn.className = "text-xs px-4 py-1.5 rounded-full bg-rose-600 text-white hover:bg-rose-700 font-medium transition flex items-center gap-1.5";
   } else {
     orb.classList.remove("state-listening");
     dot.classList.add("hidden");
-    status.textContent = "Doctor's visit · with consent";
     label.textContent = "Start listening";
     btn.className = "text-xs px-4 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center gap-1.5";
   }
 }
-function loadSampleVisit() {
-  stopMic();
-  document.getElementById("visit-transcript").value = SAMPLE_VISIT_TRANSCRIPT;
-}
-
 async function submitDoctorVisit() {
   stopMic();
   const transcript = document.getElementById("visit-transcript").value.trim();
-  const appointment_date = todayISO();
+  const appointment_date = VISIT_INFO.date;
   const doctor_name = VISIT_INFO.doctor;
   const specialty = VISIT_INFO.specialty;
 
@@ -935,6 +899,7 @@ async function submitDoctorVisit() {
     if (!res.ok) throw new Error(data.detail || "Failed to summarize");
     appState = data.state;
     document.getElementById("visit-transcript").value = "";
+    visitFinalText = "";
     closeVisitSheet();
     setMainTab("chat");
   } catch (err) {
