@@ -31,7 +31,8 @@
   - `DELETE /api/memories/{id}`, `POST /api/memories/{id}/status`
   - `POST /api/visits/summarize` (`{transcript, appointment_date, doctor_name, specialty, model}`), `DELETE /api/visits/{id}`
   - `POST /api/reset`
-- `static/index.html` — Single-file Tailwind + vanilla JS minimalist UI (`#FBFAF8` warm canvas, centered chat, collapsible right drawer with `Timeline`, `Memory`, `Skipped`, `Briefs`, `Trace`, and Visit Listening modal).
+- `static/index.html` — Single-file Tailwind + vanilla JS minimalist **iPhone 16 Pro iOS shell** (proportionally scaled `393×852` frame on desktop, native full-bleed PWA on real phones), reactive Dynamic Island, 3 native bottom tabs (`Mo`, `Timeline`, `Memory`), in-phone Visit Listening & Session sheets, and discreet desktop trace/model/reset bar.
+- `static/manifest.json` — iOS/Android standalone PWA manifest.
 - `static/mo-avatar.png`, `static/mo-hero.png` — Optimized Alan marmot mascots from `alan.com/en/mo-terms-and-conditions`.
 - `Dockerfile`, `requirements.txt`, `.env.example`, `.gitignore`, `.dockerignore`.
 
@@ -55,7 +56,7 @@
   - Environment: `production` (`97e832c4-a8f9-47d2-a7a2-c7f1e1331652`)
   - Service: `mo-sandbox` (`ecd280af-2956-4500-918d-474a5a34183b`, port 8000, `/health`)
 - **Live Public URL:** `https://z97e832c4-zc3fda1de-gtw.z3bfa4a28.rustrocks.me`
-- **Current sync status:** Deploying latest Mo (animated mascot, longitudinal memory, minimalist UI, Doctor's Visit Listening & Medical History Timeline) to Qovery `production`.
+- **Current sync status:** Latest iPhone 16 Pro iOS demo (animated mascot, longitudinal memory, Doctor's Visit Listening & Medical History Timeline) deployed on Qovery `production`.
 
 ## 6. Working Rules & Design Preferences
 - **Do NOT run `git` commit/push or deploy to Qovery** until the user explicitly asks.

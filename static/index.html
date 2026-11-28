@@ -2,17 +2,145 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Mo" />
+  <meta name="theme-color" content="#fbfaf8" />
+  <title>Mo — iOS Demo</title>
+  <link rel="manifest" href="/static/manifest.json" />
   <link rel="icon" href="/static/mo-avatar.png" type="image/png" />
+  <link rel="apple-touch-icon" href="/static/mo-avatar.png" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
-      background-color: #fbfaf8;
+    :root {
+      --ios-bg: #fbfaf8;
+    }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      background: radial-gradient(circle at 50% 0%, #f3f1ec 0%, #e9e6df 100%);
       color: #18181b;
     }
     .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    /* Desktop iPhone 16 Pro Titanium Bezel (exact 393x852 inner screen, scaled proportionally to fit viewport) */
+    .iphone-stage {
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px 16px;
+      gap: 12px;
+      overflow: hidden;
+    }
+    .iphone-scale-box {
+      width: calc(415px * var(--phone-scale, 1));
+      height: calc(874px * var(--phone-scale, 1));
+      position: relative;
+      flex-shrink: 0;
+    }
+    .iphone-frame {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 415px;
+      height: 874px;
+      transform: scale(var(--phone-scale, 1));
+      transform-origin: top left;
+      border-radius: 56px;
+      padding: 11px;
+      background: linear-gradient(145deg, #3a3a3f 0%, #1c1c1f 45%, #2e2e33 100%);
+      box-shadow:
+        0 30px 70px -15px rgba(24, 24, 27, 0.35),
+        0 10px 25px -8px rgba(24, 24, 27, 0.2),
+        inset 0 0 0 1.5px rgba(255, 255, 255, 0.18),
+        inset 0 0 0 3px #09090b;
+    }
+    /* Titanium hardware side buttons */
+    .iphone-frame::before {
+      content: "";
+      position: absolute;
+      left: -3px;
+      top: 145px;
+      width: 3px;
+      height: 28px;
+      border-radius: 2px 0 0 2px;
+      background: #2f2f35;
+      box-shadow: 0 46px 0 0 #2f2f35, 0 88px 0 0 #2f2f35;
+    }
+    .iphone-frame::after {
+      content: "";
+      position: absolute;
+      right: -3px;
+      top: 195px;
+      width: 3px;
+      height: 68px;
+      border-radius: 0 2px 2px 0;
+      background: #2f2f35;
+    }
+
+    .iphone-screen {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 44px;
+      background: var(--ios-bg);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Dynamic Island */
+    .dynamic-island {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      height: 30px;
+      min-width: 112px;
+      padding: 0 12px;
+      border-radius: 9999px;
+      background: #09090b;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 11px;
+      font-weight: 500;
+      transition: all 320ms cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    }
+    .dynamic-island.expanded {
+      min-width: 186px;
+      height: 34px;
+      padding: 0 14px;
+    }
+
+    /* Real mobile / narrow screen: go native edge-to-edge */
+    @media (max-width: 500px) {
+      html, body { background: var(--ios-bg); }
+      .iphone-stage { padding: 0; gap: 0; height: 100dvh; }
+      .iphone-scale-box { width: 100% !important; height: 100dvh !important; }
+      .iphone-frame {
+        position: relative;
+        width: 100%;
+        height: 100dvh;
+        transform: none !important;
+        border-radius: 0;
+        padding: 0;
+        background: none;
+        box-shadow: none;
+      }
+      .iphone-frame::before, .iphone-frame::after { display: none; }
+      .iphone-screen { border-radius: 0; }
+      .ios-status-bar, .dynamic-island, .desktop-controls { display: none !important; }
+    }
 
     /* Muse-inspired living liquid plasma orb + expressive Mo mascot animations */
     @keyframes mo-spin-morph {
@@ -21,12 +149,10 @@
       66%  { transform: rotate(240deg) scale(0.96); border-radius: 58% 42% 52% 48% / 46% 54% 46% 54%; }
       100% { transform: rotate(360deg) scale(1);    border-radius: 56% 44% 58% 42% / 44% 58% 42% 56%; }
     }
-    @keyframes mo-spin-ring {
-      to { transform: rotate(360deg); }
-    }
+    @keyframes mo-spin-ring { to { transform: rotate(360deg); } }
     @keyframes mo-ripple {
-      0%   { transform: scale(0.95); opacity: 0.6; }
-      100% { transform: scale(1.55); opacity: 0; }
+      0%   { transform: scale(0.95); opacity: 0.58; }
+      100% { transform: scale(1.52); opacity: 0; }
     }
     @keyframes mo-bounce {
       0%, 100% { transform: translateY(11%) rotate(-4deg) scaleX(1.18) scaleY(1.12); }
@@ -46,8 +172,8 @@
     }
     @keyframes mo-pop {
       0%   { transform: scale(1); }
-      35%  { transform: scale(1.2) rotate(-7deg); }
-      65%  { transform: scale(0.93) rotate(4deg); }
+      35%  { transform: scale(1.18) rotate(-6deg); }
+      65%  { transform: scale(0.94) rotate(4deg); }
       100% { transform: scale(1) rotate(0deg); }
     }
     @keyframes mo-dot {
@@ -56,8 +182,14 @@
     }
     @keyframes rec-pulse {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
+      50% { opacity: 0.35; transform: scale(0.8); }
     }
+    @keyframes sheet-up {
+      from { transform: translateY(100%); }
+      to   { transform: translateY(0); }
+    }
+
+    .sheet-animate { animation: sheet-up 280ms cubic-bezier(0.22, 1, 0.36, 1); }
 
     .mo-orb {
       position: relative;
@@ -68,23 +200,23 @@
       cursor: pointer;
       transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .mo-orb:hover { transform: scale(1.08); }
+    .mo-orb:hover { transform: scale(1.06); }
     .mo-orb.is-popping { animation: mo-pop 460ms cubic-bezier(0.22, 1, 0.36, 1); }
 
     .mo-orb::before {
       content: "";
       position: absolute;
-      inset: -6px;
+      inset: -5px;
       background: conic-gradient(from 0deg, #4f46e5, #06b6d4, #a855f7, #ec4899, #4f46e5);
-      filter: blur(11px);
-      opacity: 0.68;
+      filter: blur(10px);
+      opacity: 0.65;
       animation: mo-spin-morph 3.6s ease-in-out infinite;
       pointer-events: none;
     }
     .mo-orb::after {
       content: "";
       position: absolute;
-      inset: -2.5px;
+      inset: -2px;
       border-radius: 9999px;
       background: conic-gradient(from 0deg, #4f46e5, #22d3ee, #c084fc, #f472b6, #4f46e5);
       animation: mo-spin-ring 2.6s linear infinite;
@@ -118,33 +250,23 @@
       transform-origin: center bottom;
       will-change: transform;
     }
-
     .mo-orb.state-thinking::before {
-      inset: -9px;
-      filter: blur(14px);
+      inset: -8px;
+      filter: blur(13px);
       opacity: 0.92;
       animation-duration: 1.1s;
     }
     .mo-orb.state-thinking::after { animation-duration: 0.9s; }
-    .mo-orb.state-thinking .mo-ripple {
-      border-color: rgba(168, 85, 247, 0.75);
-      animation-duration: 1s;
-    }
+    .mo-orb.state-thinking .mo-ripple { border-color: rgba(168, 85, 247, 0.75); animation-duration: 1s; }
     .mo-orb.state-thinking .mo-mascot,
-    .mo-orb.state-thinking .mo-hero-mascot {
-      animation: mo-think-bob 0.65s ease-in-out infinite;
-    }
+    .mo-orb.state-thinking .mo-hero-mascot { animation: mo-think-bob 0.65s ease-in-out infinite; }
 
-    /* Live doctor-visit listening aura */
     .mo-orb.state-listening::before,
     .mo-orb.state-listening::after {
       background: conic-gradient(from 0deg, #0ea5e9, #10b981, #6366f1, #22d3ee, #0ea5e9);
       animation-duration: 1.5s;
     }
-    .mo-orb.state-listening .mo-ripple {
-      border-color: rgba(14, 165, 233, 0.75);
-      animation-duration: 1.2s;
-    }
+    .mo-orb.state-listening .mo-ripple { border-color: rgba(14, 165, 233, 0.75); animation-duration: 1.2s; }
 
     .mo-orb.state-alert::before,
     .mo-orb.state-alert::after {
@@ -172,6 +294,10 @@
     .mo-dot:nth-child(3) { animation-delay: 0.32s; }
     .rec-dot { animation: rec-pulse 1.1s ease-in-out infinite; }
 
+    /* Hide scrollbars cleanly inside iPhone screen */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
     @media (prefers-reduced-motion: reduce) {
       .mo-orb::before, .mo-orb::after, .mo-ripple, .mo-mascot, .mo-hero-mascot, .mo-dot, .rec-dot {
         animation: none !important;
@@ -179,171 +305,283 @@
     }
   </style>
 </head>
-<body class="h-screen flex flex-col overflow-hidden antialiased">
+<body>
+  <div class="iphone-stage">
+    <!-- iPhone 16 Pro Shell (proportionally scaled to fit any laptop screen) -->
+    <div class="iphone-scale-box">
+      <div class="iphone-frame">
+      <div class="iphone-screen">
 
-  <!-- Minimal Header -->
-  <header class="px-6 py-4 flex items-center justify-between shrink-0">
-    <div class="flex items-center gap-3.5">
-      <div id="mo-header-orb" onclick="popMo(this)" title="Mo" class="mo-orb w-10 h-10 shrink-0">
-        <span class="mo-ripple"></span>
-        <div class="mo-orb-inner w-10 h-10">
-          <img src="/static/mo-avatar.png" alt="Mo" class="mo-mascot w-full h-full object-contain object-bottom" />
+        <!-- Reactive Dynamic Island -->
+        <div id="dynamic-island" class="dynamic-island" aria-hidden="true">
+          <span id="di-dot" class="hidden w-2 h-2 rounded-full"></span>
+          <span id="di-label" class="hidden tracking-tight"></span>
         </div>
-      </div>
-      <div class="flex items-center gap-2.5 overflow-x-auto">
-        <span class="text-[15px] font-semibold tracking-tight text-zinc-900">Mo</span>
-        <span class="text-zinc-300">·</span>
-        <div id="session-tabs" class="flex items-center gap-1"></div>
-        <button onclick="newSession()" id="new-session-btn" title="Start a new session later in time"
-          class="text-xs px-2 py-0.5 rounded-full text-zinc-400 hover:text-zinc-800 hover:bg-zinc-200/60 transition whitespace-nowrap">
-          + New date
-        </button>
-      </div>
-    </div>
 
-    <div class="flex items-center gap-2 shrink-0">
-      <button onclick="toggleModel()" id="model-toggle"
-        class="text-xs px-2.5 py-1.5 rounded-full text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/50 transition mono hidden sm:inline-block">
-        sonnet
-      </button>
-      <button onclick="openInspector('timeline')" id="timeline-btn"
-        class="text-xs px-3 py-1.5 rounded-full border border-zinc-200 bg-white/80 hover:bg-white text-zinc-700 font-medium transition flex items-center gap-1.5">
-        <span>Timeline</span>
-        <span id="cnt-visits" class="text-zinc-400 mono">0</span>
-      </button>
-      <button onclick="openInspector('memory')" id="drawer-btn"
-        class="text-xs px-3 py-1.5 rounded-full border border-zinc-200 bg-white/80 hover:bg-white text-zinc-700 font-medium transition flex items-center gap-1.5">
-        <span>Memory</span>
-        <span id="cnt-mem" class="text-zinc-400 mono">0</span>
-      </button>
-      <button onclick="resetAll()" title="Reset all sessions, visits & memory"
-        class="text-xs px-2.5 py-1.5 rounded-full text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/50 transition">
-        Reset
-      </button>
-    </div>
-  </header>
-
-  <!-- Workspace: Centered Serene Chat + Collapsible Drawer -->
-  <main class="flex-1 flex min-h-0 relative overflow-hidden">
-
-    <!-- Main Chat Column -->
-    <section class="flex-1 flex flex-col min-w-0 min-h-0">
-      <div id="timeline" class="flex-1 overflow-y-auto px-6 py-4"></div>
-
-      <!-- Minimal Floating Pill Input + Doctor Visit Mic -->
-      <div class="px-6 pb-6 pt-2 shrink-0">
-        <form onsubmit="sendChat(event)" class="max-w-2xl mx-auto relative flex items-center gap-1.5 bg-white rounded-full border border-zinc-200/90 shadow-sm focus-within:border-indigo-300 focus-within:ring-4 focus-within:ring-indigo-500/10 transition pl-2.5 pr-2 py-1.5">
-          <button type="button" onclick="openVisitModal()" title="Listen to a doctor's visit"
-            class="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-zinc-600 hover:text-indigo-700 hover:bg-indigo-50/70 transition shrink-0">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
-            <span class="hidden sm:inline">Visit</span>
-          </button>
-          <span class="h-4 w-px bg-zinc-200 shrink-0"></span>
-          <input id="chat-input" type="text" autocomplete="off" placeholder="Talk to Mo..."
-            class="flex-1 text-sm bg-transparent text-zinc-900 placeholder:text-zinc-400 focus:outline-none px-2 py-1.5" />
-          <button id="chat-btn" type="submit"
-            class="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center hover:bg-indigo-600 disabled:opacity-30 transition shrink-0"
-            aria-label="Send">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-          </button>
-        </form>
-      </div>
-    </section>
-
-    <!-- Collapsible Minimalist Drawer: Medical Timeline, Memory, Skipped, Doctor, Trace -->
-    <aside id="drawer" class="hidden w-[400px] max-w-[92vw] border-l border-zinc-200/80 bg-white/95 backdrop-blur flex-col min-h-0 shrink-0">
-      <div class="px-4 py-3 border-b border-zinc-100 flex items-center justify-between gap-2 shrink-0">
-        <div class="flex items-center gap-1 text-xs overflow-x-auto">
-          <button onclick="setTab('timeline')" id="tab-timeline" class="px-2.5 py-1 rounded-full font-medium transition whitespace-nowrap">Timeline</button>
-          <button onclick="setTab('memory')" id="tab-memory" class="px-2.5 py-1 rounded-full font-medium transition whitespace-nowrap">Memory</button>
-          <button onclick="setTab('skipped')" id="tab-skipped" class="px-2.5 py-1 rounded-full font-medium transition whitespace-nowrap">Skipped <span id="cnt-skip" class="opacity-60">0</span></button>
-          <button onclick="setTab('escalations')" id="tab-escalations" class="px-2.5 py-1 rounded-full font-medium transition whitespace-nowrap">Briefs <span id="cnt-esc" class="opacity-60">0</span></button>
-          <button onclick="setTab('trace')" id="tab-trace" class="px-2.5 py-1 rounded-full font-medium transition whitespace-nowrap">Trace</button>
-        </div>
-        <button onclick="toggleDrawer(false)" class="text-zinc-400 hover:text-zinc-700 p-1 text-sm leading-none shrink-0">×</button>
-      </div>
-      <div id="inspector" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs"></div>
-      <div id="token-counter" class="px-4 py-2 border-t border-zinc-100 text-[11px] text-zinc-400 mono shrink-0">0 turns · 0 tok</div>
-    </aside>
-  </main>
-
-  <!-- Minimalist Doctor's Visit Listening Modal -->
-  <div id="visit-modal" class="hidden fixed inset-0 z-50 bg-zinc-900/25 backdrop-blur-sm items-center justify-center p-4">
-    <div class="bg-[#fbfaf8] border border-zinc-200/90 rounded-3xl w-full max-w-lg shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
-      <!-- Top bar -->
-      <div class="px-6 pt-5 pb-3 flex items-center justify-between">
-        <div class="flex items-center gap-2 text-xs text-zinc-500">
-          <span id="visit-rec-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 rec-dot"></span>
-          <span id="visit-status-label">Doctor's visit · with consent</span>
-        </div>
-        <button onclick="closeVisitModal()" class="text-zinc-400 hover:text-zinc-700 text-lg leading-none px-1">×</button>
-      </div>
-
-      <!-- Body -->
-      <div class="px-6 pb-5 space-y-4 overflow-y-auto">
-        <!-- Centered Living Mo Orb -->
-        <div class="flex flex-col items-center pt-1 pb-2">
-          <div id="mo-visit-orb" onclick="toggleMic()" class="mo-orb w-24 h-24 mb-3">
-            <span class="mo-ripple"></span>
-            <div class="mo-orb-inner w-24 h-24">
-              <img src="/static/mo-avatar.png" alt="Mo listening" class="mo-mascot w-full h-full object-contain object-bottom" />
+        <!-- iOS Status Bar -->
+        <div class="ios-status-bar px-7 pt-3.5 pb-1.5 flex items-center justify-between text-[13px] font-semibold text-zinc-900 select-none shrink-0">
+          <span id="ios-clock">14:30</span>
+          <div class="flex items-center gap-1.5 text-zinc-900">
+            <!-- Cellular bars -->
+            <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="2.5" height="4" rx="0.8"/><rect x="4" y="5" width="2.5" height="6" rx="0.8"/><rect x="8" y="2.5" width="2.5" height="8.5" rx="0.8"/><rect x="12" y="0" width="2.5" height="11" rx="0.8"/></svg>
+            <!-- Wi-Fi -->
+            <svg width="14" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M1.5 4.2a9.5 9.5 0 0 1 13 0"/><path d="M4.2 7a5.8 5.8 0 0 1 7.6 0"/><circle cx="8" cy="10.2" r="1.1" fill="currentColor" stroke="none"/></svg>
+            <!-- Battery -->
+            <div class="flex items-center gap-0.5">
+              <div class="w-[21px] h-[11px] rounded-[3px] border border-zinc-900/70 p-[1.5px] flex items-center">
+                <div class="w-[82%] h-full rounded-[1.5px] bg-zinc-900"></div>
+              </div>
+              <div class="w-[1.5px] h-[4px] rounded-r bg-zinc-900/60"></div>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <button id="mic-toggle-btn" type="button" onclick="toggleMic()"
-              class="text-xs px-4 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center gap-1.5">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-              <span id="mic-btn-label">Start listening</span>
-            </button>
-            <button type="button" onclick="toggleSpeechLang()" id="lang-btn"
-              class="text-xs px-2.5 py-1.5 rounded-full border border-zinc-200 bg-white text-zinc-600 hover:text-zinc-900 mono">
-              EN
-            </button>
-          </div>
-          <p id="live-interim" class="text-[11px] text-indigo-600 mt-2 min-h-[16px] text-center italic"></p>
         </div>
 
-        <!-- Appointment metadata -->
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Appointment date</label>
-            <input id="visit-date" type="date"
-              class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-200 bg-white text-zinc-800 focus:outline-none focus:border-indigo-300" />
+        <!-- Native iOS App Header -->
+        <header class="px-4 pt-2 pb-2.5 flex items-center justify-between border-b border-zinc-200/60 bg-[#fbfaf8]/90 backdrop-blur shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="mo-header-orb" onclick="popMo(this)" class="mo-orb w-8 h-8 shrink-0">
+              <span class="mo-ripple"></span>
+              <div class="mo-orb-inner w-8 h-8">
+                <img src="/static/mo-avatar.png" alt="Mo" class="mo-mascot w-full h-full object-contain object-bottom" />
+              </div>
+            </div>
+            <div class="min-w-0">
+              <div id="ios-nav-title" class="text-[15px] font-semibold tracking-tight text-zinc-900 leading-tight">Mo</div>
+              <div id="ios-nav-sub" class="text-[11px] text-zinc-400 leading-tight truncate">Alan Health Companion</div>
+            </div>
           </div>
-          <div>
-            <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Doctor</label>
-            <input id="visit-doctor" type="text" placeholder="Dr. Laurent"
-              class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300" />
+
+          <!-- Compact Date Switcher (shown on Chat view) -->
+          <div id="header-chat-actions" class="flex items-center gap-1 shrink-0">
+            <button onclick="openSessionPicker()" id="active-date-pill"
+              class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 transition flex items-center gap-1">
+              <span id="active-date-text">Jan 12</span>
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
           </div>
-          <div>
-            <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Specialty</label>
-            <input id="visit-specialty" type="text" placeholder="GP"
-              class="w-full text-xs px-2.5 py-2 rounded-xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300" />
+        </header>
+
+        <!-- VIEW 1: CHAT -->
+        <div id="view-chat" class="flex-1 flex flex-col min-h-0">
+          <div id="timeline" class="flex-1 overflow-y-auto no-scrollbar px-4 py-3"></div>
+
+          <!-- iOS Bottom Chat Bar -->
+          <div class="px-3.5 pb-2.5 pt-1.5 bg-[#fbfaf8] shrink-0">
+            <form onsubmit="sendChat(event)" class="flex items-center gap-1.5 bg-white rounded-full border border-zinc-200/90 shadow-sm focus-within:border-indigo-300 transition pl-1.5 pr-1.5 py-1">
+              <button type="button" onclick="openVisitSheet()" title="Listen to doctor's visit"
+                class="w-8 h-8 rounded-full text-zinc-500 hover:text-indigo-600 hover:bg-indigo-50 flex items-center justify-center transition shrink-0"
+                aria-label="Listen to doctor's visit">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              </button>
+              <input id="chat-input" type="text" autocomplete="off" placeholder="Message Mo..."
+                class="flex-1 text-[14px] bg-transparent text-zinc-900 placeholder:text-zinc-400 focus:outline-none py-1 min-w-0" />
+              <button id="chat-btn" type="submit"
+                class="w-8 h-8 rounded-full bg-zinc-900 text-white flex items-center justify-center hover:bg-indigo-600 disabled:opacity-30 transition shrink-0"
+                aria-label="Send">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+              </button>
+            </form>
           </div>
         </div>
 
-        <!-- Transcript -->
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label class="text-[10px] uppercase tracking-wide text-zinc-400">Live conversation transcript</label>
-            <button type="button" onclick="loadSampleVisit()" class="text-[11px] text-zinc-400 hover:text-indigo-600 transition">
-              Load sample visit
+        <!-- VIEW 2: MEDICAL HISTORY TIMELINE -->
+        <div id="view-timeline" class="hidden flex-1 flex-col min-h-0">
+          <div class="px-4 pt-3 pb-2 flex items-center justify-between shrink-0">
+            <span class="text-[11px] font-medium text-zinc-400 uppercase tracking-wide">Appointments</span>
+            <button onclick="openVisitSheet()" class="text-xs font-medium text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+              <span>+ Listen to visit</span>
             </button>
           </div>
-          <textarea id="visit-transcript" rows="6"
-            placeholder="Tap 'Start listening' during your appointment, or paste/type the doctor–patient conversation here..."
-            class="w-full text-xs leading-relaxed p-3 rounded-2xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300 resize-none"></textarea>
+          <div id="visits-list" class="flex-1 overflow-y-auto no-scrollbar px-4 pb-4 space-y-3 text-xs"></div>
         </div>
+
+        <!-- VIEW 3: MEMORY VAULT & JUDGMENT -->
+        <div id="view-memory" class="hidden flex-1 flex-col min-h-0">
+          <div class="px-4 pt-3 pb-2 shrink-0">
+            <div class="grid grid-cols-3 bg-zinc-200/70 p-0.5 rounded-xl text-[11px] font-medium">
+              <button onclick="setMemSubTab('active')" id="msub-active" class="py-1.5 rounded-[10px] transition">Memory</button>
+              <button onclick="setMemSubTab('skipped')" id="msub-skipped" class="py-1.5 rounded-[10px] transition">Skipped <span id="cnt-skip" class="opacity-60">0</span></button>
+              <button onclick="setMemSubTab('briefs')" id="msub-briefs" class="py-1.5 rounded-[10px] transition">Briefs <span id="cnt-esc" class="opacity-60">0</span></button>
+            </div>
+          </div>
+          <div id="memory-list" class="flex-1 overflow-y-auto no-scrollbar px-4 pb-4 space-y-2.5 text-xs"></div>
+        </div>
+
+        <!-- Native iOS Bottom Tab Bar -->
+        <nav class="border-t border-zinc-200/70 bg-white/90 backdrop-blur px-6 pt-2 pb-1 grid grid-cols-3 shrink-0 select-none">
+          <button onclick="setMainTab('chat')" id="nav-chat" class="flex flex-col items-center gap-0.5 transition">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span class="text-[10px] font-medium">Mo</span>
+          </button>
+          <button onclick="setMainTab('timeline')" id="nav-timeline" class="relative flex flex-col items-center gap-0.5 transition">
+            <div class="relative">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+              <span id="badge-visits" class="hidden absolute -top-1 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-indigo-600 text-white text-[9px] font-semibold flex items-center justify-center">0</span>
+            </div>
+            <span class="text-[10px] font-medium">Timeline</span>
+          </button>
+          <button onclick="setMainTab('memory')" id="nav-memory" class="relative flex flex-col items-center gap-0.5 transition">
+            <div class="relative">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/></svg>
+              <span id="badge-mem" class="hidden absolute -top-1 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full bg-zinc-900 text-white text-[9px] font-semibold flex items-center justify-center">0</span>
+            </div>
+            <span class="text-[10px] font-medium">Memory</span>
+          </button>
+        </nav>
+
+        <!-- iOS Home Indicator -->
+        <div class="bg-white/90 pb-2 pt-1 flex justify-center shrink-0">
+          <div class="w-32 h-[4px] rounded-full bg-zinc-900/20"></div>
+        </div>
+
+        <!-- IN-PHONE iOS SHEET: Doctor's Visit Listening -->
+        <div id="visit-sheet" class="hidden absolute inset-0 z-30 bg-zinc-900/30 backdrop-blur-[2px] flex-col justify-end">
+          <div class="sheet-animate bg-[#fbfaf8] rounded-t-[30px] shadow-2xl flex flex-col max-h-[88%] overflow-hidden">
+            <!-- Grab handle -->
+            <div class="pt-2.5 pb-1 flex justify-center shrink-0">
+              <div class="w-9 h-1 rounded-full bg-zinc-300"></div>
+            </div>
+            <!-- Header -->
+            <div class="px-5 py-2 flex items-center justify-between shrink-0">
+              <div class="flex items-center gap-1.5 text-[11px] text-zinc-500">
+                <span id="visit-rec-dot" class="hidden w-2 h-2 rounded-full bg-rose-500 rec-dot"></span>
+                <span id="visit-status-label">Doctor's visit · with consent</span>
+              </div>
+              <button onclick="closeVisitSheet()" class="text-xs font-medium text-zinc-400 hover:text-zinc-800">Cancel</button>
+            </div>
+
+            <!-- Content -->
+            <div class="px-5 pb-4 space-y-3.5 overflow-y-auto no-scrollbar">
+              <div class="flex flex-col items-center pt-1">
+                <div id="mo-visit-orb" onclick="toggleMic()" class="mo-orb w-20 h-20 mb-3">
+                  <span class="mo-ripple"></span>
+                  <div class="mo-orb-inner w-20 h-20">
+                    <img src="/static/mo-avatar.png" alt="Mo listening" class="mo-mascot w-full h-full object-contain object-bottom" />
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="mic-toggle-btn" type="button" onclick="toggleMic()"
+                    class="text-xs px-4 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center gap-1.5">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+                    <span id="mic-btn-label">Start listening</span>
+                  </button>
+                  <button type="button" onclick="toggleSpeechLang()" id="lang-btn"
+                    class="text-[11px] px-2.5 py-1.5 rounded-full border border-zinc-200 bg-white text-zinc-600 mono">
+                    EN
+                  </button>
+                </div>
+                <p id="live-interim" class="text-[11px] text-indigo-600 mt-1.5 min-h-[15px] text-center italic px-2"></p>
+              </div>
+
+              <!-- Saved appointment summary (set via "Make an appointment") -->
+              <div class="flex items-center justify-center gap-2 text-[11px] text-zinc-500 bg-white border border-zinc-200/80 rounded-2xl px-3 py-2">
+                <span id="visit-appt-summary" class="truncate"></span>
+                <button type="button" onclick="closeVisitSheet();openAppointmentSheet()" class="text-indigo-600 hover:text-indigo-800 font-medium shrink-0">Edit</button>
+              </div>
+
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[10px] uppercase tracking-wide text-zinc-400">Transcript</label>
+                  <button type="button" onclick="loadSampleVisit()" class="text-[11px] text-indigo-600 hover:text-indigo-800">
+                    Load sample visit
+                  </button>
+                </div>
+                <textarea id="visit-transcript" rows="5"
+                  placeholder="Tap 'Start listening' during the appointment, or paste/load a sample visit..."
+                  class="w-full text-xs leading-relaxed p-3 rounded-2xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300 resize-none"></textarea>
+              </div>
+            </div>
+
+            <!-- Save Footer -->
+            <div class="px-5 pt-2.5 pb-6 border-t border-zinc-200/70 bg-white shrink-0">
+              <button id="visit-save-btn" type="button" onclick="submitDoctorVisit()"
+                class="w-full text-[13px] py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 disabled:opacity-40 font-medium transition">
+                End visit &amp; save to timeline
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- IN-PHONE iOS SHEET: Make an Appointment -->
+        <div id="appt-sheet" class="hidden absolute inset-0 z-30 bg-zinc-900/30 backdrop-blur-[2px] flex-col justify-end">
+          <div class="sheet-animate bg-[#fbfaf8] rounded-t-[30px] shadow-2xl overflow-hidden flex flex-col max-h-[82%]">
+            <div class="pt-2.5 pb-1 flex justify-center">
+              <div class="w-9 h-1 rounded-full bg-zinc-300"></div>
+            </div>
+            <div class="px-5 py-2 flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-800">Make an appointment</span>
+              <button onclick="closeAppointmentSheet()" class="text-xs text-zinc-400 hover:text-zinc-800">Cancel</button>
+            </div>
+            <div class="px-5 pb-4 space-y-3 overflow-y-auto no-scrollbar">
+              <div>
+                <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Appointment date</label>
+                <input id="appt-date" type="date"
+                  class="w-full text-xs px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 focus:outline-none focus:border-indigo-300" />
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Doctor</label>
+                <input id="appt-doctor" type="text" placeholder="Dr. Laurent"
+                  class="w-full text-xs px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300" />
+              </div>
+              <div>
+                <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Specialty</label>
+                <input id="appt-specialty" type="text" placeholder="GP"
+                  class="w-full text-xs px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300" />
+              </div>
+            </div>
+            <div class="px-5 pt-2.5 pb-6 border-t border-zinc-200/70 bg-white space-y-2">
+              <p class="text-[11px] text-zinc-400 text-center">Used when you listen to this visit</p>
+              <button type="button" onclick="saveAppointment()"
+                class="w-full text-[13px] py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition">
+                Save appointment
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- IN-PHONE iOS SHEET: Session Date Picker (Simulate Time Passing) -->
+        <div id="session-sheet" class="hidden absolute inset-0 z-30 bg-zinc-900/30 backdrop-blur-[2px] flex-col justify-end">
+          <div class="sheet-animate bg-[#fbfaf8] rounded-t-[28px] shadow-2xl overflow-hidden">
+            <div class="pt-2.5 pb-1 flex justify-center">
+              <div class="w-9 h-1 rounded-full bg-zinc-300"></div>
+            </div>
+            <div class="px-5 py-2 flex items-center justify-between">
+              <span class="text-xs font-semibold text-zinc-800">Sessions over time</span>
+              <button onclick="closeSessionPicker()" class="text-xs text-zinc-400 hover:text-zinc-800">Done</button>
+            </div>
+            <div id="session-sheet-list" class="px-5 py-2 space-y-1.5 max-h-56 overflow-y-auto no-scrollbar"></div>
+            <div class="px-5 pt-2 pb-7">
+              <button onclick="newSession()" class="w-full text-xs py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition">
+                + Start new session (advance date)
+              </button>
+            </div>
+          </div>
+        </div>
+
       </div>
+    </div>
+    </div>
 
-      <!-- Footer -->
-      <div class="px-6 py-4 border-t border-zinc-200/70 bg-white flex items-center justify-between gap-3">
-        <span class="text-[11px] text-zinc-400">Summarizes &amp; marks appointment in timeline</span>
-        <button id="visit-save-btn" type="button" onclick="submitDoctorVisit()"
-          class="text-xs px-4 py-2 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 disabled:opacity-40 font-medium transition shrink-0">
-          End visit &amp; summarize
-        </button>
+    <!-- Discreet Desktop-Only Demo Controls (outside the iPhone) -->
+    <div class="desktop-controls flex items-center gap-3 text-[11px] text-zinc-500">
+      <button onclick="toggleModel()" id="model-toggle" class="hover:text-zinc-900 transition mono">model: claude-sonnet</button>
+      <span class="text-zinc-300">·</span>
+      <button onclick="toggleTraceModal()" class="hover:text-zinc-900 transition">Agent trace</button>
+      <span class="text-zinc-300">·</span>
+      <span id="token-counter" class="mono">0 turns</span>
+      <span class="text-zinc-300">·</span>
+      <button onclick="resetAll()" class="hover:text-rose-600 transition">Reset demo</button>
+    </div>
+  </div>
+
+  <!-- Optional Judge Trace Popover (Desktop-only) -->
+  <div id="trace-modal" class="hidden fixed inset-0 z-50 bg-zinc-900/25 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-zinc-200 w-full max-w-lg max-h-[80vh] flex flex-col overflow-hidden shadow-xl">
+      <div class="px-4 py-3 border-b border-zinc-100 flex items-center justify-between text-xs font-semibold text-zinc-800">
+        <span>Claude Tool &amp; Memory Trace</span>
+        <button onclick="toggleTraceModal(false)" class="text-zinc-400 hover:text-zinc-700 text-base leading-none">×</button>
       </div>
+      <div id="trace-list" class="flex-1 overflow-y-auto p-4 space-y-2.5 text-xs"></div>
     </div>
   </div>
 
@@ -356,15 +594,15 @@ const SESSION_PROMPTS = [
     text: "Hey Mo, just got my annual bloodwork back — ferritin was pretty low (14 ng/mL) so my GP suggested iron tablets. Also just so you know, I'm allergic to penicillin and I prefer super short bullet answers, no walls of text."
   },
   {
-    label: "Mention a cold, stopping iron & casual noise",
+    label: "Cold, stopping iron & casual noise",
     text: "Ugh I had a rough cold all weekend, still a bit stuffed up. Also I stopped taking those iron pills after a week because they wrecked my stomach. Oh and I stayed up till 2am watching Champions League last night lol."
   },
   {
-    label: "Cold resolved + starting half-marathon training",
+    label: "Cold resolved + half-marathon training",
     text: "Feeling much better! That cold from February is totally gone. I just signed up for a half-marathon in June and ramped up to running 4x a week."
   },
   {
-    label: "Ask about dizziness & breathlessness",
+    label: "Dizzy & out of breath on runs",
     text: "Hey Mo, I've been getting weirdly dizzy when I stand up and super out of breath on easy runs this week — probably just tired from work, right?"
   }
 ];
@@ -378,12 +616,11 @@ Patient: Every other morning makes way more sense for my stomach.
 Doctor: Exactly. Let's do a follow-up check in 6 weeks after the new bloodwork, and come back sooner or call if you ever faint, have chest pain, or shortness of breath at rest.`;
 
 let currentModel = "claude-sonnet";
-let currentTab = "timeline";
-let drawerOpen = false;
+let mainTab = "chat";
+let memSubTab = "active";
 let appState = null;
 let isBusy = false;
 
-// Web Speech API state
 let recognition = null;
 let isListening = false;
 let speechLang = "en-US";
@@ -396,6 +633,29 @@ function esc(s) {
     .replaceAll('"', "&quot;");
 }
 
+function updatePhoneScale() {
+  if (window.innerWidth <= 500) {
+    document.documentElement.style.setProperty("--phone-scale", "1");
+    return;
+  }
+  const maxH = window.innerHeight - 62;
+  const maxW = window.innerWidth - 32;
+  const scale = Math.min(1, maxH / 874, maxW / 415);
+  document.documentElement.style.setProperty("--phone-scale", String(Math.max(0.5, scale)));
+}
+updatePhoneScale();
+window.addEventListener("resize", updatePhoneScale);
+
+function updateClock() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const el = document.getElementById("ios-clock");
+  if (el) el.textContent = `${hh}:${mm}`;
+}
+updateClock();
+setInterval(updateClock, 30000);
+
 function getActiveSession() {
   if (!appState || !appState.sessions.length) return null;
   return appState.sessions.find(s => s.id === appState.active_session_id) || appState.sessions[appState.sessions.length - 1];
@@ -403,13 +663,14 @@ function getActiveSession() {
 
 function toggleModel() {
   currentModel = currentModel === "claude-sonnet" ? "claude-haiku" : "claude-sonnet";
-  document.getElementById("model-toggle").textContent = currentModel === "claude-sonnet" ? "sonnet" : "haiku";
+  document.getElementById("model-toggle").textContent = `model: ${currentModel}`;
 }
 
-function toggleDrawer(force) {
-  drawerOpen = typeof force === "boolean" ? force : !drawerOpen;
-  const el = document.getElementById("drawer");
-  if (drawerOpen) {
+function toggleTraceModal(force) {
+  const el = document.getElementById("trace-modal");
+  const show = typeof force === "boolean" ? force : el.classList.contains("hidden");
+  if (show) {
+    renderTraces();
     el.classList.remove("hidden");
     el.classList.add("flex");
   } else {
@@ -418,42 +679,77 @@ function toggleDrawer(force) {
   }
 }
 
-function openInspector(tab) {
-  if (drawerOpen && currentTab === tab) {
-    toggleDrawer(false);
-    return;
-  }
-  setTab(tab);
-  toggleDrawer(true);
-}
-
-function setTab(t) {
-  currentTab = t;
-  for (const id of ["timeline", "memory", "skipped", "escalations", "trace"]) {
-    const el = document.getElementById("tab-" + id);
-    el.className = id === currentTab
-      ? "px-2.5 py-1 rounded-full font-medium bg-zinc-900 text-white transition whitespace-nowrap"
-      : "px-2.5 py-1 rounded-full font-medium text-zinc-500 hover:text-zinc-900 transition whitespace-nowrap";
-  }
-  renderInspector();
-}
-
 function popMo(el) {
   el.classList.remove("is-popping");
   void el.offsetWidth;
   el.classList.add("is-popping");
 }
 
-function updateMoOrbState() {
+function setMainTab(tab) {
+  mainTab = tab;
+  for (const id of ["chat", "timeline", "memory"]) {
+    const view = document.getElementById("view-" + id);
+    const nav = document.getElementById("nav-" + id);
+    if (id === mainTab) {
+      view.classList.remove("hidden");
+      view.classList.add("flex");
+      nav.className = "relative flex flex-col items-center gap-0.5 text-indigo-600 transition";
+    } else {
+      view.classList.add("hidden");
+      view.classList.remove("flex");
+      nav.className = "relative flex flex-col items-center gap-0.5 text-zinc-400 hover:text-zinc-700 transition";
+    }
+  }
+  const titleEl = document.getElementById("ios-nav-title");
+  const subEl = document.getElementById("ios-nav-sub");
+  const chatActions = document.getElementById("header-chat-actions");
+  if (mainTab === "chat") {
+    titleEl.textContent = "Mo";
+    subEl.textContent = "Alan Health Companion";
+    chatActions.classList.remove("hidden");
+  } else if (mainTab === "timeline") {
+    titleEl.textContent = "Medical Timeline";
+    subEl.textContent = "Recorded doctor visits";
+    chatActions.classList.add("hidden");
+  } else {
+    titleEl.textContent = "Memory";
+    subEl.textContent = "What Mo remembers & skips";
+    chatActions.classList.add("hidden");
+  }
+  renderAll();
+}
+
+function setMemSubTab(sub) {
+  memSubTab = sub;
+  for (const id of ["active", "skipped", "briefs"]) {
+    const el = document.getElementById("msub-" + id);
+    el.className = id === memSubTab
+      ? "py-1.5 rounded-[10px] bg-white text-zinc-900 shadow-sm transition"
+      : "py-1.5 rounded-[10px] text-zinc-500 hover:text-zinc-900 transition";
+  }
+  renderMemoryView();
+}
+
+function updateDynamicIslandAndOrb() {
   const headerOrb = document.getElementById("mo-header-orb");
   const heroOrb = document.getElementById("mo-hero-orb");
+  const di = document.getElementById("dynamic-island");
+  const diDot = document.getElementById("di-dot");
+  const diLabel = document.getElementById("di-label");
   const sess = getActiveSession();
 
   let stateClass = "";
+  let islandText = "";
+  let dotCls = "";
+
   if (isListening) {
     stateClass = "state-listening";
+    islandText = "Listening to visit";
+    dotCls = "w-2 h-2 rounded-full bg-rose-500 rec-dot";
   } else if (isBusy) {
     stateClass = "state-thinking";
+    islandText = "Mo is thinking…";
+    dotCls = "w-2 h-2 rounded-full bg-indigo-400 rec-dot";
   } else if (sess && sess.messages.length) {
     const last = sess.messages[sess.messages.length - 1];
     if (last.escalation_ids && last.escalation_ids.length) {
@@ -468,72 +764,142 @@ function updateMoOrbState() {
     orb.classList.remove("state-thinking", "state-listening", "state-alert", "state-remembered");
     if (stateClass) orb.classList.add(stateClass);
   }
+
+  if (islandText) {
+    di.classList.add("expanded");
+    diDot.className = dotCls;
+    diLabel.textContent = islandText;
+    diLabel.classList.remove("hidden");
+  } else {
+    di.classList.remove("expanded");
+    diDot.className = "hidden";
+    diLabel.classList.add("hidden");
+  }
 }
 
 function setBusy(busy) {
   isBusy = busy;
   document.getElementById("chat-btn").disabled = busy;
-  document.getElementById("new-session-btn").disabled = busy;
-  updateMoOrbState();
-  renderTimeline();
+  updateDynamicIslandAndOrb();
+  renderChatTimeline();
 }
 
 // ============================================================================
-// Doctor Visit Listening Modal & Live Speech Recognition
+// In-Phone Session Picker Sheet
 // ============================================================================
-function openVisitModal() {
-  const modal = document.getElementById("visit-modal");
-  const dateInput = document.getElementById("visit-date");
-  if (!dateInput.value) {
-    const now = new Date();
-    const yyyy = now.getFullYear();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    dateInput.value = `${yyyy}-${mm}-${dd}`;
-  }
-  modal.classList.remove("hidden");
-  modal.classList.add("flex");
+function openSessionPicker() {
+  renderSessionSheet();
+  const s = document.getElementById("session-sheet");
+  s.classList.remove("hidden");
+  s.classList.add("flex");
+}
+function closeSessionPicker() {
+  const s = document.getElementById("session-sheet");
+  s.classList.add("hidden");
+  s.classList.remove("flex");
+}
+function renderSessionSheet() {
+  if (!appState) return;
+  document.getElementById("session-sheet-list").innerHTML = appState.sessions.map(s => {
+    const active = s.id === appState.active_session_id;
+    return `
+      <button onclick="switchSession('${s.id}')"
+        class="w-full px-3.5 py-2.5 rounded-2xl text-left text-xs flex items-center justify-between transition ${active ? "bg-zinc-900 text-white font-medium" : "bg-white border border-zinc-200/80 text-zinc-700 hover:bg-zinc-50"}">
+        <span>Session ${s.number} · ${esc(s.date_label)}</span>
+        <span class="opacity-60">${s.messages.length ? `${Math.ceil(s.messages.length / 2)} msgs` : "Empty"}</span>
+      </button>`;
+  }).join("");
 }
 
-function closeVisitModal() {
+// ============================================================================
+// In-Phone Appointment & Doctor's Visit Listening Sheets + Web Speech API
+// ============================================================================
+function todayISO() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function loadAppointment() {
+  try {
+    const raw = localStorage.getItem("mo-appointment");
+    if (raw) return JSON.parse(raw);
+  } catch (_) {}
+  return { date: "", doctor: "", specialty: "" };
+}
+
+let appointment = loadAppointment();
+
+function renderVisitApptSummary() {
+  const el = document.getElementById("visit-appt-summary");
+  if (!el) return;
+  const parts = [];
+  if (appointment.doctor) parts.push(appointment.doctor);
+  if (appointment.specialty) parts.push(appointment.specialty);
+  parts.push(appointment.date || todayISO());
+  el.textContent = parts.join(" · ");
+}
+
+function openAppointmentSheet() {
+  document.getElementById("appt-date").value = appointment.date || todayISO();
+  document.getElementById("appt-doctor").value = appointment.doctor || "";
+  document.getElementById("appt-specialty").value = appointment.specialty || "";
+  const sheet = document.getElementById("appt-sheet");
+  sheet.classList.remove("hidden");
+  sheet.classList.add("flex");
+}
+
+function closeAppointmentSheet() {
+  const sheet = document.getElementById("appt-sheet");
+  sheet.classList.add("hidden");
+  sheet.classList.remove("flex");
+}
+
+function saveAppointment() {
+  appointment = {
+    date: document.getElementById("appt-date").value || todayISO(),
+    doctor: document.getElementById("appt-doctor").value.trim(),
+    specialty: document.getElementById("appt-specialty").value.trim(),
+  };
+  try { localStorage.setItem("mo-appointment", JSON.stringify(appointment)); } catch (_) {}
+  closeAppointmentSheet();
+  renderVisitApptSummary();
+}
+
+function openVisitSheet() {
+  renderVisitApptSummary();
+  const sheet = document.getElementById("visit-sheet");
+  sheet.classList.remove("hidden");
+  sheet.classList.add("flex");
+}
+function closeVisitSheet() {
   stopMic();
-  const modal = document.getElementById("visit-modal");
-  modal.classList.add("hidden");
-  modal.classList.remove("flex");
+  const sheet = document.getElementById("visit-sheet");
+  sheet.classList.add("hidden");
+  sheet.classList.remove("flex");
 }
-
 function toggleSpeechLang() {
   speechLang = speechLang === "en-US" ? "fr-FR" : "en-US";
   document.getElementById("lang-btn").textContent = speechLang === "en-US" ? "EN" : "FR";
-  if (isListening) {
-    stopMic();
-    startMic();
-  }
+  if (isListening) { stopMic(); startMic(); }
 }
-
 function toggleMic() {
-  if (isListening) stopMic();
-  else startMic();
+  if (isListening) stopMic(); else startMic();
 }
-
 function startMic() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    document.getElementById("live-interim").textContent =
-      "Live browser mic isn't supported here — type, paste, or click 'Load sample visit'.";
+    document.getElementById("live-interim").textContent = "Mic unsupported here — type or load sample visit.";
     return;
   }
   recognition = new SR();
   recognition.lang = speechLang;
   recognition.continuous = true;
   recognition.interimResults = true;
-
   recognition.onstart = () => {
     isListening = true;
-    updateVisitOrbUI();
-    updateMoOrbState();
+    updateVisitSheetUI();
+    updateDynamicIslandAndOrb();
   };
-
   recognition.onresult = (event) => {
     const box = document.getElementById("visit-transcript");
     let interim = "";
@@ -549,29 +915,20 @@ function startMic() {
     }
     document.getElementById("live-interim").textContent = interim ? `“${interim.trim()}”` : "Listening…";
   };
-
   recognition.onerror = (event) => {
     document.getElementById("live-interim").textContent =
-      event.error === "not-allowed"
-        ? "Microphone permission denied — you can still type or load a sample visit."
-        : `Mic notice: ${event.error}`;
+      event.error === "not-allowed" ? "Mic blocked — type or load sample visit." : `Mic: ${event.error}`;
     stopMic();
   };
-
   recognition.onend = () => {
-    // Auto-restart if user didn't explicitly stop
     if (isListening && recognition) {
       try { recognition.start(); } catch (_) { stopMic(); }
     }
   };
-
-  try {
-    recognition.start();
-  } catch (err) {
-    document.getElementById("live-interim").textContent = "Could not start mic: " + err.message;
+  try { recognition.start(); } catch (err) {
+    document.getElementById("live-interim").textContent = err.message;
   }
 }
-
 function stopMic() {
   isListening = false;
   if (recognition) {
@@ -579,22 +936,20 @@ function stopMic() {
     recognition = null;
   }
   document.getElementById("live-interim").textContent = "";
-  updateVisitOrbUI();
-  updateMoOrbState();
+  updateVisitSheetUI();
+  updateDynamicIslandAndOrb();
 }
-
-function updateVisitOrbUI() {
+function updateVisitSheetUI() {
   const orb = document.getElementById("mo-visit-orb");
   const dot = document.getElementById("visit-rec-dot");
   const status = document.getElementById("visit-status-label");
   const label = document.getElementById("mic-btn-label");
   const btn = document.getElementById("mic-toggle-btn");
-
   if (isListening) {
     orb.classList.add("state-listening");
     dot.classList.remove("hidden");
     status.textContent = "Listening to appointment…";
-    label.textContent = "Pause listening";
+    label.textContent = "Pause";
     btn.className = "text-xs px-4 py-1.5 rounded-full bg-rose-600 text-white hover:bg-rose-700 font-medium transition flex items-center gap-1.5";
   } else {
     orb.classList.remove("state-listening");
@@ -604,20 +959,20 @@ function updateVisitOrbUI() {
     btn.className = "text-xs px-4 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center gap-1.5";
   }
 }
-
 function loadSampleVisit() {
   stopMic();
-  document.getElementById("visit-doctor").value = "Dr. Claire Laurent";
-  document.getElementById("visit-specialty").value = "General Practitioner";
+  if (!appointment.doctor) appointment.doctor = "Dr. Claire Laurent";
+  if (!appointment.specialty) appointment.specialty = "General Practitioner";
+  renderVisitApptSummary();
   document.getElementById("visit-transcript").value = SAMPLE_VISIT_TRANSCRIPT;
 }
 
 async function submitDoctorVisit() {
   stopMic();
   const transcript = document.getElementById("visit-transcript").value.trim();
-  const appointment_date = document.getElementById("visit-date").value;
-  const doctor_name = document.getElementById("visit-doctor").value.trim();
-  const specialty = document.getElementById("visit-specialty").value.trim();
+  const appointment_date = appointment.date || todayISO();
+  const doctor_name = appointment.doctor || "";
+  const specialty = appointment.specialty || "";
 
   if (transcript.length < 10) {
     alert("Record or enter a short doctor–patient conversation first.");
@@ -627,54 +982,42 @@ async function submitDoctorVisit() {
   const saveBtn = document.getElementById("visit-save-btn");
   const visitOrb = document.getElementById("mo-visit-orb");
   saveBtn.disabled = true;
-  saveBtn.textContent = "Summarizing…";
+  saveBtn.textContent = "Summarizing visit…";
   visitOrb.classList.add("state-thinking");
+  isBusy = true;
+  updateDynamicIslandAndOrb();
 
   try {
     const res = await fetch("/api/visits/summarize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        transcript,
-        appointment_date,
-        doctor_name,
-        specialty,
-        model: currentModel,
-      }),
+      body: JSON.stringify({ transcript, appointment_date, doctor_name, specialty, model: currentModel }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || "Failed to summarize visit");
+    if (!res.ok) throw new Error(data.detail || "Failed to summarize");
     appState = data.state;
     document.getElementById("visit-transcript").value = "";
-    closeVisitModal();
-    renderAll();
+    closeVisitSheet();
+    setMainTab("chat");
   } catch (err) {
     alert("Error: " + err.message);
   } finally {
+    isBusy = false;
     saveBtn.disabled = false;
-    saveBtn.textContent = "End visit & summarize";
+    saveBtn.textContent = "End visit & save to timeline";
     visitOrb.classList.remove("state-thinking");
-  }
-}
-
-async function deleteVisit(visitId) {
-  const res = await fetch(`/api/visits/${visitId}`, { method: "DELETE" });
-  const data = await res.json();
-  if (res.ok) {
-    appState = data.state;
-    renderAll();
+    updateDynamicIslandAndOrb();
   }
 }
 
 // ============================================================================
-// Chat & Session API
+// API Actions
 // ============================================================================
 async function fetchState() {
   const res = await fetch("/api/state");
   appState = await res.json();
   renderAll();
 }
-
 async function sendChat(e) {
   e.preventDefault();
   if (isBusy) return;
@@ -682,10 +1025,6 @@ async function sendChat(e) {
   const message = input.value.trim();
   if (!message) return;
   input.value = "";
-  await submitChatMessage(message);
-}
-
-async function submitChatMessage(message) {
   setBusy(true);
   try {
     const res = await fetch("/api/chat", {
@@ -703,19 +1042,23 @@ async function submitChatMessage(message) {
     setBusy(false);
   }
 }
-
+function produceHealthReport() {
+  if (isBusy) return;
+  const input = document.getElementById("chat-input");
+  input.value = "Please produce a health report for me: my key conditions, medications and allergies, recent labs, and doctor visits, based on what you remember. Don't diagnose anything.";
+  input.focus();
+}
 function fillPrompt(idx) {
   if (isBusy) return;
   const input = document.getElementById("chat-input");
   input.value = SESSION_PROMPTS[idx].text;
   input.focus();
 }
-
 async function newSession() {
   if (isBusy || !appState) return;
   const nextIdx = appState.sessions.length;
   const defaultDate = SUGGESTED_DATES[nextIdx] || `Month ${nextIdx + 1}`;
-  const dateLabel = prompt("Date for the new session:", defaultDate);
+  const dateLabel = prompt("Date for new session:", defaultDate);
   if (!dateLabel) return;
   const res = await fetch("/api/sessions", {
     method: "POST",
@@ -725,29 +1068,25 @@ async function newSession() {
   const data = await res.json();
   if (res.ok) {
     appState = data.state;
+    closeSessionPicker();
     renderAll();
   }
 }
-
 async function switchSession(sessionId) {
   if (isBusy) return;
   const res = await fetch(`/api/sessions/${sessionId}/select`, { method: "POST" });
   const data = await res.json();
   if (res.ok) {
     appState = data.state;
+    closeSessionPicker();
     renderAll();
   }
 }
-
 async function forgetMemory(memId) {
   const res = await fetch(`/api/memories/${memId}`, { method: "DELETE" });
   const data = await res.json();
-  if (res.ok) {
-    appState = data.state;
-    renderAll();
-  }
+  if (res.ok) { appState = data.state; renderAll(); }
 }
-
 async function toggleMemory(memId, nextStatus) {
   const res = await fetch(`/api/memories/${memId}/status`, {
     method: "POST",
@@ -755,12 +1094,13 @@ async function toggleMemory(memId, nextStatus) {
     body: JSON.stringify({ status: nextStatus }),
   });
   const data = await res.json();
-  if (res.ok) {
-    appState = data.state;
-    renderAll();
-  }
+  if (res.ok) { appState = data.state; renderAll(); }
 }
-
+async function deleteVisit(visitId) {
+  const res = await fetch(`/api/visits/${visitId}`, { method: "DELETE" });
+  const data = await res.json();
+  if (res.ok) { appState = data.state; renderAll(); }
+}
 async function resetAll() {
   if (isBusy) return;
   const res = await fetch("/api/reset", { method: "POST" });
@@ -770,85 +1110,62 @@ async function resetAll() {
 }
 
 // ============================================================================
-// Rendering
+// Renderers
 // ============================================================================
 function renderAll() {
   if (!appState) return;
-  const t = appState.totals || { turns: 0, input_tokens: 0, output_tokens: 0 };
-  document.getElementById("token-counter").textContent =
-    `${t.turns} turns · ${t.input_tokens + t.output_tokens} tokens`;
+  const sess = getActiveSession();
+  if (sess) document.getElementById("active-date-text").textContent = sess.date_label;
 
-  const activeMemCount = appState.memories.filter(m => m.status === "active").length;
-  document.getElementById("cnt-mem").textContent = activeMemCount;
-  document.getElementById("cnt-visits").textContent = (appState.visits || []).length;
+  const t = appState.totals || { turns: 0, input_tokens: 0, output_tokens: 0 };
+  document.getElementById("token-counter").textContent = `${t.turns} turns · ${t.input_tokens + t.output_tokens} tok`;
+
+  const activeMems = appState.memories.filter(m => m.status === "active").length;
+  const visitsCount = (appState.visits || []).length;
+
+  const bm = document.getElementById("badge-mem");
+  bm.textContent = activeMems;
+  bm.classList.toggle("hidden", activeMems === 0);
+
+  const bv = document.getElementById("badge-visits");
+  bv.textContent = visitsCount;
+  bv.classList.toggle("hidden", visitsCount === 0);
+
   document.getElementById("cnt-skip").textContent = appState.skipped_memories.length;
   document.getElementById("cnt-esc").textContent = appState.escalations.length;
 
-  renderSessions();
-  updateMoOrbState();
-  renderTimeline();
-  renderInspector();
+  updateDynamicIslandAndOrb();
+  renderChatTimeline();
+  renderVisitsView();
+  renderMemoryView();
 }
 
-function renderSessions() {
-  const container = document.getElementById("session-tabs");
-  container.innerHTML = appState.sessions.map(s => {
-    const active = s.id === appState.active_session_id;
-    const cls = active
-      ? "bg-zinc-900 text-white font-medium"
-      : "text-zinc-500 hover:text-zinc-900 hover:bg-zinc-200/60";
-    return `
-      <button onclick="switchSession('${s.id}')" class="text-xs px-2.5 py-1 rounded-full whitespace-nowrap transition ${cls}">
-        ${esc(s.date_label)}
-      </button>`;
-  }).join("");
-}
-
-function renderVisitCardHTML(v, compact = false) {
+function renderVisitCardHTML(v, showTimelineLink = true) {
   const findings = (v.key_findings || []).map(f => `<li>${esc(f)}</li>`).join("");
   const plan = (v.plan_and_medications || []).map(p => `<li>${esc(p)}</li>`).join("");
   const followups = (v.follow_ups || []).map(f => `<li>${esc(f)}</li>`).join("");
   return `
-    <div class="rounded-2xl border border-indigo-200/80 bg-white p-4 text-xs space-y-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+    <div class="rounded-2xl border border-indigo-200/80 bg-white p-3.5 text-xs space-y-2 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-600">
-            <span>Appointment · ${esc(v.date_display)}</span>
-          </div>
-          <div class="text-[13px] font-semibold text-zinc-900 mt-0.5">${esc(v.title)}</div>
+          <div class="text-[10px] font-semibold uppercase tracking-wide text-indigo-600">${esc(v.date_display)}</div>
+          <div class="text-[13px] font-semibold text-zinc-900 leading-snug mt-0.5">${esc(v.title)}</div>
           <div class="text-[11px] text-zinc-500">${esc(v.doctor_name)}${v.specialty ? ` · ${esc(v.specialty)}` : ""}</div>
         </div>
-        ${!compact ? `<button onclick="openInspector('timeline')" class="text-[11px] text-indigo-600 hover:text-indigo-800 whitespace-nowrap">In timeline →</button>` : ""}
+        ${showTimelineLink ? `<button onclick="setMainTab('timeline')" class="text-[11px] text-indigo-600 whitespace-nowrap">Timeline →</button>` : ""}
       </div>
-
       <p class="text-zinc-700 leading-relaxed">${esc(v.summary)}</p>
-
-      ${findings ? `
-        <div>
-          <div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-1">Key findings</div>
-          <ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${findings}</ul>
-        </div>` : ""}
-
-      ${plan ? `
-        <div>
-          <div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-1">Plan &amp; medications</div>
-          <ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${plan}</ul>
-        </div>` : ""}
-
-      ${followups ? `
-        <div>
-          <div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-1">Follow-up</div>
-          <ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${followups}</ul>
-        </div>` : ""}
-
+      ${findings ? `<div><div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-0.5">Findings</div><ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${findings}</ul></div>` : ""}
+      ${plan ? `<div><div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-0.5">Plan</div><ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${plan}</ul></div>` : ""}
+      ${followups ? `<div><div class="text-[10px] font-semibold uppercase tracking-wide text-zinc-400 mb-0.5">Follow-up</div><ul class="list-disc pl-4 space-y-0.5 text-zinc-700">${followups}</ul></div>` : ""}
       <details class="pt-1 border-t border-zinc-100">
-        <summary class="cursor-pointer text-[11px] text-zinc-400 hover:text-zinc-700 select-none">View recorded conversation</summary>
-        <div class="mt-2 p-2.5 rounded-xl bg-zinc-50 text-[11px] text-zinc-600 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto">${esc(v.transcript)}</div>
+        <summary class="cursor-pointer text-[11px] text-zinc-400 hover:text-zinc-700 select-none">Recorded conversation</summary>
+        <div class="mt-1.5 p-2 rounded-xl bg-zinc-50 text-[11px] text-zinc-600 whitespace-pre-wrap leading-relaxed max-h-40 overflow-y-auto">${esc(v.transcript)}</div>
       </details>
     </div>`;
 }
 
-function renderTimeline() {
+function renderChatTimeline() {
   const el = document.getElementById("timeline");
   const sess = getActiveSession();
   if (!sess) return;
@@ -861,32 +1178,37 @@ function renderTimeline() {
 
     const subParts = [esc(sess.date_label)];
     if (activeMems > 0) subParts.push(`${activeMems} ${activeMems === 1 ? "memory" : "memories"}`);
-    if (visitCount > 0) subParts.push(`${visitCount} ${visitCount === 1 ? "recorded visit" : "recorded visits"}`);
-    if (subParts.length === 1) subParts.push("your health companion");
+    if (visitCount > 0) subParts.push(`${visitCount} ${visitCount === 1 ? "visit" : "visits"}`);
 
     el.innerHTML = `
-      <div class="h-full max-w-md mx-auto flex flex-col items-center justify-center text-center px-4">
-        <div id="mo-hero-orb" onclick="popMo(this)" class="mo-orb w-36 h-36 mb-8">
+      <div class="h-full flex flex-col items-center justify-center text-center px-3">
+        <div id="mo-hero-orb" onclick="popMo(this)" class="mo-orb w-28 h-28 mb-6">
           <span class="mo-ripple"></span>
-          <div class="mo-orb-inner w-36 h-36">
+          <div class="mo-orb-inner w-28 h-28">
             <img src="/static/mo-hero.png" alt="Mo" class="mo-hero-mascot w-full h-full object-contain object-bottom" />
           </div>
         </div>
-        <h2 class="text-xl font-medium tracking-tight text-zinc-900">How can I help today?</h2>
-        <p class="text-xs text-zinc-400 mt-2">${subParts.join(" · ")}</p>
-        <div class="mt-7 flex flex-wrap items-center justify-center gap-2">
-          <button onclick="openVisitModal()"
-            class="text-xs px-4 py-2 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 transition flex items-center gap-1.5">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+        <h2 class="text-[19px] font-semibold tracking-tight text-zinc-900">How can I help today?</h2>
+        <p class="text-[12px] text-zinc-400 mt-1">${subParts.join(" · ")}</p>
+        <div class="mt-6 flex flex-col items-center gap-2 w-full max-w-[260px]">
+          <button onclick="openAppointmentSheet()"
+            class="w-full text-xs px-4 py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center justify-center gap-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+            <span>Make an appointment</span>
+          </button>
+          <button onclick="openVisitSheet()"
+            class="w-full text-xs px-4 py-2 rounded-full border border-zinc-200/90 bg-white text-zinc-700 hover:border-zinc-300 font-medium transition flex items-center justify-center gap-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
             <span>Listen to doctor's visit</span>
           </button>
-          <button onclick="fillPrompt(${suggestionIdx})"
-            class="text-xs px-4 py-2 rounded-full border border-zinc-200/90 bg-white/80 hover:bg-white hover:border-zinc-300 text-zinc-600 transition">
-            Try: “${esc(suggestion.label)}”
+          <button onclick="produceHealthReport()"
+            class="w-full text-xs px-4 py-2 rounded-full border border-zinc-200/90 bg-white text-zinc-700 hover:border-zinc-300 font-medium transition flex items-center justify-center gap-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+            <span>Produce health report</span>
           </button>
         </div>
       </div>`;
-    updateMoOrbState();
+    updateDynamicIslandAndOrb();
     return;
   }
 
@@ -897,33 +1219,28 @@ function renderTimeline() {
     if (m.role === "user") {
       return `
         <div class="flex justify-end">
-          <div class="max-w-[78%] rounded-3xl bg-zinc-900 text-white px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap">${esc(m.text)}</div>
+          <div class="max-w-[82%] rounded-[22px] rounded-br-md bg-zinc-900 text-white px-3.5 py-2.5 text-[13.5px] leading-snug whitespace-pre-wrap">${esc(m.text)}</div>
         </div>`;
     }
 
     const metaParts = [];
     if (m.saved_ids && m.saved_ids.length) {
-      metaParts.push(`<button onclick="openInspector('memory')" class="hover:text-zinc-800 transition">Remembered ${m.saved_ids.length}</button>`);
+      metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('active')" class="hover:text-zinc-800">Remembered ${m.saved_ids.length}</button>`);
     }
     if (m.updated_ids && m.updated_ids.length) {
-      metaParts.push(`<button onclick="openInspector('memory')" class="hover:text-zinc-800 transition">Updated ${m.updated_ids.length}</button>`);
+      metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('active')" class="hover:text-zinc-800">Updated ${m.updated_ids.length}</button>`);
     }
     if (m.skipped_count) {
-      metaParts.push(`<button onclick="openInspector('skipped')" class="hover:text-zinc-800 transition">Declined ${m.skipped_count}</button>`);
+      metaParts.push(`<button onclick="setMainTab('memory');setMemSubTab('skipped')" class="hover:text-zinc-800">Skipped ${m.skipped_count}</button>`);
     }
 
     if (m.role === "visit") {
       const v = visitsById[m.visit_id];
       return `
-        <div class="flex justify-start items-start gap-3">
-          <div class="w-7 h-7 rounded-full bg-indigo-50 overflow-hidden flex items-end justify-center shrink-0 mt-0.5">
-            <img src="/static/mo-avatar.png" alt="Mo" class="w-full h-full object-contain object-bottom scale-110 translate-y-0.5" />
-          </div>
-          <div class="flex-1 min-w-0 space-y-2.5">
-            <div class="text-sm leading-relaxed text-zinc-800 whitespace-pre-wrap">${esc(m.text)}</div>
-            ${v ? renderVisitCardHTML(v, false) : `<div class="text-xs text-zinc-400 italic">Recorded visit deleted from timeline.</div>`}
-            ${metaParts.length ? `<div class="flex items-center gap-2 text-[11px] text-zinc-400">${metaParts.join('<span>·</span>')}</div>` : ""}
-          </div>
+        <div class="space-y-2">
+          <div class="text-[13.5px] leading-relaxed text-zinc-800 whitespace-pre-wrap">${esc(m.text)}</div>
+          ${v ? renderVisitCardHTML(v, true) : `<div class="text-xs text-zinc-400 italic">Visit removed.</div>`}
+          ${metaParts.length ? `<div class="flex items-center gap-1.5 text-[11px] text-zinc-400">${metaParts.join('<span>·</span>')}</div>` : ""}
         </div>`;
     }
 
@@ -931,10 +1248,10 @@ function renderTimeline() {
       const e = escsById[eid];
       if (!e) return "";
       return `
-        <div class="mt-3 rounded-2xl border border-rose-200/90 bg-rose-50/70 p-4 text-xs space-y-1.5">
-          <div class="flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-rose-700">Alan Doctor · ${esc(e.urgency.replaceAll("_", " "))}</span>
-            ${(e.relevant_memory_ids || []).length ? `<span class="mono text-rose-500">${esc(e.relevant_memory_ids.join(", "))}</span>` : ""}
+        <div class="mt-2.5 rounded-2xl border border-rose-200 bg-rose-50/80 p-3.5 text-xs space-y-1">
+          <div class="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-rose-700">
+            <span>Alan Doctor · ${esc(e.urgency.replaceAll("_", " "))}</span>
+            ${(e.relevant_memory_ids || []).length ? `<span class="mono font-normal">${esc(e.relevant_memory_ids.join(", "))}</span>` : ""}
           </div>
           <div class="text-rose-950 font-medium text-[13px]">${esc(e.recommended_next_step)}</div>
           <div class="text-rose-900/80 leading-relaxed">${esc(e.longitudinal_brief)}</div>
@@ -942,111 +1259,106 @@ function renderTimeline() {
     }).join("");
 
     return `
-      <div class="flex justify-start items-start gap-3">
-        <div class="w-7 h-7 rounded-full bg-indigo-50 overflow-hidden flex items-end justify-center shrink-0 mt-0.5">
+      <div class="flex items-start gap-2.5">
+        <div class="w-6 h-6 rounded-full bg-indigo-50 overflow-hidden flex items-end justify-center shrink-0 mt-0.5">
           <img src="/static/mo-avatar.png" alt="Mo" class="w-full h-full object-contain object-bottom scale-110 translate-y-0.5" />
         </div>
         <div class="flex-1 min-w-0">
-          <div class="text-sm leading-relaxed text-zinc-800 whitespace-pre-wrap">${esc(m.text)}</div>
+          <div class="text-[13.5px] leading-relaxed text-zinc-800 whitespace-pre-wrap">${esc(m.text)}</div>
           ${escCards}
-          ${metaParts.length ? `<div class="mt-2 flex items-center gap-2 text-[11px] text-zinc-400">${metaParts.join('<span>·</span>')}</div>` : ""}
+          ${metaParts.length ? `<div class="mt-1.5 flex items-center gap-1.5 text-[11px] text-zinc-400">${metaParts.join('<span>·</span>')}</div>` : ""}
         </div>
       </div>`;
   }).join("");
 
   const thinkingRow = isBusy ? `
-    <div class="flex justify-start items-center gap-3">
-      <div class="mo-orb state-thinking w-8 h-8 shrink-0">
-        <div class="mo-orb-inner w-8 h-8">
+    <div class="flex items-center gap-2.5">
+      <div class="mo-orb state-thinking w-7 h-7 shrink-0">
+        <div class="mo-orb-inner w-7 h-7">
           <img src="/static/mo-avatar.png" alt="Mo" class="mo-mascot w-full h-full object-contain object-bottom" />
         </div>
       </div>
-      <div class="text-xs text-zinc-400 flex items-center gap-2">
+      <div class="text-xs text-zinc-400 flex items-center gap-1.5">
         <span>Thinking</span>
         <span class="inline-flex gap-1"><i class="mo-dot"></i><i class="mo-dot"></i><i class="mo-dot"></i></span>
       </div>
     </div>` : "";
 
-  el.innerHTML = `<div class="max-w-2xl mx-auto space-y-6 pb-4">${rows}${thinkingRow}</div>`;
+  el.innerHTML = `<div class="space-y-4 pb-2">${rows}${thinkingRow}</div>`;
   el.scrollTop = el.scrollHeight;
 }
 
-function renderInspector() {
-  const el = document.getElementById("inspector");
-  if (!appState) return;
-
-  if (currentTab === "timeline") {
-    const visits = appState.visits || [];
-    if (!visits.length) {
-      el.innerHTML = `
-        <div class="py-10 text-center space-y-3">
-          <p class="text-zinc-400">No recorded doctor visits yet.</p>
-          <button onclick="openVisitModal()" class="text-xs px-3.5 py-1.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 transition">
-            Listen to a doctor's visit
-          </button>
-        </div>`;
-      return;
-    }
+function renderVisitsView() {
+  const el = document.getElementById("visits-list");
+  const visits = appState.visits || [];
+  if (!visits.length) {
     el.innerHTML = `
-      <div class="relative pl-5 space-y-4">
-        <div class="absolute left-[7px] top-2 bottom-2 w-px bg-zinc-200"></div>
-        ${visits.map(v => `
-          <div class="relative">
-            <span class="absolute -left-5 top-4 w-3.5 h-3.5 rounded-full bg-white border-2 border-indigo-500"></span>
-            <div class="space-y-1.5">
-              ${renderVisitCardHTML(v, true)}
-              <div class="flex justify-end px-1">
-                <button onclick="deleteVisit('${v.id}')" class="text-[11px] text-zinc-400 hover:text-rose-600 transition">Remove from timeline</button>
-              </div>
-            </div>
-          </div>
-        `).join("")}
+      <div class="py-16 text-center space-y-3">
+        <p class="text-zinc-400 text-xs">No appointments recorded yet.</p>
+        <button onclick="openVisitSheet()" class="text-xs px-4 py-2 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 transition">
+          Listen to a doctor's visit
+        </button>
       </div>`;
     return;
   }
+  el.innerHTML = `
+    <div class="relative pl-5 space-y-4 pt-1">
+      <div class="absolute left-[7px] top-3 bottom-3 w-px bg-zinc-200"></div>
+      ${visits.map(v => `
+        <div class="relative">
+          <span class="absolute -left-5 top-4 w-3.5 h-3.5 rounded-full bg-white border-2 border-indigo-500"></span>
+          <div class="space-y-1">
+            ${renderVisitCardHTML(v, false)}
+            <div class="flex justify-end px-1">
+              <button onclick="deleteVisit('${v.id}')" class="text-[11px] text-zinc-400 hover:text-rose-600">Remove</button>
+            </div>
+          </div>
+        </div>
+      `).join("")}
+    </div>`;
+}
 
-  if (currentTab === "memory") {
+function renderMemoryView() {
+  const el = document.getElementById("memory-list");
+  if (!appState) return;
+
+  if (memSubTab === "active") {
     if (!appState.memories.length) {
-      el.innerHTML = `<p class="text-zinc-400 py-8 text-center">No memories yet.</p>`;
+      el.innerHTML = `<p class="text-zinc-400 py-14 text-center">No memories saved yet.</p>`;
       return;
     }
     const active = appState.memories.filter(m => m.status === "active");
     const archived = appState.memories.filter(m => m.status !== "active");
-
-    const renderCard = (m) => {
+    const card = (m) => {
       const isAct = m.status === "active";
       return `
-        <div class="rounded-xl border ${isAct ? "border-zinc-200/80 bg-zinc-50/50" : "border-zinc-100 opacity-55"} p-3 space-y-1.5">
+        <div class="rounded-2xl border ${isAct ? "border-zinc-200/80 bg-white" : "border-zinc-100 bg-zinc-50/50 opacity-55"} p-3 space-y-1.5">
           <div class="flex items-center justify-between text-[10px] text-zinc-400">
             <span class="uppercase tracking-wide font-medium text-zinc-500">${esc(m.category.replaceAll("_", " "))}</span>
-            <span>${esc(m.noted_date)} · ${esc(m.id)}</span>
+            <span>${esc(m.noted_date)}</span>
           </div>
           <p class="text-zinc-800 leading-relaxed ${!isAct ? "line-through" : ""}">${esc(m.fact)}</p>
-          ${(m.history || []).length ? `<div class="text-[10px] text-zinc-400">${esc(m.history[m.history.length - 1].reason)}</div>` : ""}
           <div class="flex items-center gap-3 pt-0.5 text-[11px] text-zinc-400">
-            <button onclick="toggleMemory('${m.id}', '${isAct ? "resolved" : "active"}')" class="hover:text-zinc-800 transition">
-              ${isAct ? "Resolve" : "Restore"}
-            </button>
-            <button onclick="forgetMemory('${m.id}')" class="hover:text-rose-600 transition">Forget</button>
+            <button onclick="toggleMemory('${m.id}', '${isAct ? "resolved" : "active"}')" class="hover:text-zinc-800">${isAct ? "Resolve" : "Restore"}</button>
+            <button onclick="forgetMemory('${m.id}')" class="hover:text-rose-600">Forget</button>
           </div>
         </div>`;
     };
-
     el.innerHTML =
-      (active.length ? active.map(renderCard).join("") : "") +
-      (archived.length ? `<div class="text-[10px] uppercase tracking-wide text-zinc-400 pt-3 pb-1">Resolved</div>` + archived.map(renderCard).join("") : "");
+      active.map(card).join("") +
+      (archived.length ? `<div class="text-[10px] uppercase tracking-wide text-zinc-400 pt-2">Resolved</div>` + archived.map(card).join("") : "");
     return;
   }
 
-  if (currentTab === "skipped") {
+  if (memSubTab === "skipped") {
     if (!appState.skipped_memories.length) {
-      el.innerHTML = `<p class="text-zinc-400 py-8 text-center">Nothing declined yet.</p>`;
+      el.innerHTML = `<p class="text-zinc-400 py-14 text-center">Nothing skipped yet.</p>`;
       return;
     }
     el.innerHTML = appState.skipped_memories.map(s => `
-      <div class="rounded-xl border border-zinc-200/70 bg-zinc-50/40 p-3 space-y-1">
+      <div class="rounded-2xl border border-zinc-200/80 bg-white p-3 space-y-1">
         <div class="flex items-center justify-between text-[10px] text-zinc-400">
-          <span class="uppercase tracking-wide">Not stored</span>
+          <span class="uppercase tracking-wide">Declined to store</span>
           <span>${esc(s.session_date)}</span>
         </div>
         <div class="text-zinc-800 font-medium">${esc(s.snippet)}</div>
@@ -1056,48 +1368,47 @@ function renderInspector() {
     return;
   }
 
-  if (currentTab === "escalations") {
-    if (!appState.escalations.length) {
-      el.innerHTML = `<p class="text-zinc-400 py-8 text-center">No doctor briefs yet.</p>`;
-      return;
-    }
-    el.innerHTML = appState.escalations.map(e => `
-      <div class="rounded-xl border border-rose-200 bg-rose-50/60 p-3 space-y-1.5">
-        <div class="flex items-center justify-between text-[10px] text-rose-600">
-          <span class="uppercase tracking-wide font-semibold">${esc(e.urgency.replaceAll("_", " "))}</span>
-          <span>${esc(e.session_date)}</span>
-        </div>
-        <div class="font-medium text-rose-950">${esc(e.recommended_next_step)}</div>
-        <div class="text-rose-900/80 leading-relaxed">${esc(e.longitudinal_brief)}</div>
-      </div>
-    `).join("");
+  if (!appState.escalations.length) {
+    el.innerHTML = `<p class="text-zinc-400 py-14 text-center">No doctor briefs yet.</p>`;
     return;
   }
-
-  if (currentTab === "trace") {
-    if (!appState.traces.length) {
-      el.innerHTML = `<p class="text-zinc-400 py-8 text-center">No turns yet.</p>`;
-      return;
-    }
-    el.innerHTML = appState.traces.map(tr => `
-      <div class="rounded-xl border border-zinc-200/80 p-3 space-y-2">
-        <div class="flex items-center justify-between text-[11px]">
-          <span class="font-medium text-zinc-700">${esc(tr.session_date)} · ${esc(tr.model)}</span>
-          <span class="mono text-zinc-400">${tr.latency_ms}ms</span>
-        </div>
-        <div class="text-[10px] text-zinc-400">Context: <span class="mono">${tr.injected_memory_ids.length ? esc(tr.injected_memory_ids.join(", ")) : "none"}</span></div>
-        ${tr.tool_calls.length ? tr.tool_calls.map(tc => `
-          <div class="rounded-lg bg-zinc-50 p-2 mono text-[10px]">
-            <div class="font-semibold text-zinc-700">${esc(tc.name)}()</div>
-            <pre class="text-zinc-500 whitespace-pre-wrap break-all mt-1">${esc(JSON.stringify(tc.input, null, 2))}</pre>
-          </div>
-        `).join("") : `<div class="text-zinc-400 italic">Direct reply</div>`}
+  el.innerHTML = appState.escalations.map(e => `
+    <div class="rounded-2xl border border-rose-200 bg-rose-50/70 p-3 space-y-1">
+      <div class="flex items-center justify-between text-[10px] text-rose-700 font-semibold uppercase">
+        <span>${esc(e.urgency.replaceAll("_", " "))}</span>
+        <span>${esc(e.session_date)}</span>
       </div>
-    `).join("");
-  }
+      <div class="font-medium text-rose-950">${esc(e.recommended_next_step)}</div>
+      <div class="text-rose-900/80 leading-relaxed">${esc(e.longitudinal_brief)}</div>
+    </div>
+  `).join("");
 }
 
-setTab("timeline");
+function renderTraces() {
+  const el = document.getElementById("trace-list");
+  if (!appState || !appState.traces.length) {
+    el.innerHTML = `<p class="text-zinc-400 py-6 text-center">No agent traces yet.</p>`;
+    return;
+  }
+  el.innerHTML = appState.traces.map(tr => `
+    <div class="rounded-xl border border-zinc-200/80 p-3 space-y-1.5">
+      <div class="flex items-center justify-between text-[11px]">
+        <span class="font-medium text-zinc-800">${esc(tr.session_date)} · ${esc(tr.model)}</span>
+        <span class="mono text-zinc-400">${tr.latency_ms}ms</span>
+      </div>
+      <div class="text-[10px] text-zinc-400">Memories injected: <span class="mono">${tr.injected_memory_ids.length ? esc(tr.injected_memory_ids.join(", ")) : "none"}</span></div>
+      ${tr.tool_calls.map(tc => `
+        <div class="rounded-lg bg-zinc-50 p-2 mono text-[10px]">
+          <div class="font-semibold text-zinc-700">${esc(tc.name)}()</div>
+          <pre class="text-zinc-500 whitespace-pre-wrap break-all mt-1">${esc(JSON.stringify(tc.input, null, 2))}</pre>
+        </div>
+      `).join("")}
+    </div>
+  `).join("");
+}
+
+setMemSubTab("active");
+setMainTab("chat");
 fetchState();
 </script>
 </body>
