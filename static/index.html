@@ -473,10 +473,20 @@
                 <p id="live-interim" class="text-[11px] text-indigo-600 mt-1.5 min-h-[15px] text-center italic px-2"></p>
               </div>
 
-              <!-- Saved appointment summary (set via "Make an appointment") -->
-              <div class="flex items-center justify-center gap-2 text-[11px] text-zinc-500 bg-white border border-zinc-200/80 rounded-2xl px-3 py-2">
-                <span id="visit-appt-summary" class="truncate"></span>
-                <button type="button" onclick="closeVisitSheet();openAppointmentSheet()" class="text-indigo-600 hover:text-indigo-800 font-medium shrink-0">Edit</button>
+              <!-- Visit information (static, read-only) -->
+              <div class="grid grid-cols-3 gap-2 bg-white border border-zinc-200/80 rounded-2xl px-3 py-2.5">
+                <div>
+                  <div class="text-[10px] uppercase tracking-wide text-zinc-400 mb-0.5">Appointment date</div>
+                  <div id="visit-info-date" class="text-[11px] text-zinc-800"></div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase tracking-wide text-zinc-400 mb-0.5">Doctor</div>
+                  <div class="text-[11px] text-zinc-800">Dr. Claire Laurent</div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase tracking-wide text-zinc-400 mb-0.5">Specialty</div>
+                  <div class="text-[11px] text-zinc-800">General Practitioner</div>
+                </div>
               </div>
 
               <div>
@@ -497,43 +507,6 @@
               <button id="visit-save-btn" type="button" onclick="submitDoctorVisit()"
                 class="w-full text-[13px] py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 disabled:opacity-40 font-medium transition">
                 End visit &amp; save to timeline
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- IN-PHONE iOS SHEET: Make an Appointment -->
-        <div id="appt-sheet" class="hidden absolute inset-0 z-30 bg-zinc-900/30 backdrop-blur-[2px] flex-col justify-end">
-          <div class="sheet-animate bg-[#fbfaf8] rounded-t-[30px] shadow-2xl overflow-hidden flex flex-col max-h-[82%]">
-            <div class="pt-2.5 pb-1 flex justify-center">
-              <div class="w-9 h-1 rounded-full bg-zinc-300"></div>
-            </div>
-            <div class="px-5 py-2 flex items-center justify-between">
-              <span class="text-xs font-semibold text-zinc-800">Make an appointment</span>
-              <button onclick="closeAppointmentSheet()" class="text-xs text-zinc-400 hover:text-zinc-800">Cancel</button>
-            </div>
-            <div class="px-5 pb-4 space-y-3 overflow-y-auto no-scrollbar">
-              <div>
-                <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Appointment date</label>
-                <input id="appt-date" type="date"
-                  class="w-full text-xs px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 focus:outline-none focus:border-indigo-300" />
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Doctor</label>
-                <input id="appt-doctor" type="text" placeholder="Dr. Laurent"
-                  class="w-full text-xs px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300" />
-              </div>
-              <div>
-                <label class="block text-[10px] uppercase tracking-wide text-zinc-400 mb-1">Specialty</label>
-                <input id="appt-specialty" type="text" placeholder="GP"
-                  class="w-full text-xs px-3 py-2.5 rounded-xl border border-zinc-200 bg-white text-zinc-800 placeholder:text-zinc-300 focus:outline-none focus:border-indigo-300" />
-              </div>
-            </div>
-            <div class="px-5 pt-2.5 pb-6 border-t border-zinc-200/70 bg-white space-y-2">
-              <p class="text-[11px] text-zinc-400 text-center">Used when you listen to this visit</p>
-              <button type="button" onclick="saveAppointment()"
-                class="w-full text-[13px] py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition">
-                Save appointment
               </button>
             </div>
           </div>
@@ -819,54 +792,22 @@ function todayISO() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
-function loadAppointment() {
-  try {
-    const raw = localStorage.getItem("mo-appointment");
-    if (raw) return JSON.parse(raw);
-  } catch (_) {}
-  return { date: "", doctor: "", specialty: "" };
+const VISIT_INFO = { doctor: "Dr. Claire Laurent", specialty: "General Practitioner" };
+
+function renderVisitInfo() {
+  const el = document.getElementById("visit-info-date");
+  if (el) el.textContent = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-let appointment = loadAppointment();
-
-function renderVisitApptSummary() {
-  const el = document.getElementById("visit-appt-summary");
-  if (!el) return;
-  const parts = [];
-  if (appointment.doctor) parts.push(appointment.doctor);
-  if (appointment.specialty) parts.push(appointment.specialty);
-  parts.push(appointment.date || todayISO());
-  el.textContent = parts.join(" · ");
-}
-
-function openAppointmentSheet() {
-  document.getElementById("appt-date").value = appointment.date || todayISO();
-  document.getElementById("appt-doctor").value = appointment.doctor || "";
-  document.getElementById("appt-specialty").value = appointment.specialty || "";
-  const sheet = document.getElementById("appt-sheet");
-  sheet.classList.remove("hidden");
-  sheet.classList.add("flex");
-}
-
-function closeAppointmentSheet() {
-  const sheet = document.getElementById("appt-sheet");
-  sheet.classList.add("hidden");
-  sheet.classList.remove("flex");
-}
-
-function saveAppointment() {
-  appointment = {
-    date: document.getElementById("appt-date").value || todayISO(),
-    doctor: document.getElementById("appt-doctor").value.trim(),
-    specialty: document.getElementById("appt-specialty").value.trim(),
-  };
-  try { localStorage.setItem("mo-appointment", JSON.stringify(appointment)); } catch (_) {}
-  closeAppointmentSheet();
-  renderVisitApptSummary();
+function makeAppointment() {
+  if (isBusy) return;
+  const input = document.getElementById("chat-input");
+  input.value = "I'd like to make an appointment with my doctor. Can you prepare a short brief of what I should bring up?";
+  input.focus();
 }
 
 function openVisitSheet() {
-  renderVisitApptSummary();
+  renderVisitInfo();
   const sheet = document.getElementById("visit-sheet");
   sheet.classList.remove("hidden");
   sheet.classList.add("flex");
@@ -961,18 +902,15 @@ function updateVisitSheetUI() {
 }
 function loadSampleVisit() {
   stopMic();
-  if (!appointment.doctor) appointment.doctor = "Dr. Claire Laurent";
-  if (!appointment.specialty) appointment.specialty = "General Practitioner";
-  renderVisitApptSummary();
   document.getElementById("visit-transcript").value = SAMPLE_VISIT_TRANSCRIPT;
 }
 
 async function submitDoctorVisit() {
   stopMic();
   const transcript = document.getElementById("visit-transcript").value.trim();
-  const appointment_date = appointment.date || todayISO();
-  const doctor_name = appointment.doctor || "";
-  const specialty = appointment.specialty || "";
+  const appointment_date = todayISO();
+  const doctor_name = VISIT_INFO.doctor;
+  const specialty = VISIT_INFO.specialty;
 
   if (transcript.length < 10) {
     alert("Record or enter a short doctor–patient conversation first.");
@@ -1191,7 +1129,7 @@ function renderChatTimeline() {
         <h2 class="text-[19px] font-semibold tracking-tight text-zinc-900">How can I help today?</h2>
         <p class="text-[12px] text-zinc-400 mt-1">${subParts.join(" · ")}</p>
         <div class="mt-6 flex flex-col items-center gap-2 w-full max-w-[260px]">
-          <button onclick="openAppointmentSheet()"
+          <button onclick="makeAppointment()"
             class="w-full text-xs px-4 py-2.5 rounded-full bg-zinc-900 text-white hover:bg-indigo-600 font-medium transition flex items-center justify-center gap-1.5">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
             <span>Make an appointment</span>
