@@ -6,7 +6,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import during
 from agent import (
+    load_state as _load_state_for_during,
+    save_state as _save_state_for_during,
     create_session,
     delete_memory,
     delete_visit,
@@ -172,3 +175,198 @@ def api_due_commitments():
 @app.post("/api/reset")
 def api_reset():
     return {"state": reset_state()}
+
+
+# ============================================================================
+# During phase (docs/agent-during.md). Deterministic: no model call needed.
+# ============================================================================
+class DuringAppointment(BaseModel):
+    id: str = Field(..., max_length=40)
+    doctor: str = Field(..., max_length=120)
+    specialty: str = Field(default="", max_length=120)
+    when: str = Field(default="", max_length=80)
+    date: str = Field(default="", max_length=30)
+
+
+class DuringStartRequest(BaseModel):
+    appointment: DuringAppointment | None = None
+    use_demo_brief: bool = False
+    quick_answers: list[str] = Field(default_factory=list, max_length=3)
+    end_in_seconds: int = Field(default=90, ge=10, le=7200)
+
+
+class DuringConsentRequest(BaseModel):
+    doctor: bool
+    member: bool
+    mic_available: bool = True
+
+
+class DuringSpanRequest(BaseModel):
+    span: str = Field(..., min_length=1, max_length=2000)
+    t: int = Field(..., ge=0)
+    confidence: float = Field(default=0.9, ge=0, le=1)
+
+
+class DuringGapRequest(BaseModel):
+    start: int = Field(..., ge=0)
+    end: int = Field(..., ge=0)
+    reason: Literal["listening_interrupted", "low_confidence"] = "listening_interrupted"
+
+
+class DuringTickRequest(BaseModel):
+    t: int = Field(..., ge=0)
+    pressed_terminer: bool = False
+
+
+class DuringEndAnswerRequest(BaseModel):
+    answer: Literal["finished", "ongoing"]
+    t: int = Field(..., ge=0)
+
+
+class DuringTextRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=600)
+
+
+class DuringPointsRequest(BaseModel):
+    points: list[str] = Field(default_factory=list, max_length=10)
+
+
+class DuringQuickRequest(BaseModel):
+    answers: list[str] = Field(..., min_length=1, max_length=8)
+    important: list[bool] = Field(default_factory=list, max_length=8)
+
+
+def _visit_or_404() -> dict:
+    visit = during.get_visit()
+    if visit is None:
+        raise HTTPException(status_code=404, detail="No visit in progress")
+    return visit
+
+
+@app.get("/api/during")
+def api_during_get():
+    return {"visit": during.get_visit()}
+
+
+@app.post("/api/during/start")
+def api_during_start(req: DuringStartRequest):
+    appt = req.appointment.model_dump() if req.appointment else None
+    return {"visit": during.begin(req.use_demo_brief, req.quick_answers, req.end_in_seconds, appt)}
+
+
+@app.post("/api/during/quick-questions")
+def api_during_quick(req: DuringQuickRequest):
+    visit = during.finish_quick_questions(_visit_or_404(), req.answers, req.important)
+    return {"visit": during._save(visit)}
+
+
+@app.post("/api/during/consent")
+def api_during_consent(req: DuringConsentRequest):
+    visit = during.give_consent(_visit_or_404(), req.doctor, req.member, req.mic_available)
+    return {"visit": during._save(visit)}
+
+
+@app.post("/api/during/listen/start")
+def api_during_listen_start():
+    visit = _visit_or_404()
+    try:
+        during.press_start(visit)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    return {"visit": during._save(visit)}
+
+
+@app.post("/api/during/span")
+def api_during_span(req: DuringSpanRequest):
+    visit = _visit_or_404()
+    try:
+        result = during.match_span(visit, req.span, req.t, req.confidence)
+    except PermissionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
+    return {"visit": during._save(visit), **result}
+
+
+@app.post("/api/during/gap")
+def api_during_gap(req: DuringGapRequest):
+    visit = during.record_gap(_visit_or_404(), req.start, req.end, req.reason)
+    return {"visit": during._save(visit)}
+
+
+@app.post("/api/during/tick")
+def api_during_tick(req: DuringTickRequest):
+    visit = _visit_or_404()
+    result = during.end_check(visit, req.t, req.pressed_terminer)
+    return {"visit": during._save(visit), **result}
+
+
+@app.post("/api/during/end-answer")
+def api_during_end_answer(req: DuringEndAnswerRequest):
+    visit = during.confirm_end_of_visit(_visit_or_404(), req.answer, req.t)
+    return {"visit": during._save(visit)}
+
+
+class DuringResumeRequest(BaseModel):
+    t: int = Field(default=0, ge=0)
+
+
+@app.post("/api/during/resume")
+def api_during_resume(req: DuringResumeRequest):
+    return {"visit": during._save(during.resume(_visit_or_404(), req.t))}
+
+
+@app.post("/api/during/finish")
+def api_during_finish():
+    return {"visit": during._save(during.finish_listening(_visit_or_404()))}
+
+
+@app.post("/api/during/no-audio")
+def api_during_no_audio(req: DuringPointsRequest):
+    return {"visit": during._save(during.go_no_audio_recap(_visit_or_404(), req.points))}
+
+
+@app.post("/api/during/covered-by-member/{item_id}")
+def api_during_covered(item_id: str):
+    visit = _visit_or_404()
+    try:
+        during.mark_covered_by_member(visit, item_id)
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Item not found")
+    return {"visit": during._save(visit)}
+
+
+@app.post("/api/during/point")
+def api_during_point(req: DuringTextRequest):
+    visit = _visit_or_404()
+    res = during.add_member_point(visit, req.text)
+    return {"visit": during._save(visit), "item": res}
+
+
+@app.post("/api/during/ask")
+def api_during_ask(req: DuringTextRequest):
+    """Post-visit chat. Never appended to the visit transcript (D9)."""
+    visit = _visit_or_404()
+    if visit["state"] == "RECAP":
+        visit["state"] = "ASK_MO"
+    result = during.route_question(visit, req.text)
+    return {"visit": during._save(visit), "reply": result}
+
+
+@app.post("/api/during/left-office")
+def api_during_left_office():
+    return {"visit": during._save(during.set_left_office(_visit_or_404(), True))}
+
+
+@app.post("/api/during/handoff")
+def api_during_handoff():
+    visit = _visit_or_404()
+    payload = during.handoff_payload(visit)
+    during._save(visit)
+    return {"visit": visit, "handoff": payload}
+
+
+@app.post("/api/during/reset")
+def api_during_reset():
+    state = _load_state_for_during()
+    state.pop("during", None)
+    _save_state_for_during(state)
+    return {"visit": None}
