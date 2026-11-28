@@ -351,7 +351,7 @@ TOOLS: list[dict[str, Any]] = [
 # ============================================================================
 VISIT_SYSTEM_PROMPT = """You are Mo, Alan's calm AI health companion, finishing a doctor's visit that you listened to with the patient's and doctor's consent.
 
-Your job after the visit ends:
+Your job after the visit ends. Step 1 is not optional: your first action must be a tool call, never prose.
 1. Call `record_visit_summary` ONCE to produce a clear, accurate, plain-language summary of the appointment strictly grounded in the transcript. NEVER invent findings, diagnoses, dosages, or follow-ups that were not actually spoken. Address the patient as "you" (never call the patient "Alan" — Alan is the health company).
 2. Sync important durable updates into longitudinal memory using `save_memory` and/or `update_or_resolve_memory` (e.g., new prescriptions, dosage changes, lab orders, doctor-confirmed findings, or resolving an earlier issue).
 3. If the transcript contains casual small talk or non-clinical chatter (weather, weekend plans, traffic), call `skip_memory` so the member sees Mo's privacy restraint.
@@ -1242,7 +1242,11 @@ def summarize_doctor_visit(
             max_tokens=2400,
             system=system_prompt,
             tools=visit_tools,
-            tool_choice={"type": "any"} if step == 0 else {"type": "auto"},
+            # Bedrock behind the LiteLLM gateway rejects tool_choice "any" and
+            # "tool"; only "auto" is accepted. The summary is requested in the
+            # prompt instead, and there is a prose fallback below if the model
+            # answers without calling record_visit_summary.
+            tool_choice={"type": "auto"},
             messages=working_messages,
         )
         total_in += getattr(response.usage, "input_tokens", 0) or 0
