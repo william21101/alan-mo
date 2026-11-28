@@ -278,6 +278,16 @@ def build_camille_state() -> dict[str, Any]:
         "symptom_pattern", "high", "Nov 08", "sess_5", "2026-11-08",
     )
 
+    # --- Concrete clinical details easy to blank on during a visit -----------
+    m_allergy = mem(
+        "Allergic to penicillin (hives in 2023) — avoid amoxicillin",
+        "medication", "high", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_labs = mem(
+        "June 2026 blood test: low ferritin (14 ng/mL), hemoglobin 11.4 g/dL",
+        "condition_or_lab", "high", "Jul 14", "sess_1", "2026-07-14",
+    )
+
     # --- Brief past session logs (sess_6 stays empty for a fresh demo start) -
     past_exchanges = [
         (
