@@ -16,6 +16,9 @@ from agent import (
     select_session,
     summarize_doctor_visit,
     toggle_memory_status,
+    build_followup_payloads,
+    due_commitments,
+    resolve_confirmation,
 )
 
 app = FastAPI(title="Mo — Longitudinal Memory Sandbox")
@@ -117,6 +120,37 @@ def api_delete_visit(visit_id: str):
         return {"state": delete_visit(visit_id)}
     except KeyError:
         raise HTTPException(status_code=404, detail="Visit not found")
+
+
+class ConfirmationRequest(BaseModel):
+    action: Literal["confirm", "correct", "drop"]
+    corrected_text: str = Field(default="", max_length=400)
+
+
+@app.post("/api/confirmations/{item_id}")
+def api_resolve_confirmation(item_id: str, req: ConfirmationRequest):
+    """The only route by which a gated clinical fact reaches longitudinal memory."""
+    try:
+        return {"state": resolve_confirmation(item_id, req.action, req.corrected_text)}
+    except KeyError:
+        raise HTTPException(status_code=404, detail="Pending item not found")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/api/visits/{visit_id}/followups")
+def api_followups(visit_id: str):
+    """Rule-selected content for the patient note and the doctor note."""
+    state = load_state()
+    visit = next((v for v in state.get("visits", []) if v["id"] == visit_id), None)
+    if visit is None:
+        raise HTTPException(status_code=404, detail="Visit not found")
+    return {"followups": build_followup_payloads(state, visit)}
+
+
+@app.get("/api/commitments/due")
+def api_due_commitments():
+    return {"due": due_commitments(load_state())}
 
 
 @app.post("/api/reset")
