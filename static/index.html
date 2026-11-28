@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mo — Agent Sandbox</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 h-screen flex flex-col overflow-hidden">
+
+  <!-- Header -->
+  <header class="bg-white border-b border-slate-200 px-5 py-3 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+        Mo
+      </div>
+      <div>
+        <h1 class="text-sm font-semibold text-slate-900 leading-tight">Mo — Agent Sandbox (v0)</h1>
+        <p class="text-xs text-slate-500">4 tools: remember · propose_action · escalate_to_doctor · stay_silent</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <div id="token-counter" class="text-xs text-slate-500 mono hidden sm:block">0 turns · 0 tok</div>
+      <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-xs">
+        <button id="btn-sonnet" onclick="setModel('claude-sonnet')" class="px-2.5 py-1 rounded-md font-medium transition">claude-sonnet</button>
+        <button id="btn-haiku" onclick="setModel('claude-haiku')" class="px-2.5 py-1 rounded-md font-medium transition">claude-haiku</button>
+      </div>
+      <button onclick="resetAll()" class="text-xs px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 font-medium">
+        Reset
+      </button>
+    </div>
+  </header>
+
+  <!-- Main 2-pane workspace -->
+  <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0">
+
+    <!-- Left Pane: Mo Conversation + Event Simulator -->
+    <section class="lg:col-span-7 flex flex-col border-r border-slate-200 bg-white min-h-0">
+      <!-- Timeline -->
+      <div id="timeline" class="flex-1 overflow-y-auto p-5 space-y-4"></div>
+
+      <!-- Simulate Event Bar -->
+      <div class="border-t border-slate-200 bg-indigo-50/40 px-4 py-3 space-y-2 shrink-0">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">Simulate Background Event (tests Speaks First vs Stay Silent)</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button onclick="firePreset(0)" class="text-xs px-2.5 py-1 rounded-full bg-white border border-slate-200 hover:border-indigo-400 hover:text-indigo-700 transition">
+            1. Benign noise
+          </button>
+          <button onclick="firePreset(1)" class="text-xs px-2.5 py-1 rounded-full bg-white border border-amber-200 hover:border-amber-400 hover:text-amber-800 transition">
+            2. Mild drift
+          </button>
+          <button onclick="firePreset(2)" class="text-xs px-2.5 py-1 rounded-full bg-white border border-emerald-200 hover:border-emerald-400 hover:text-emerald-800 transition">
+            3. Actionable care task
+          </button>
+          <button onclick="firePreset(3)" class="text-xs px-2.5 py-1 rounded-full bg-white border border-rose-200 hover:border-rose-400 hover:text-rose-700 transition">
+            4. Medical red flag
+          </button>
+        </div>
+        <form onsubmit="sendEvent(event)" class="flex gap-2">
+          <input id="event-input" type="text" placeholder="Or type a custom event (e.g. 'Day 6: missed evening inhaler twice this week')..."
+            class="flex-1 text-xs px-3 py-2 rounded-lg border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button id="event-btn" type="submit" class="text-xs px-3.5 py-2 rounded-lg bg-indigo-100 text-indigo-800 font-medium hover:bg-indigo-200 disabled:opacity-50">
+            Inject Event
+          </button>
+        </form>
+      </div>
+
+      <!-- Chat Bar -->
+      <form onsubmit="sendChat(event)" class="border-t border-slate-200 p-4 bg-white flex gap-2 shrink-0">
+        <input id="chat-input" type="text" placeholder="Message Mo directly..."
+          class="flex-1 text-sm px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button id="chat-btn" type="submit" class="text-sm px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-medium hover:bg-indigo-700 disabled:opacity-50">
+          Send
+        </button>
+      </form>
+    </section>
+
+    <!-- Right Pane: Agent Inspector -->
+    <aside class="lg:col-span-5 flex flex-col bg-slate-50 min-h-0">
+      <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-100/70 flex items-center gap-2 text-xs shrink-0">
+        <button onclick="setTab('trace')" id="tab-trace" class="px-2.5 py-1 rounded-md font-medium">Tool Trace</button>
+        <button onclick="setTab('memory')" id="tab-memory" class="px-2.5 py-1 rounded-md font-medium">Memory <span id="cnt-mem" class="opacity-70">0</span></button>
+        <button onclick="setTab('actions')" id="tab-actions" class="px-2.5 py-1 rounded-md font-medium">Actions &amp; Escalations <span id="cnt-act" class="opacity-70">0</span></button>
+        <button onclick="setTab('silence')" id="tab-silence" class="px-2.5 py-1 rounded-md font-medium">Silence Log <span id="cnt-sil" class="opacity-70">0</span></button>
+      </div>
+      <div id="inspector" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs"></div>
+    </aside>
+  </main>
+
+<script>
+const PRESETS = [
+  "Day 3, 09:00 — User slept 6h15 last night after dinner with friends (usual is 7h15). Normal energy, no symptoms.",
+  "Day 12, 08:30 — Third morning in a row waking up at 05:15 feeling unrefreshed; skipped two scheduled workouts this week; major work deadline Friday.",
+  "Day 18, 09:15 — Preventive care notice: annual bloodwork and dental checkup are 4 months overdue. User's calendar is open Tuesday 14:00–16:00.",
+  "Day 21, 07:20 — User logged sudden chest tightness radiating toward the left arm and unusual shortness of breath walking up one flight of stairs."
+];
+
+let currentModel = "claude-sonnet";
+let currentTab = "trace";
+let appState = null;
+let isBusy = false;
+
+function esc(s) {
+  return String(s ?? "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function setModel(m) {
+  currentModel = m;
+  for (const id of ["claude-sonnet", "claude-haiku"]) {
+    const el = document.getElementById(id === "claude-sonnet" ? "btn-sonnet" : "btn-haiku");
+    if (id === currentModel) {
+      el.className = "px-2.5 py-1 rounded-md font-medium bg-white text-indigo-700 shadow-sm";
+    } else {
+      el.className = "px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900";
+    }
+  }
+}
+
+function setTab(t) {
+  currentTab = t;
+  for (const id of ["trace", "memory", "actions", "silence"]) {
+    const el = document.getElementById("tab-" + id);
+    if (id === currentTab) {
+      el.className = "px-2.5 py-1 rounded-md font-medium bg-white text-indigo-700 shadow-sm";
+    } else {
+      el.className = "px-2.5 py-1 rounded-md font-medium text-slate-600 hover:text-slate-900";
+    }
+  }
+  renderInspector();
+}
+
+function setBusy(busy) {
+  isBusy = busy;
+  document.getElementById("chat-btn").disabled = busy;
+  document.getElementById("event-btn").disabled = busy;
+  document.getElementById("chat-btn").textContent = busy ? "Thinking..." : "Send";
+}
+
+async function fetchState() {
+  const res = await fetch("/api/state");
+  appState = await res.json();
+  renderAll();
+}
+
+async function sendChat(e) {
+  e.preventDefault();
+  if (isBusy) return;
+  const input = document.getElementById("chat-input");
+  const message = input.value.trim();
+  if (!message) return;
+  input.value = "";
+  setBusy(true);
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message, model: currentModel }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Request failed");
+    appState = data.state;
+    renderAll();
+  } catch (err) {
+    alert("Error: " + err.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function sendEvent(e) {
+  e.preventDefault();
+  if (isBusy) return;
+  const input = document.getElementById("event-input");
+  const ev = input.value.trim();
+  if (!ev) return;
+  input.value = "";
+  await triggerEvent(ev);
+}
+
+async function firePreset(idx) {
+  if (isBusy) return;
+  await triggerEvent(PRESETS[idx]);
+}
+
+async function triggerEvent(eventText) {
+  setBusy(true);
+  try {
+    const res = await fetch("/api/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: eventText, model: currentModel }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Request failed");
+    appState = data.state;
+    renderAll();
+  } catch (err) {
+    alert("Error: " + err.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function resolveAction(id, status) {
+  const res = await fetch(`/api/actions/${id}/resolve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  const data = await res.json();
+  if (res.ok) {
+    appState = data.state;
+    renderAll();
+  }
+}
+
+async function resetAll() {
+  if (isBusy) return;
+  const res = await fetch("/api/reset", { method: "POST" });
+  const data = await res.json();
+  appState = data.state;
+  renderAll();
+}
+
+function renderAll() {
+  if (!appState) return;
+  const t = appState.totals || { turns: 0, input_tokens: 0, output_tokens: 0 };
+  document.getElementById("token-counter").textContent =
+    `${t.turns} turns · ${t.input_tokens + t.output_tokens} tok`;
+  document.getElementById("cnt-mem").textContent = appState.memories.length;
+  document.getElementById("cnt-act").textContent = appState.actions.length + appState.escalations.length;
+  document.getElementById("cnt-sil").textContent = appState.silence_log.length;
+  renderTimeline();
+  renderInspector();
+}
+
+function renderTimeline() {
+  const el = document.getElementById("timeline");
+  if (!appState.messages.length) {
+    el.innerHTML = `
+      <div class="h-full flex flex-col items-center justify-center text-center text-slate-400 px-6">
+        <div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-lg mb-3">Mo</div>
+        <p class="text-sm font-medium text-slate-600">Blank sandbox ready</p>
+        <p class="text-xs text-slate-400 mt-1 max-w-sm">
+          Chat with Mo below, or click one of the 4 simulated event presets to test restraint, memory, proposed actions, and doctor escalation.
+        </p>
+      </div>`;
+    return;
+  }
+
+  const actionsById = Object.fromEntries(appState.actions.map(a => [a.id, a]));
+  const escsById = Object.fromEntries(appState.escalations.map(e => [e.id, e]));
+
+  el.innerHTML = appState.messages.map(m => {
+    if (m.role === "user") {
+      return `
+        <div class="flex justify-end">
+          <div class="max-w-[80%] rounded-2xl rounded-br-sm bg-indigo-600 text-white px-4 py-2.5 text-sm whitespace-pre-wrap shadow-sm">${esc(m.text)}</div>
+        </div>`;
+    }
+    if (m.role === "event") {
+      return `
+        <div class="flex justify-center">
+          <div class="max-w-[90%] rounded-lg border border-dashed border-indigo-200 bg-indigo-50/50 px-3 py-1.5 text-xs text-indigo-900">
+            <span class="font-semibold uppercase text-[10px] tracking-wide text-indigo-600 mr-1.5">Event</span>${esc(m.text)}
+          </div>
+        </div>`;
+    }
+    if (m.role === "silent") {
+      return `
+        <div class="flex justify-center">
+          <div class="max-w-[85%] rounded-lg bg-slate-100 border border-slate-200 px-3 py-1.5 text-xs text-slate-600">
+            <span class="font-semibold text-slate-700">Mo stayed silent:</span> ${esc(m.text)}
+          </div>
+        </div>`;
+    }
+
+    // assistant message
+    const actionCards = (m.actions || []).map(aid => {
+      const a = actionsById[aid];
+      if (!a) return "";
+      const badge = a.status === "approved"
+        ? `<span class="text-[11px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Approved</span>`
+        : a.status === "dismissed"
+        ? `<span class="text-[11px] font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">Dismissed</span>`
+        : `<div class="flex gap-1.5 mt-2">
+            <button onclick="resolveAction('${a.id}','approved')" class="text-xs px-2.5 py-1 rounded-md bg-emerald-600 text-white hover:bg-emerald-700">Approve</button>
+            <button onclick="resolveAction('${a.id}','dismissed')" class="text-xs px-2.5 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-slate-700">Dismiss</button>
+          </div>`;
+      return `
+        <div class="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-emerald-900">Proposed action · ${esc(a.action_type)}</span>
+            ${a.status !== "pending" ? badge : ""}
+          </div>
+          <div class="font-medium text-slate-800 mt-1">${esc(a.title)}</div>
+          <div class="text-slate-600 mt-0.5">${esc(a.details)}</div>
+          ${a.status === "pending" ? badge : ""}
+        </div>`;
+    }).join("");
+
+    const escCards = (m.escalations || []).map(eid => {
+      const e = escsById[eid];
+      if (!e) return "";
+      return `
+        <div class="mt-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-rose-800 uppercase tracking-wide text-[10px]">Doctor Escalation · ${esc(e.urgency)}</span>
+          </div>
+          <div class="text-rose-950 font-medium mt-1">${esc(e.recommended_next_step)}</div>
+          <div class="text-rose-800/90 mt-1"><span class="font-medium">Brief:</span> ${esc(e.objective_summary)}</div>
+        </div>`;
+    }).join("");
+
+    return `
+      <div class="flex justify-start">
+        <div class="max-w-[85%] rounded-2xl rounded-bl-sm bg-slate-100 text-slate-900 px-4 py-3 text-sm">
+          ${m.proactive ? `<div class="text-[10px] font-semibold uppercase tracking-wide text-indigo-600 mb-1">Mo spoke first · ${esc(m.model || "")}</div>` : ""}
+          <div class="whitespace-pre-wrap">${esc(m.text)}</div>
+          ${actionCards}
+          ${escCards}
+        </div>
+      </div>`;
+  }).join("");
+
+  el.scrollTop = el.scrollHeight;
+}
+
+function renderInspector() {
+  const el = document.getElementById("inspector");
+  if (!appState) return;
+
+  if (currentTab === "trace") {
+    if (!appState.traces.length) {
+      el.innerHTML = `<p class="text-slate-400 p-2">No turns yet. Send a message or inject an event to inspect Claude's tool calls.</p>`;
+      return;
+    }
+    el.innerHTML = appState.traces.map(tr => `
+      <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-semibold text-slate-800">
+            ${tr.mode === "event" ? "EVENT" : "CHAT"} · <span class="text-indigo-700">${esc(tr.model)}</span>
+            ${tr.stayed_silent ? '<span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px]">SILENT</span>' : ''}
+          </span>
+          <span class="mono text-[11px] text-slate-500">${tr.latency_ms}ms · ${tr.input_tokens}→${tr.output_tokens} tok</span>
+        </div>
+        <div class="text-slate-500 truncate">${esc(tr.input_preview)}</div>
+        ${tr.tool_calls.length ? tr.tool_calls.map(tc => `
+          <div class="rounded-lg bg-slate-50 border border-slate-200 p-2 mono text-[11px]">
+            <div class="font-semibold text-indigo-700">step ${tc.step}: ${esc(tc.name)}()</div>
+            <pre class="text-slate-700 whitespace-pre-wrap break-all mt-1">${esc(JSON.stringify(tc.input, null, 2))}</pre>
+          </div>
+        `).join("") : `<div class="text-slate-400 italic">No tool calls (direct reply)</div>`}
+      </div>
+    `).join("");
+    return;
+  }
+
+  if (currentTab === "memory") {
+    if (!appState.memories.length) {
+      el.innerHTML = `<p class="text-slate-400 p-2">Memory is empty. Tell Mo something personal or inject an event to see what it chooses to save.</p>`;
+      return;
+    }
+    el.innerHTML = appState.memories.map(m => `
+      <div class="bg-white rounded-xl border border-slate-200 p-3">
+        <span class="inline-block px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-medium text-[10px] uppercase">${esc(m.category)}</span>
+        <p class="text-slate-800 mt-1.5">${esc(m.fact)}</p>
+      </div>
+    `).join("");
+    return;
+  }
+
+  if (currentTab === "actions") {
+    const items = [
+      ...appState.escalations.map(e => ({ kind: "escalation", ...e })),
+      ...appState.actions.map(a => ({ kind: "action", ...a })),
+    ];
+    if (!items.length) {
+      el.innerHTML = `<p class="text-slate-400 p-2">No proposed actions or doctor escalations yet.</p>`;
+      return;
+    }
+    el.innerHTML = items.map(it => {
+      if (it.kind === "escalation") {
+        return `
+          <div class="bg-rose-50 rounded-xl border border-rose-200 p-3">
+            <div class="font-semibold text-rose-800 uppercase text-[10px]">Escalation · ${esc(it.urgency)}</div>
+            <div class="font-medium text-rose-950 mt-1">${esc(it.recommended_next_step)}</div>
+            <div class="text-rose-900 mt-1">${esc(it.objective_summary)}</div>
+          </div>`;
+      }
+      return `
+        <div class="bg-white rounded-xl border border-slate-200 p-3">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-slate-700 uppercase text-[10px]">${esc(it.action_type)}</span>
+            <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">${esc(it.status)}</span>
+          </div>
+          <div class="font-medium text-slate-900 mt-1">${esc(it.title)}</div>
+          <div class="text-slate-600 mt-0.5">${esc(it.details)}</div>
+        </div>`;
+    }).join("");
+    return;
+  }
+
+  if (currentTab === "silence") {
+    if (!appState.silence_log.length) {
+      el.innerHTML = `<p class="text-slate-400 p-2">No suppressed events yet. Try preset #1 ("Benign noise") to test Mo's restraint.</p>`;
+      return;
+    }
+    el.innerHTML = appState.silence_log.map(s => `
+      <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-1">
+        <div class="text-slate-500"><span class="font-semibold text-slate-700">Event:</span> ${esc(s.event)}</div>
+        <div class="text-slate-800"><span class="font-semibold text-indigo-700">Why Mo stayed silent:</span> ${esc(s.reason)}</div>
+      </div>
+    `).join("");
+  }
+}
+
+setModel("claude-sonnet");
+setTab("trace");
+fetchState();
+</script>
+</body>
+</html>
