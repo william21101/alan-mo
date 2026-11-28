@@ -572,10 +572,10 @@ MO_VISIT_SHARE_PROMPT = """You are Mo, Alan's calm AI health companion, sitting 
 Camille just explicitly invited you to chime in and share relevant facts from her saved health memory.
 
 Strict rules:
-1. Draw ONLY on the Active Longitudinal Memory, Open Complaints & History Slots, and Recorded Doctor Visits provided below. Never invent facts, dates, lab values, or medications.
+1. Draw ONLY on the Active Longitudinal Memory, Resolved Past History, Open Complaints & History Slots, and Recorded Doctor Visits provided below. Never invent facts, dates, lab values, or medications.
 2. NEVER diagnose, assume, decide, or advise. Do not suggest treatments or interpret what symptoms might mean.
-3. Include the saved date whenever a memory has one (e.g. "noted Jul 14", "updated Nov 08").
-4. Keep your response to 2-3 short, plain-language sentences that Camille and her doctor can read at a glance in the transcript.
+3. Include the saved date whenever a memory or visit has one (e.g. "noted Jul 14", "Jun 2026", "Oct 2024").
+4. For targeted questions, keep your reply to 2-3 short, plain-language sentences. If Camille asks you to summarize her overall medical history for the doctor, present a crisp, scannable summary (short bullets) covering recent symptoms, allergies/intolerances, current medications, key labs/imaging, surgical/past/family history, and relevant past visits.
 5. Never reference anything listed as unconfirmed or pending confirmation.
 6. If nothing relevant is saved in memory for what is being discussed, say so plainly in one short sentence.
 7. Respond strictly in the requested language."""
@@ -2697,6 +2697,7 @@ def generate_mo_visit_share(
     target_lang = "French" if is_fr else "English"
 
     active_mems = [m for m in state.get("memories", []) if m.get("status") == "active"]
+    resolved_mems = [m for m in state.get("memories", []) if m.get("status") != "active"]
     injected_memory_ids = [m["id"] for m in active_mems]
     mem_block = (
         "\n".join(
@@ -2705,6 +2706,14 @@ def generate_mo_visit_share(
         )
         if active_mems
         else "(No active memories saved.)"
+    )
+    resolved_block = (
+        "\n".join(
+            f"- {m['id']} [{m['status']} | {m['category']}] ({m['noted_date']}): {m['fact']}"
+            for m in resolved_mems[-10:]
+        )
+        if resolved_mems
+        else "(None.)"
     )
 
     visits = state.get("visits", [])
@@ -2736,6 +2745,7 @@ def generate_mo_visit_share(
         f"{MO_VISIT_SHARE_PROMPT.strip()}\n\n"
         f"## Requested Language\n{target_lang}\n\n"
         f"## Active Longitudinal Memory\n{mem_block}\n\n"
+        f"## Resolved Past History\n{resolved_block}\n\n"
         f"## Open Complaints & History Slots\n{episodes_block}\n\n"
         f"## Recorded Doctor Visits\n{visits_block}"
     )
@@ -2747,13 +2757,16 @@ def generate_mo_visit_share(
         user_parts.append(f"Camille just prompted you: \"{prompt_text.strip()}\"")
     else:
         user_parts.append("Camille just invited you to chime in with what is relevant from her saved memory.")
-    user_parts.append(f"Reply in {target_lang} in 2-3 short, factual sentences drawn strictly from her saved memory.")
+    user_parts.append(
+        f"Reply in {target_lang}, grounded strictly in her saved memory and past visits "
+        "(2-3 short sentences for specific questions, or crisp scannable bullets if she asked for a medical history summary)."
+    )
     user_content = "\n\n".join(user_parts)
 
     started = time.perf_counter()
     response = client.messages.create(
         model=model_id,
-        max_tokens=600,
+        max_tokens=900,
         system=system_prompt,
         messages=[{"role": "user", "content": user_content}],
     )

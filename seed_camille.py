@@ -227,11 +227,11 @@ def build_camille_state() -> dict[str, Any]:
         ],
     )
     m_pharmacy = mem(
-        "Several pharmacy trips for back pain & cough relief",
+        "Several pharmacy trips for ibuprofen & cough syrup (Aug–Nov)",
         "medication", "medium", "Aug 19", "sess_2", "2026-08-19", "2026-11-08",
     )
     m_sick = mem(
-        "Called out sick from work several times in recent months",
+        "Called out sick from work several times (Aug–Nov)",
         "lifestyle", "medium", "Aug 19", "sess_2", "2026-08-19", "2026-11-08",
     )
 
@@ -250,7 +250,7 @@ def build_camille_state() -> dict[str, Any]:
         ],
     )
     m_throat_resolved = mem(
-        "Brief throat irritation after train AC in August",
+        "Brief throat irritation after train AC in August 2026",
         "acute_episode", "low", "Aug 19", "sess_2", "2026-08-19", "2026-09-22",
         temporary=True, status="resolved",
         history=[
@@ -258,7 +258,7 @@ def build_camille_state() -> dict[str, Any]:
                 "date": "Sep 22",
                 "from_status": "active",
                 "to_status": "resolved",
-                "prev_fact": "Brief throat irritation after train AC in August",
+                "prev_fact": "Brief throat irritation after train AC in August 2026",
                 "reason": "Cleared within days; separate from recurring cough",
             },
         ],
@@ -274,19 +274,211 @@ def build_camille_state() -> dict[str, Any]:
         "symptom_pattern", "high", "Oct 16", "sess_4", "2026-10-16",
     )
     m_weight = mem(
-        "Unintentional weight loss over recent months",
+        "Unintentional weight loss (~4 kg) over recent months",
         "symptom_pattern", "high", "Nov 08", "sess_5", "2026-11-08",
     )
 
-    # --- Concrete clinical details easy to blank on during a visit -----------
+    # --- Allergies, medications & intolerances -------------------------------
     m_allergy = mem(
         "Allergic to penicillin (hives in 2023) — avoid amoxicillin",
         "medication", "high", "Jul 14", "sess_1", "2026-07-14",
     )
+    m_iron_intol = mem(
+        "Oral iron (Tardyferon) caused nausea & stomach pain in 2025",
+        "medication", "high", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_vitd = mem(
+        "Takes vitamin D3 1000 IU daily since March 2025",
+        "medication", "medium", "Jul 14", "sess_1", "2026-07-14",
+    )
+
+    # --- Past labs, imaging & medical / surgical / family history ------------
     m_labs = mem(
-        "June 2026 blood test: low ferritin (14 ng/mL), hemoglobin 11.4 g/dL",
+        "June 2026 labs: low ferritin (14 ng/mL), hemoglobin 11.4 g/dL",
         "condition_or_lab", "high", "Jul 14", "sess_1", "2026-07-14",
     )
+    m_labs_2025 = mem(
+        "March 2025 labs: low vitamin D (18 ng/mL), normal TSH (1.9)",
+        "condition_or_lab", "medium", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_xray = mem(
+        "Oct 2024 chest X-ray (for bronchitis): clear lungs",
+        "condition_or_lab", "medium", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_surgery = mem(
+        "Appendectomy in 2016 — uncomplicated laparoscopic surgery",
+        "condition_or_lab", "medium", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_asthma = mem(
+        "Mild childhood asthma — no inhaler needed since age 22",
+        "condition_or_lab", "medium", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_family = mem(
+        "Family history: mother hypothyroidism; father hypertension at 60",
+        "profile", "medium", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_lifestyle = mem(
+        "Non-smoker; occasional social alcohol; walks daily",
+        "lifestyle", "low", "Jul 14", "sess_1", "2026-07-14",
+    )
+    m_vaccines = mem(
+        "Vaccines up to date: tetanus booster 2022, flu shot Oct 2025",
+        "profile", "low", "Jul 14", "sess_1", "2026-07-14",
+    )
+
+    # --- Older resolved past episodes ----------------------------------------
+    mem(
+        "Acute bronchitis (Oct 2024) — treated with azithromycin, cleared",
+        "acute_episode", "medium", "Jul 14", "sess_1", "2024-10-09", "2024-10-25",
+        temporary=True, status="resolved",
+        history=[
+            {
+                "date": "Oct 25, 2024",
+                "from_status": "active",
+                "to_status": "resolved",
+                "prev_fact": "Acute bronchitis treated with 5-day azithromycin",
+                "reason": "Symptoms cleared completely after antibiotics",
+            },
+        ],
+    )
+    mem(
+        "Right ankle sprain jogging (May 2023) — recovered after physio",
+        "acute_episode", "low", "Jul 14", "sess_1", "2023-05-12", "2023-07-01",
+        temporary=True, status="resolved",
+    )
+
+    # --- Recorded Past Doctor Visits (2024–2026 across different doctors) ----
+    # Reflects Camille switching GPs twice in 3 years and seeing specialists.
+    # Sorted newest-first to match agent.py timeline ordering.
+    state["visits"] = [
+        {
+            "id": "visit_3",
+            "appointment_date": "2026-06-18",
+            "date_display": "Jun 18, 2026",
+            "doctor_name": "Dr. Antoine Bernard",
+            "specialty": "General Practitioner",
+            "title": "Annual check-up & blood panel review",
+            "summary": (
+                "Routine check-up with new GP Dr. Bernard after relocating to Paris. "
+                "Blood panel showed low ferritin (14 ng/mL) and mild anemia (hemoglobin 11.4 g/dL); "
+                "documented penicillin allergy and prior intolerance to standard iron tablets (Tardyferon). "
+                "Advised gentle iron bisglycinate and repeat labs in the autumn."
+            ),
+            "key_findings": [
+                "Ferritin 14 ng/mL (low)",
+                "Hemoglobin 11.4 g/dL (mildly low)",
+                "Blood pressure 116/72, heart rate 68, normal exam",
+                "Penicillin allergy and Tardyferon GI intolerance noted",
+            ],
+            "plan_and_medications": [
+                "Continue vitamin D3 1000 IU daily",
+                "Consider gentle iron bisglycinate instead of Tardyferon",
+                "Repeat ferritin and CBC panel in 3–4 months",
+            ],
+            "follow_ups": [
+                "Recheck ferritin and blood count in autumn 2026",
+            ],
+            "transcript": (
+                "Dr. Bernard: Welcome to the practice, Camille. I see your June blood panel came back — "
+                "ferritin is low at 14 ng/mL and hemoglobin is 11.4 g/dL.\n"
+                "Camille: That makes sense, I've felt a bit run down. Just a heads-up, I'm allergic to penicillin "
+                "— I broke out in hives in 2023 — and standard iron pills like Tardyferon wrecked my stomach last year.\n"
+                "Dr. Bernard: Good to know, I've flagged both. Keep taking your vitamin D 1000 IU daily, try a gentler "
+                "iron bisglycinate if tolerated, and let's repeat the blood panel in the autumn."
+            ),
+            "saved_memory_ids": [m_labs, m_allergy, m_iron_intol],
+            "updated_memory_ids": [],
+            "skipped_count": 0,
+            "pending_confirmation_ids": [],
+            "scheduled_commitment_ids": [],
+            "episodes_under_care": [],
+            "unsourced_quantities": [],
+            "session_id": "sess_1",
+            "created_at": _iso("2026-06-18", "11:00"),
+        },
+        {
+            "id": "visit_2",
+            "appointment_date": "2025-03-12",
+            "date_display": "Mar 12, 2025",
+            "doctor_name": "Dr. Claire Martin",
+            "specialty": "Dermatologist",
+            "title": "Annual skin check & baseline fatigue labs",
+            "summary": (
+                "Full-body mole check was completely normal with benign nevi only. "
+                "Because Camille mentioned winter fatigue and dry skin, baseline vitamin D and thyroid labs "
+                "were checked: vitamin D was deficient (18 ng/mL) while TSH was normal (1.9 mIU/L). "
+                "Started daily vitamin D3 1000 IU."
+            ),
+            "key_findings": [
+                "Full-body skin check: benign nevi, no atypical lesions",
+                "Vitamin D 18 ng/mL (deficient)",
+                "TSH 1.9 mIU/L (normal thyroid function)",
+            ],
+            "plan_and_medications": [
+                "Start vitamin D3 (cholecalciferol) 1000 IU once daily",
+                "Routine dermatology check in 12–18 months",
+            ],
+            "follow_ups": [
+                "Annual mole check",
+            ],
+            "transcript": (
+                "Dr. Martin: All your moles look completely benign today. On the labs we ran for your dry skin "
+                "and winter tiredness, your thyroid is normal with a TSH of 1.9, but vitamin D is low at 18 ng/mL.\n"
+                "Camille: Good to know — my mom has hypothyroidism so I always worry about thyroid.\n"
+                "Dr. Martin: Yours looks fine. Start vitamin D3 1000 IU daily and come back in about a year."
+            ),
+            "saved_memory_ids": [m_labs_2025, m_vitd, m_family],
+            "updated_memory_ids": [],
+            "skipped_count": 0,
+            "pending_confirmation_ids": [],
+            "scheduled_commitment_ids": [],
+            "episodes_under_care": [],
+            "unsourced_quantities": [],
+            "session_id": "sess_1",
+            "created_at": _iso("2025-03-12", "15:30"),
+        },
+        {
+            "id": "visit_1",
+            "appointment_date": "2024-10-09",
+            "date_display": "Oct 09, 2024",
+            "doctor_name": "Dr. Marc Lefèvre",
+            "specialty": "General Practitioner",
+            "title": "Acute bronchitis & chest X-ray review",
+            "summary": (
+                "Seen by previous GP Dr. Lefèvre for 10 days of cough and low-grade fever. "
+                "Chest X-ray showed clear lungs with no infiltrate or mass. Prescribed a 5-day course "
+                "of azithromycin (avoiding amoxicillin due to 2023 penicillin hives); symptoms resolved fully."
+            ),
+            "key_findings": [
+                "Chest X-ray (Oct 2024): clear lungs, no abnormalities",
+                "Acute bronchitis",
+                "Penicillin allergy confirmed (2023 hives)",
+            ],
+            "plan_and_medications": [
+                "Azithromycin 500 mg day 1, then 250 mg days 2–5 (completed)",
+                "Rest and hydration",
+            ],
+            "follow_ups": [
+                "Return only if cough persists past 3 weeks (resolved)",
+            ],
+            "transcript": (
+                "Dr. Lefèvre: Your chest X-ray came back completely clear — no pneumonia, just acute bronchitis. "
+                "Since you had hives with penicillin last year, we'll skip amoxicillin and use a 5-day course of azithromycin.\n"
+                "Camille: Great, thank you. And my old childhood asthma hasn't flared up at all.\n"
+                "Dr. Lefèvre: Lungs sound clear now. Rest up and come back if the cough lingers past three weeks."
+            ),
+            "saved_memory_ids": [m_xray, m_asthma],
+            "updated_memory_ids": [],
+            "skipped_count": 0,
+            "pending_confirmation_ids": [],
+            "scheduled_commitment_ids": [],
+            "episodes_under_care": [],
+            "unsourced_quantities": [],
+            "session_id": "sess_1",
+            "created_at": _iso("2024-10-09", "10:15"),
+        },
+    ]
+    state["next_visit_num"] = 4
 
     # --- Brief past session logs (sess_6 stays empty for a fresh demo start) -
     past_exchanges = [
