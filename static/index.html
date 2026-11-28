@@ -962,14 +962,18 @@
       </div>
     </div>
 
-    <!-- Discreet Desktop Controls -->
-    <div class="desktop-controls flex items-center gap-2.5 text-[11px] text-[#8A8FB0]">
+    <!-- Desktop Demo Controls (outside the iPhone) -->
+    <div class="desktop-controls flex items-center gap-3 text-[11px] text-[#6E7491]">
+      <button id="reset-demo-btn" onclick="resetDemo()"
+        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#DCE3F5] text-[12px] font-semibold text-[#1F2340] shadow-[0_2px_8px_rgba(31,35,64,0.06)] hover:border-[#ED4E4E] hover:text-[#ED4E4E] active:scale-[0.98] transition">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        <span id="reset-demo-label">Reset demo</span>
+      </button>
+      <span class="opacity-35">·</span>
       <button onclick="toggleModel()" id="model-toggle" class="hover:text-[#1F2340] transition mono">claude-sonnet</button>
-      <span class="opacity-40">·</span>
-      <button onclick="toggleTraceModal()" class="hover:text-[#1F2340] transition">Trace</button>
-      <span class="opacity-40">·</span>
-      <button onclick="resetDemo()" class="hover:text-[#ED4E4E] transition">Reset</button>
-      <span class="opacity-40">·</span>
+      <span class="opacity-35">·</span>
+      <button onclick="toggleTraceModal()" class="hover:text-[#1F2340] transition font-medium">Trace</button>
+      <span class="opacity-35">·</span>
       <span id="token-counter" class="mono">0 turns</span>
     </div>
   </div>
@@ -2597,20 +2601,49 @@ async function cycleAppointmentMode() {
   }
 }
 async function resetDemo() {
-  if (isBusy) return;
-  const res = await fetch("/api/reset", { method: "POST" });
-  if (res.ok) {
-    appState = (await res.json()).state;
-    visitEntries = [];
-    visitInterimText = "";
-    visitHasListened = false;
-    visitRecordingSeconds = 0;
-    stopVisitTimer();
-    closeReviewSheet();
-    closeSpecialistSheet();
-    closeVisitSheet();
-    document.getElementById("chat-input").value = "";
-    setMainTab("onboarding");
+  const btn = document.getElementById("reset-demo-btn");
+  const label = document.getElementById("reset-demo-label");
+  if (btn) btn.disabled = true;
+  if (label) label.textContent = "Resetting…";
+  try {
+    isBusy = false;
+    isTalkingToMo = false;
+    moPromptBuffer = "";
+    stopVisitDemoPlayback();
+    stopMic();
+    stopChatMic(false);
+    abortAllMoChimeIns();
+    if (typeof dzExit === "function") dzExit();
+    try { localStorage.removeItem("dz.mode"); localStorage.removeItem("dz.lang"); } catch (_) {}
+
+    const res = await fetch("/api/reset", { method: "POST" });
+    if (res.ok) {
+      appState = (await res.json()).state;
+      visitEntries = [];
+      visitInterimText = "";
+      visitHasListened = false;
+      visitRecordingSeconds = 0;
+      activeDuringVisit = null;
+      visitChecklistExpanded = false;
+      visitSignalDismissed = false;
+      followupDrafts = null;
+      stopVisitTimer();
+      syncVisitChecklistUI();
+      closeReviewSheet();
+      closeSpecialistSheet();
+      closeVisitSheet();
+      closeSessionPicker();
+      toggleTraceModal(false);
+      const chatInput = document.getElementById("chat-input");
+      if (chatInput) chatInput.value = "";
+      setMainTab("onboarding");
+      if (label) {
+        label.textContent = "Reset ✓";
+        setTimeout(() => { if (label) label.textContent = "Reset demo"; }, 1400);
+      }
+    }
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 
