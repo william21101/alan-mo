@@ -306,10 +306,15 @@ def test_latest_brief_falls_back_to_escalations_when_before_brief_empty():
 def test_set_lang_refreshes_demo_checklist_before_listening_and_preserves_slots():
     v = during.begin(use_demo_brief=True)
     assert v["lang"] == "fr"
-    initial_slots = [i["text"] for i in v["checklist"] if i["source"] == "slot"]
+    initial_slot_keys = [i["slot_key"] for i in v["checklist"] if i["source"] == "slot"]
+    initial_slot_texts_fr = [i["text"] for i in v["checklist"] if i["source"] == "slot"]
+    expected_en_map = dict(during._slot_questions("en"))
+    expected_fr_map = dict(during._slot_questions("fr"))
+    assert initial_slot_keys
+    assert initial_slot_texts_fr == [expected_fr_map[k] for k in initial_slot_keys]
     assert any("plusieurs mois" in i["text"] for i in v["checklist"])
 
-    # Switch FR -> EN in LOAD_CHECKLIST
+    # Switch FR -> EN in LOAD_CHECKLIST: translates demo items AND slot items while preserving slot_keys
     res = during.set_lang(v, "en-US")
     assert res is v
     assert v["lang"] == "en-US"
@@ -317,7 +322,10 @@ def test_set_lang_refreshes_demo_checklist_before_listening_and_preserves_slots(
     assert "for several months" in texts
     assert "I am exhausted all the time" in texts
     assert "depuis plusieurs mois" not in texts
-    assert [i["text"] for i in v["checklist"] if i["source"] == "slot"] == initial_slots
+    assert [i["slot_key"] for i in v["checklist"] if i["source"] == "slot"] == initial_slot_keys
+    assert [i["text"] for i in v["checklist"] if i["source"] == "slot"] == [
+        expected_en_map[k] for k in initial_slot_keys
+    ]
 
     # Switch EN -> FR in CONSENT_GIVEN (still no spans)
     during.give_consent(v, True, True)
@@ -327,12 +335,68 @@ def test_set_lang_refreshes_demo_checklist_before_listening_and_preserves_slots(
     texts_fr = [i["text"] for i in v["checklist"]]
     assert "depuis plusieurs mois" in texts_fr
     assert "for several months" not in texts_fr
-    assert [i["text"] for i in v["checklist"] if i["source"] == "slot"] == initial_slots
+    assert [i["slot_key"] for i in v["checklist"] if i["source"] == "slot"] == initial_slot_keys
+    assert [i["text"] for i in v["checklist"] if i["source"] == "slot"] == initial_slot_texts_fr
 
     # Empty lang defaults to en-US
     during.set_lang(v, "")
     assert v["lang"] == "en-US"
     assert any("for several months" in i["text"] for i in v["checklist"])
+    assert [i["text"] for i in v["checklist"] if i["source"] == "slot"] == [
+        expected_en_map[k] for k in initial_slot_keys
+    ]
+
+
+def test_localized_slot_questions_fr_and_en_and_state_lang_inheritance(monkeypatch):
+    # Verify FR vs EN slot questions and slot_key metadata
+    v_fr = during.begin(use_demo_brief=True, lang="fr-FR")
+    fr_slots = [i for i in v_fr["checklist"] if i["source"] == "slot"]
+    assert fr_slots and all(i.get("slot_key") for i in fr_slots)
+    fr_site = next(i for i in fr_slots if i["slot_key"] == "site")
+    assert fr_site["text"] == dict(during._slot_questions("fr"))["site"]
+    assert "Where" not in fr_site["text"]
+
+    v_en = during.begin(use_demo_brief=True, lang="en-US")
+    en_slots = [i for i in v_en["checklist"] if i["source"] == "slot"]
+    assert [i["slot_key"] for i in en_slots] == [i["slot_key"] for i in fr_slots]
+    en_site = next(i for i in en_slots if i["slot_key"] == "site")
+    assert en_site["text"] == dict(during._slot_questions("en"))["site"]
+    assert en_site["text"] != fr_site["text"]
+
+    # Inherit state["lang"] ONLY when lang=None; omitted lang keeps default "fr"
+    state = agent.load_state()
+    state["lang"] = "en"
+    v_default = during.start_visit(state, use_demo_brief=True)
+    assert v_default["lang"] == "fr"
+    assert any("plusieurs mois" in i["text"] for i in v_default["checklist"])
+
+    v_inherit_en = during.start_visit(state, use_demo_brief=True, lang=None)
+    assert v_inherit_en["lang"] == "en"
+    assert any("for several months" in i["text"] for i in v_inherit_en["checklist"])
+    assert next(i for i in v_inherit_en["checklist"] if i.get("slot_key") == "site")["text"] == en_site["text"]
+
+    state["lang"] = "fr"
+    v_inherit_fr = during.start_visit(state, use_demo_brief=True, lang=None)
+    assert v_inherit_fr["lang"] == "fr"
+    assert any("plusieurs mois" in i["text"] for i in v_inherit_fr["checklist"])
+    assert next(i for i in v_inherit_fr["checklist"] if i.get("slot_key") == "site")["text"] == fr_site["text"]
+
+    # Verify agent.get_episode_slots is used when present
+    custom_calls = []
+
+    def fake_get_episode_slots(lang="en"):
+        custom_calls.append(lang)
+        if lang == "fr":
+            return [("site", "Question FR personnalisée ?")]
+        return [("site", "Custom EN question?")]
+
+    monkeypatch.setattr(agent, "get_episode_slots", fake_get_episode_slots, raising=False)
+    v_custom = during.begin(use_demo_brief=True, lang="fr-FR")
+    site_item = next(i for i in v_custom["checklist"] if i.get("slot_key") == "site")
+    assert site_item["text"] == "Question FR personnalisée ?"
+    during.set_lang(v_custom, "en-US")
+    assert site_item["text"] == "Custom EN question?"
+    assert "fr" in custom_calls and "en" in custom_calls
 
 
 def test_set_lang_preserves_checklist_when_listening_has_spans_or_real_brief():
@@ -355,7 +419,8 @@ def test_set_lang_preserves_checklist_when_listening_has_spans_or_real_brief():
     during.set_lang(v, "en-US")
     assert [(i["id"], i["text"], i["status"]) for i in v["checklist"]] == after_span
 
-    # Real Before brief is never replaced with demo items on set_lang
+    # Real Before brief is never replaced with demo items on set_lang,
+    # while untouched empty-episode slot items still translate cleanly.
     state = agent.load_state()
     state["before"]["brief"] = {
         "patient_words": [{"clinical_phrase": "back pain", "member_said": "my back hurts"}],
@@ -364,10 +429,14 @@ def test_set_lang_preserves_checklist_when_listening_has_spans_or_real_brief():
     agent.save_state(state)
     v_real = during.begin(use_demo_brief=True, lang="en-US")
     assert v_real["brief_source"] == "brief"
+    site_before = next(i for i in v_real["checklist"] if i.get("slot_key") == "site")["text"]
     during.set_lang(v_real, "fr-FR")
     assert v_real["lang"] == "fr-FR"
     assert any(i["text"] == "my back hurts" for i in v_real["checklist"])
     assert not any("plusieurs mois" in i["text"] for i in v_real["checklist"])
+    site_after = next(i for i in v_real["checklist"] if i.get("slot_key") == "site")["text"]
+    assert site_after == dict(during._slot_questions("fr"))["site"]
+    assert site_after != site_before
 
 
 def test_bilingual_matching_camille_before_brief_en_items_fr_speech():

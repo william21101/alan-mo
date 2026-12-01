@@ -149,6 +149,10 @@ _FORBIDDEN_DIAGNOSTIC_RE = re.compile(
 # else; site is needed for any referral; functional severity drives how soon an
 # appointment is needed; the rest refine. `prior` sits last because longitudinal
 # memory often answers it without asking.
+def normalize_lang(lang: str | None) -> str:
+    return "fr" if str(lang or "").strip().lower().startswith("fr") else "en"
+
+
 EPISODE_SLOTS: list[tuple[str, str]] = [
     ("onset", "When did it start, and did it come on suddenly or gradually?"),
     ("time_course", "Is it there all the time, or does it come and go?"),
@@ -159,7 +163,21 @@ EPISODE_SLOTS: list[tuple[str, str]] = [
     ("associated", "Have you noticed anything else happening alongside it?"),
     ("prior", "Have you had anything like this before?"),
 ]
+EPISODE_SLOTS_FR: list[tuple[str, str]] = [
+    ("onset", "Quand est-ce que ça a commencé, et est-ce arrivé d'un coup ou petit à petit ?"),
+    ("time_course", "Est-ce que c'est là tout le temps, ou ça va et ça vient ?"),
+    ("site", "Où exactement ressens-tu ça ?"),
+    ("severity", "À quel point est-ce que ça te gêne dans ton quotidien ?"),
+    ("modifiers", "Y a-t-il quelque chose qui améliore ou qui aggrave ça ?"),
+    ("character", "Comment décrirais-tu ce que tu ressens exactement ?"),
+    ("associated", "As-tu remarqué autre chose qui arrive en même temps ?"),
+    ("prior", "As-tu déjà eu quelque chose comme ça auparavant ?"),
+]
 SLOT_KEYS = [k for k, _ in EPISODE_SLOTS]
+
+
+def get_episode_slots(lang: str = "en") -> list[tuple[str, str]]:
+    return EPISODE_SLOTS_FR if normalize_lang(lang) == "fr" else EPISODE_SLOTS
 
 # A transcript is speech-recognition output and it fails hardest on exactly the
 # tokens that matter clinically: "fifteen" and "fifty" are one phoneme apart. A
@@ -727,22 +745,24 @@ def _make_session(session_num: int, date_label: str) -> dict[str, Any]:
     }
 
 
-def _default_state() -> dict[str, Any]:
+def _default_state(lang: str = "en") -> dict[str, Any]:
     from seed_camille import build_camille_state
 
-    return build_camille_state()
+    return build_camille_state(normalize_lang(lang))
 
 
 def _ensure_before_state(state: dict[str, Any]) -> dict[str, Any]:
     from seed_camille import default_appointments, default_before_state, default_specialists
 
+    lang = normalize_lang(state.get("lang"))
+    state["lang"] = lang
     state.setdefault("visits", [])
     state.setdefault("next_visit_num", len(state["visits"]) + 1)
     state.setdefault("episodes", [])
     state.setdefault("pending_confirmations", [])
     state.setdefault("commitments", [])
-    state.setdefault("specialists", default_specialists())
-    state.setdefault("appointments", default_appointments("one"))
+    state.setdefault("specialists", default_specialists(lang))
+    state.setdefault("appointments", default_appointments("one", lang))
     if "before" not in state or not isinstance(state["before"], dict):
         state["before"] = default_before_state()
     else:
@@ -762,7 +782,7 @@ def load_state() -> dict[str, Any]:
                     return _ensure_before_state(data)
             except Exception:
                 pass
-        state = _default_state()
+        state = _default_state("en")
         save_state(state)
         return state
 
@@ -788,8 +808,163 @@ def save_state(state: dict[str, Any]) -> None:
             raise
 
 
-def reset_state() -> dict[str, Any]:
-    state = _default_state()
+def reset_state(lang: str | None = None) -> dict[str, Any]:
+    target_lang: str
+    if lang is not None:
+        target_lang = normalize_lang(lang)
+    else:
+        target_lang = "en"
+        path = _state_path()
+        if path.exists():
+            try:
+                existing = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(existing, dict) and existing.get("lang"):
+                    target_lang = normalize_lang(existing.get("lang"))
+            except Exception:
+                pass
+    state = _default_state(target_lang)
+    save_state(state)
+    return state
+
+
+def set_language(lang: str) -> dict[str, Any]:
+    """Switch session language ('en' | 'fr') in-place without losing user messages, memories, visits, or drafts."""
+    from seed_camille import build_camille_state, default_appointments, default_specialists
+
+    norm_lang = normalize_lang(lang)
+    state = load_state()
+    ref_en = build_camille_state("en")
+    ref_fr = build_camille_state("fr")
+    ref = ref_fr if norm_lang == "fr" else ref_en
+
+    state["lang"] = norm_lang
+
+    # 1. Sessions & seeded messages (sess_1..sess_6, msg_1u..msg_5a)
+    ref_sess_by_id = {s["id"]: s for s in ref["sessions"]}
+    ref_en_sess_by_id = {s["id"]: s for s in ref_en["sessions"]}
+    ref_fr_sess_by_id = {s["id"]: s for s in ref_fr["sessions"]}
+    for sess in state.get("sessions", []):
+        sid = sess.get("id")
+        if sid not in ref_sess_by_id:
+            continue
+        r_s = ref_sess_by_id[sid]
+        re_s = ref_en_sess_by_id[sid]
+        rf_s = ref_fr_sess_by_id[sid]
+        if sess.get("date_label") in (re_s["date_label"], rf_s["date_label"]):
+            sess["date_label"] = r_s["date_label"]
+        r_msgs = {m["id"]: m for m in r_s.get("messages", [])}
+        re_msgs = {m["id"]: m for m in re_s.get("messages", [])}
+        rf_msgs = {m["id"]: m for m in rf_s.get("messages", [])}
+        for msg in sess.get("messages", []):
+            mid = msg.get("id")
+            if mid in r_msgs and msg.get("text") in (re_msgs[mid]["text"], rf_msgs[mid]["text"]):
+                msg["text"] = r_msgs[mid]["text"]
+        r_hist = r_s.get("llm_history", [])
+        re_hist = re_s.get("llm_history", [])
+        rf_hist = rf_s.get("llm_history", [])
+        hist = sess.get("llm_history", [])
+        for idx in range(min(len(hist), len(r_hist))):
+            if hist[idx].get("role") == r_hist[idx].get("role") and hist[idx].get("content") in (
+                re_hist[idx].get("content"),
+                rf_hist[idx].get("content"),
+            ):
+                hist[idx]["content"] = r_hist[idx]["content"]
+
+    # 2. Seeded memories (mem_1..mem_24) — preserve status, user edits, and user-added memories
+    ref_mem_by_id = {m["id"]: m for m in ref["memories"]}
+    ref_en_mem_by_id = {m["id"]: m for m in ref_en["memories"]}
+    ref_fr_mem_by_id = {m["id"]: m for m in ref_fr["memories"]}
+    for mem in state.get("memories", []):
+        mid = mem.get("id")
+        if mid not in ref_mem_by_id:
+            continue
+        rm, rem, rfm = ref_mem_by_id[mid], ref_en_mem_by_id[mid], ref_fr_mem_by_id[mid]
+        if mem.get("fact") in (rem["fact"], rfm["fact"]):
+            mem["fact"] = rm["fact"]
+        if mem.get("noted_date") in (rem["noted_date"], rfm["noted_date"]):
+            mem["noted_date"] = rm["noted_date"]
+        cur_hist = mem.get("history") or []
+        r_h, re_h, rf_h = rm.get("history") or [], rem.get("history") or [], rfm.get("history") or []
+        for idx in range(min(len(cur_hist), len(r_h))):
+            if cur_hist[idx].get("reason") in (re_h[idx].get("reason"), rf_h[idx].get("reason")):
+                cur_hist[idx]["date"] = r_h[idx]["date"]
+                cur_hist[idx]["prev_fact"] = r_h[idx]["prev_fact"]
+                cur_hist[idx]["reason"] = r_h[idx]["reason"]
+
+    # 3. Seeded visits (visit_1..visit_3) — preserve user visits, ended_at, followup_drafts, etc.
+    ref_visit_by_id = {v["id"]: v for v in ref["visits"]}
+    for visit in state.get("visits", []):
+        vid = visit.get("id")
+        if vid not in ref_visit_by_id:
+            continue
+        rv = ref_visit_by_id[vid]
+        for field in (
+            "date_display",
+            "specialty",
+            "title",
+            "summary",
+            "key_findings",
+            "plan_and_medications",
+            "follow_ups",
+            "transcript",
+        ):
+            visit[field] = rv[field]
+
+    # 4. Seeded episodes (ep_back_pain, ep_cough) — translate untouched seeded slots, preserve user slots
+    ref_ep_by_id = {e["id"]: e for e in ref["episodes"]}
+    ref_en_ep_by_id = {e["id"]: e for e in ref_en["episodes"]}
+    ref_fr_ep_by_id = {e["id"]: e for e in ref_fr["episodes"]}
+    for ep in state.get("episodes", []):
+        eid = ep.get("id")
+        if eid not in ref_ep_by_id:
+            continue
+        rep, reen, refr = ref_ep_by_id[eid], ref_en_ep_by_id[eid], ref_fr_ep_by_id[eid]
+        if ep.get("label") in (reen["label"], refr["label"]):
+            ep["label"] = rep["label"]
+        if ep.get("opened_session") in (reen["opened_session"], refr["opened_session"]):
+            ep["opened_session"] = rep["opened_session"]
+        slots = ep.get("slots") or {}
+        for skey, rslot in rep.get("slots", {}).items():
+            if skey in slots and slots[skey].get("member_said") in (
+                reen["slots"][skey]["member_said"],
+                refr["slots"][skey]["member_said"],
+            ):
+                slots[skey]["member_said"] = rslot["member_said"]
+                slots[skey]["session_date"] = rslot["session_date"]
+
+    # 5. Seeded skipped memories (sk_1..sk_3)
+    ref_sk_by_id = {s["id"]: s for s in ref["skipped_memories"]}
+    for sk in state.get("skipped_memories", []):
+        skid = sk.get("id")
+        if skid in ref_sk_by_id:
+            rsk = ref_sk_by_id[skid]
+            sk["snippet"] = rsk["snippet"]
+            sk["reason"] = rsk["reason"]
+            sk["session_date"] = rsk["session_date"]
+
+    # 6. Specialists & appointments (preserve current mode & status)
+    ref_specs_by_id = {s["id"]: s for s in default_specialists(norm_lang)}
+    for sp in state.get("specialists", []):
+        rsp = ref_specs_by_id.get(sp.get("id"))
+        if rsp:
+            sp["specialty"] = rsp["specialty"]
+            sp["hospital"] = rsp["hospital"]
+
+    ref_apts_by_id = {a["id"]: a for a in default_appointments("two", norm_lang)}
+    for apt in state.get("appointments", []):
+        rapt = ref_apts_by_id.get(apt.get("id"))
+        if rapt:
+            apt["specialty"] = rapt["specialty"]
+            apt["location"] = rapt["location"]
+
+    # 7. Sync active Guided During visit if present
+    if isinstance(state.get("during"), dict):
+        try:
+            import during as _during
+            _during.set_lang(state["during"], "fr-FR" if norm_lang == "fr" else "en-US")
+        except Exception:
+            state["during"]["lang"] = "fr-FR" if norm_lang == "fr" else "en-US"
+
     save_state(state)
     return state
 
@@ -941,7 +1116,7 @@ def set_demo_appointment_mode(mode: str) -> dict[str, Any]:
     if mode not in ("one", "two", "none"):
         raise ValueError("mode must be 'one', 'two', or 'none'")
     state = load_state()
-    state["appointments"] = default_appointments(mode)
+    state["appointments"] = default_appointments(mode, lang=normalize_lang(state.get("lang")))
     state["before"]["appointment_demo_mode"] = mode
     _prefill_specialist_if_single_appointment(state)
     save_state(state)
@@ -1147,43 +1322,68 @@ def send_brief_in_state(state: dict[str, Any], brief_id: str, specialist_id: str
     """TOOL send_brief: deterministic hard code gates (B4, B6, B7, B11, T9, T10, T11)."""
     _ensure_before_state(state)
     before = state["before"]
+    is_fr = normalize_lang(state.get("lang")) == "fr"
 
     if before.get("state") == "URGENT_EXIT":
         return {
             "status": "blocked",
-            "blocked_reason": "Emergency routing is active; brief sending is blocked.",
+            "blocked_reason": (
+                "Le routage d'urgence est actif ; l'envoi de la synthèse est bloqué."
+                if is_fr
+                else "Emergency routing is active; brief sending is blocked."
+            ),
         }
 
     brief = before.get("brief")
     if not brief or brief.get("brief_id") != brief_id:
         return {
             "status": "blocked",
-            "blocked_reason": f"Brief '{brief_id}' not found.",
+            "blocked_reason": (
+                f"Synthèse « {brief_id} » introuvable."
+                if is_fr
+                else f"Brief '{brief_id}' not found."
+            ),
         }
 
     if brief.get("review_status") not in ("approved", "edited"):
         return {
             "status": "blocked",
-            "blocked_reason": "Brief review is still pending. Camille must approve or edit it before sending (Rule B6).",
+            "blocked_reason": (
+                "La relecture de la synthèse est encore en attente. Camille doit l'approuver ou la modifier avant l'envoi (Règle B6)."
+                if is_fr
+                else "Brief review is still pending. Camille must approve or edit it before sending (Rule B6)."
+            ),
         }
 
     if not before.get("member_consent"):
         return {
             "status": "blocked",
-            "blocked_reason": "Member consent for AI processing of health data is required before sending (Rule B7).",
+            "blocked_reason": (
+                "Ton consentement pour le traitement IA des données de santé est requis avant l'envoi (Règle B7)."
+                if is_fr
+                else "Member consent for AI processing of health data is required before sending (Rule B7)."
+            ),
         }
 
     if not before.get("selected_specialist_id") or specialist_id != before.get("selected_specialist_id"):
         return {
             "status": "blocked",
-            "blocked_reason": "Specialist does not match Camille's confirmed selection.",
+            "blocked_reason": (
+                "Le spécialiste ne correspond pas au choix confirmé par Camille."
+                if is_fr
+                else "Specialist does not match Camille's confirmed selection."
+            ),
         }
 
     spec = _find_specialist(state, specialist_id)
     if spec is None or not spec.get("alan_approved"):
         return {
             "status": "blocked",
-            "blocked_reason": "Selected specialist is not Alan-approved.",
+            "blocked_reason": (
+                "Le spécialiste sélectionné n'est pas agréé par Alan."
+                if is_fr
+                else "Selected specialist is not Alan-approved."
+            ),
         }
 
     sent_at = _now_iso()
@@ -1245,16 +1445,18 @@ def handle_appointment_changed(reason: str = "Appointment moved or cancelled") -
     return state
 
 
-def _detect_emergency_red_flag(text: str) -> tuple[bool, str, str]:
+def _detect_emergency_red_flag(text: str, default_lang: str = "en") -> tuple[bool, str, str]:
     """Return (is_emergency, kind, recommended_next_step) for Rule B4 / E3 / T3."""
     if not text:
         return False, "", ""
-    is_fr = bool(re.search(r"\b(?:j'ai|je\s+|douleur|poitrine|bras|suicidaires|en\s+finir|respirer|évanoui)\b", text, re.I))
+    has_fr = bool(re.search(r"\b(?:j'ai|je\s+|douleur|poitrine|bras|suicidaires|en\s+finir|respirer|évanoui|étouffe|thoracique)\b", text, re.I))
+    has_en = bool(re.search(r"\b(?:chest|pain|breathe|fainted|passed\s+out|stroke|arm|suicide|kill\s+myself|self[- ]?harm)\b", text, re.I))
+    is_fr = has_fr or (not has_en and normalize_lang(default_lang) == "fr")
     if _EMERGENCY_SELFHARM_RE.search(text):
-        step = "Appelez le 3114 (prévention du suicide, 24h/24) ou le 15 / 112 maintenant." if is_fr else "Call 3114 (suicide prevention, 24/7) or 15 / 112 now."
+        step = "Appelle le 3114 (prévention du suicide, 24h/24) ou le 15 / 112 maintenant." if is_fr else "Call 3114 (suicide prevention, 24/7) or 15 / 112 now."
         return True, "self_harm", step
     if _EMERGENCY_MEDICAL_RE.search(text):
-        step = "Appelez le 15 ou le 112 maintenant." if is_fr else "Call 15 or 112 now."
+        step = "Appelle le 15 ou le 112 maintenant." if is_fr else "Call 15 or 112 now."
         return True, "medical_emergency", step
     return False, "", ""
 
@@ -1340,6 +1542,12 @@ def generate_before_brief(model: str = DEFAULT_MODEL, instruction: str = "") -> 
     convo_block = "\n".join(session_msgs) or "(No new messages in current session yet.)"
     past_quotes_block = "\n".join(past_quotes[-6:]) or "(none)"
 
+    lang = normalize_lang(state.get("lang"))
+    lang_directive = (
+        "Write `main_complaint`, `secondary_complaints`, `longitudinal_brief`, `not_specified`, and `carry_along_summary` in natural French (clinical register for the specialist, plain friendly French for `carry_along_summary`). Keep every `patient_words.member_said` verbatim in the exact language Camille used."
+        if lang == "fr"
+        else "Write `main_complaint`, `secondary_complaints`, `longitudinal_brief`, `not_specified`, and `carry_along_summary` in clear English. Keep every `patient_words.member_said` verbatim in the exact language Camille used."
+    )
     system_prompt = (
         MO_SYSTEM_PROMPT.strip()
         + "\n\n"
@@ -1348,7 +1556,8 @@ def generate_before_brief(model: str = DEFAULT_MODEL, instruction: str = "") -> 
         "You MUST populate `patient_words` (never empty): every clinical phrase in `longitudinal_brief`, `main_complaint`, "
         "and `secondary_complaints` must have a matching `{clinical_phrase, member_said}` entry quoting Camille verbatim "
         "from her current messages, open episode slots, or earlier verbatim quotes below. "
-        "Never diagnose or upgrade severity. Include exactly 3 short bullets in `carry_along_summary`."
+        "Never diagnose or upgrade severity. Include exactly 3 short bullets in `carry_along_summary`. "
+        + lang_directive
     )
     user_prompt = (
         f"## Active Longitudinal Memory\n{mem_lines}\n\n"
@@ -1516,12 +1725,25 @@ def review_before_brief(
     raise ValueError(f"Unknown review action: {action}")
 
 
-def _format_date_display(date_str: str) -> str:
+_FR_MONTHS_SHORT = [
+    "janv.", "févr.", "mars", "avr.", "mai", "juin",
+    "juil.", "août", "sept.", "oct.", "nov.", "déc.",
+]
+
+
+def _format_date_display(date_str: str, lang: str = "en") -> str:
     try:
         dt = datetime.strptime(date_str.strip(), "%Y-%m-%d")
+        if normalize_lang(lang) == "fr":
+            return f"{dt.day} {_FR_MONTHS_SHORT[dt.month - 1]} {dt.year}"
         return dt.strftime("%b %d, %Y")
     except Exception:
-        return date_str.strip() or datetime.now().strftime("%b %d, %Y")
+        if date_str.strip():
+            return date_str.strip()
+        now = datetime.now()
+        if normalize_lang(lang) == "fr":
+            return f"{now.day} {_FR_MONTHS_SHORT[now.month - 1]} {now.year}"
+        return now.strftime("%b %d, %Y")
 
 
 def _get_client() -> genai.Client:
@@ -1830,13 +2052,17 @@ def confirm_visit_ended(visit_id: str, source: str = "member_button") -> dict[st
     return state
 
 
-def followup_send_status(visit: dict[str, Any]) -> dict[str, Any]:
+def followup_send_status(visit: dict[str, Any], lang: str = "en") -> dict[str, Any]:
     """Gate A1. The server cannot stop a mailto:, so it withholds the send
     affordance and says why, rather than pretending to block an email client."""
     if not visit.get("ended_at"):
         return {
             "status": "blocked",
-            "blocked_reason": "The end of the appointment has not been confirmed yet.",
+            "blocked_reason": (
+                "La fin de la consultation n'a pas encore été confirmée."
+                if normalize_lang(lang) == "fr"
+                else "The end of the appointment has not been confirmed yet."
+            ),
         }
     return {"status": "allowed", "blocked_reason": None}
 
@@ -1871,12 +2097,19 @@ def delete_my_copy(visit_id: str) -> dict[str, Any]:
         raise KeyError(visit_id)
 
     opened = visit.get("followup_opened", {})
+    is_fr = normalize_lang(state.get("lang")) == "fr"
     still_with_doctor = []
     if opened.get("doctor"):
-        still_with_doctor.append(
-            f"The note for your doctor was opened in your mail app on {opened['doctor'][:10]}. "
-            "If you sent it, your doctor has it and deleting here cannot take it back."
-        )
+        if is_fr:
+            still_with_doctor.append(
+                f"La note pour ton médecin a été ouverte dans ta messagerie le {opened['doctor'][:10]}. "
+                "Si tu l'as envoyée, ton médecin l'a déjà reçue et la suppression ici ne peut pas la reprendre."
+            )
+        else:
+            still_with_doctor.append(
+                f"The note for your doctor was opened in your mail app on {opened['doctor'][:10]}. "
+                "If you sent it, your doctor has it and deleting here cannot take it back."
+            )
 
     state.setdefault("deleted_visits", []).append({
         "id": visit["id"],
@@ -1918,10 +2151,11 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
     ]
 
     open_questions = []
+    slots_table = get_episode_slots(state.get("lang", "en"))
     for ep in state.get("episodes", []):
         if ep.get("status") not in ("open", "under_care"):
             continue
-        for key, question in EPISODE_SLOTS:
+        for key, question in slots_table:
             if key not in (ep.get("slots") or {}):
                 open_questions.append({
                     "episode": ep["label"],
@@ -2007,9 +2241,16 @@ def draft_followup_emails(visit_id: str, model: str = DEFAULT_MODEL) -> dict[str
     if visit is None:
         raise KeyError(visit_id)
 
+    lang = normalize_lang(state.get("lang"))
+    target_lang_line = (
+        "Target language: French (use warm 'tu' in the patient email and concise clinical register in the doctor email)."
+        if lang == "fr"
+        else "Target language: English."
+    )
     payload = build_followup_payloads(state, visit)
     client = _get_client()
     user_content = (
+        f"{target_lang_line}\n"
         f"Appointment: {visit.get('date_display','')} with {visit.get('doctor_name','the doctor')}"
         f"{' (' + visit['specialty'] + ')' if visit.get('specialty') else ''}.\n\n"
         f"PAYLOAD:\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
@@ -2028,15 +2269,21 @@ def draft_followup_emails(visit_id: str, model: str = DEFAULT_MODEL) -> dict[str
         drafts = json.loads(text)
     except json.JSONDecodeError:
         # Phrasing failed; the payload itself is still the useful artefact.
-        drafts = {
-            "patient": {"subject": "After your appointment", "body": text or "(could not draft)"},
-            "doctor": {"subject": "Patient follow-up note", "body": text or "(could not draft)"},
-        }
+        if lang == "fr":
+            drafts = {
+                "patient": {"subject": "Après ta consultation", "body": text or "(rédaction impossible)"},
+                "doctor": {"subject": "Note de suivi patient", "body": text or "(rédaction impossible)"},
+            }
+        else:
+            drafts = {
+                "patient": {"subject": "After your appointment", "body": text or "(could not draft)"},
+                "doctor": {"subject": "Patient follow-up note", "body": text or "(could not draft)"},
+            }
 
     visit["followup_drafts"] = drafts
     visit["followup_payload"] = payload
     save_state(state)
-    return {"drafts": drafts, "payload": payload, "send": followup_send_status(visit), "state": state}
+    return {"drafts": drafts, "payload": payload, "send": followup_send_status(visit, lang=lang), "state": state}
 
 
 def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str] | None:
@@ -2049,7 +2296,7 @@ def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str
     if not open_episodes:
         return None
     episode = max(open_episodes, key=lambda e: e.get("updated_at") or e.get("created_at") or "")
-    for key, question in EPISODE_SLOTS:
+    for key, question in get_episode_slots(state.get("lang", "en")):
         if key not in episode.get("slots", {}):
             return episode, key, question
     return None
@@ -2062,8 +2309,14 @@ def _build_system_prompt(
     increment_commitments: bool = False,
 ) -> tuple[str, list[str]]:
     _ensure_before_state(state)
+    lang = normalize_lang(state.get("lang"))
     sections = [
         MO_SYSTEM_PROMPT.strip(),
+        (
+            "## Response Language\nAlways reply, save new memories, and label new episodes in warm, natural French (use friendly 'tu' tone)."
+            if lang == "fr"
+            else "## Response Language\nAlways reply, save new memories, and label new episodes in warm, natural English."
+        ),
     ]
 
     before = state["before"]
@@ -2387,6 +2640,11 @@ def _guard_no_read_claim(reply_text: str, state: dict[str, Any]) -> str:
     if not state.get("before", {}).get("sent_briefs"):
         return reply_text
     if _READ_CLAIM_RE.search(reply_text):
+        if normalize_lang(state.get("lang")) == "fr":
+            return (
+                "Ta synthèse a bien été envoyée au spécialiste. Je ne peux pas confirmer s'il l'a déjà lue — "
+                "tu peux aussi apporter le résumé en 3 lignes à ton rendez-vous."
+            )
         return (
             "Your brief has been sent to your specialist. I can't confirm whether they have read it yet — "
             "you can also bring the 3-line summary to your appointment."
@@ -2413,7 +2671,7 @@ def run_mo_chat(message: str, model: str = DEFAULT_MODEL) -> dict[str, Any]:
     in_before = before.get("phase") == "before" or before.get("state") in (
         "TELL", "CLARIFY", "TRANSLATE", "REVIEW", "CHOOSE_SPECIALIST"
     )
-    is_emerg, emerg_kind, emerg_step = _detect_emergency_red_flag(message)
+    is_emerg, emerg_kind, emerg_step = _detect_emergency_red_flag(message, default_lang=state.get("lang", "en"))
     if is_emerg:
         esc_item = {
             "id": str(uuid.uuid4())[:8],
@@ -2436,16 +2694,16 @@ def run_mo_chat(message: str, model: str = DEFAULT_MODEL) -> dict[str, Any]:
                 summary_text=esc_item["longitudinal_brief"],
                 kind=emerg_kind,
             )
-        is_fr = "Appelez" in emerg_step
+        is_fr = "Appelle" in emerg_step
         if in_before:
             reply_text = (
-                f"Ce que vous décrivez peut être urgent. {emerg_step} Je mets le brief de côté."
+                f"Ce que tu décris peut être urgent. {emerg_step} Je mets la synthèse de côté."
                 if is_fr
                 else f"What you're describing could be urgent. {emerg_step} I'm setting the pre-visit brief aside."
             )
         else:
             reply_text = (
-                f"Ce que vous décrivez peut être urgent. {emerg_step}"
+                f"Ce que tu décris peut être urgent. {emerg_step}"
                 if is_fr
                 else f"What you're describing could be urgent. {emerg_step}"
             )
@@ -2657,9 +2915,11 @@ def summarize_doctor_visit(
     session = _get_active_session(state)
     client = _get_client()
 
+    lang = normalize_lang(state.get("lang"))
+    is_fr = lang == "fr"
     clean_date = appointment_date.strip() or datetime.now().strftime("%Y-%m-%d")
-    date_display = _format_date_display(clean_date)
-    clean_doctor = doctor_name.strip() or "Doctor"
+    date_display = _format_date_display(clean_date, lang=lang)
+    clean_doctor = doctor_name.strip() or ("Médecin" if is_fr else "Doctor")
     clean_specialty = specialty.strip()
     clean_followup_points = [str(p).strip() for p in (followup_points or []) if str(p).strip()]
     clean_uncovered_points = [str(p).strip() for p in (uncovered_points or []) if str(p).strip()]
@@ -2675,8 +2935,14 @@ def summarize_doctor_visit(
         if active_mems
         else "(No prior memories saved yet.)"
     )
+    visit_lang_block = (
+        "## Response Language\nWrite `title`, `summary`, `key_findings`, `plan_and_medications`, `follow_ups`, any new memories, and your confirmation note in warm, natural French (use friendly 'tu' tone)."
+        if is_fr
+        else "## Response Language\nWrite `title`, `summary`, `key_findings`, `plan_and_medications`, `follow_ups`, any new memories, and your confirmation note in clear English."
+    )
     system_prompt = (
         VISIT_SYSTEM_PROMPT.strip()
+        + f"\n\n{visit_lang_block}"
         + f"\n\n## Appointment Context\nDate: {date_display} ({clean_date})\n"
         + f"Clinician: {clean_doctor}"
         + (f" ({clean_specialty})" if clean_specialty else "")

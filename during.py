@@ -195,6 +195,41 @@ DEMO_BRIEF_EN = {
     "not_specified": ["what medication I am already taking", "whether it could be linked to my work"],
 }
 
+_FALLBACK_SLOTS_EN: list[tuple[str, str]] = [
+    ("onset", "When did it start, and did it come on suddenly or gradually?"),
+    ("time_course", "Is it there all the time, or does it come and go?"),
+    ("site", "Where exactly do you feel it?"),
+    ("severity", "How much is it getting in the way of your normal day?"),
+    ("modifiers", "Is there anything that makes it better or worse?"),
+    ("character", "How would you describe what it actually feels like?"),
+    ("associated", "Have you noticed anything else happening alongside it?"),
+    ("prior", "Have you had anything like this before?"),
+]
+
+_FALLBACK_SLOTS_FR: list[tuple[str, str]] = [
+    ("onset", "Quand est-ce que ça a commencé, et est-ce arrivé d'un coup ou progressivement ?"),
+    ("time_course", "Est-ce que c'est présent tout le temps, ou ça va et vient ?"),
+    ("site", "Où est-ce que tu le ressens exactement ?"),
+    ("severity", "À quel point est-ce que ça gêne ton quotidien ?"),
+    ("modifiers", "Est-ce que quelque chose améliore ou aggrave la situation ?"),
+    ("character", "Comment décrirais-tu ce que tu ressens concrètement ?"),
+    ("associated", "As-tu remarqué autre chose qui arrive en même temps ?"),
+    ("prior", "As-tu déjà eu quelque chose comme ça auparavant ?"),
+]
+
+
+def _slot_questions(lang: str | None) -> list[tuple[str, str]]:
+    """Return ordered (slot_key, localized_question) pairs, preferring agent.get_episode_slots."""
+    import agent as _agent
+
+    is_fr = str(lang or "fr").lower().startswith("fr")
+    getter = getattr(_agent, "get_episode_slots", None)
+    if callable(getter):
+        return list(getter("fr" if is_fr else "en"))
+    if is_fr:
+        return list(_FALLBACK_SLOTS_FR)
+    return list(getattr(_agent, "EPISODE_SLOTS", _FALLBACK_SLOTS_EN))
+
 
 def _is_en(visit: dict[str, Any] | None) -> bool:
     return bool(visit and str(visit.get("lang", "")).lower().startswith("en"))
@@ -219,8 +254,14 @@ def _latest_brief(state: dict[str, Any]) -> dict[str, Any] | None:
     return esc[0] if esc else None
 
 
-def _make_item(text: str, source: str, priority: str, marked_important: bool = False) -> dict[str, Any]:
-    return {
+def _make_item(
+    text: str,
+    source: str,
+    priority: str,
+    marked_important: bool = False,
+    slot_key: str | None = None,
+) -> dict[str, Any]:
+    item: dict[str, Any] = {
         "id": f"ck_{uuid.uuid4().hex[:6]}",
         "text": text,
         "source": source,  # patient_words | not_specified | slot | member_added
@@ -231,6 +272,9 @@ def _make_item(text: str, source: str, priority: str, marked_important: bool = F
         "restricted": is_restricted(text),
         "deferred": False,
     }
+    if slot_key is not None:
+        item["slot_key"] = slot_key
+    return item
 
 
 def _priority(text: str, marked_important: bool) -> str:
@@ -238,10 +282,16 @@ def _priority(text: str, marked_important: bool) -> str:
     return "high" if marked_important or DURATION_RE.search(text or "") else "normal"
 
 
-def load_checklist(brief: dict[str, Any] | None, state: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+def load_checklist(
+    brief: dict[str, Any] | None,
+    state: dict[str, Any] | None = None,
+    lang: str | None = "fr",
+) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     if not brief:
         return items
+    effective_lang = (state.get("lang") if isinstance(state, dict) else None) if lang is None else lang
+    effective_lang = (effective_lang or "").strip() or "fr"
     for pw in brief.get("patient_words") or []:
         if not isinstance(pw, dict):
             continue
@@ -254,13 +304,12 @@ def load_checklist(brief: dict[str, Any] | None, state: dict[str, Any] | None = 
             items.append(_make_item(text, "not_specified", _priority(text, False)))
     # Empty history slots of an open episode (the third allowed source, D3).
     if state:
-        from agent import EPISODE_SLOTS
-
+        slot_questions = _slot_questions(effective_lang)
         for ep in state.get("episodes", []):
             if ep.get("status") == "open":
-                for key, question in EPISODE_SLOTS:
+                for key, question in slot_questions:
                     if key not in ep.get("slots", {}):
-                        items.append(_make_item(question, "slot", "normal"))
+                        items.append(_make_item(question, "slot", "normal", slot_key=key))
                 break
     return items
 
@@ -270,8 +319,10 @@ def load_checklist(brief: dict[str, Any] | None, state: dict[str, Any] | None = 
 # ============================================================================
 def start_visit(state: dict[str, Any], use_demo_brief: bool = False, quick_answers: list[str] | None = None,
                 end_in_seconds: int = 90, appointment: dict[str, Any] | None = None,
-                lang: str = "fr") -> dict[str, Any]:
+                lang: str | None = "fr") -> dict[str, Any]:
     """LOAD_CHECKLIST. The end time is simulated for the demo (open question 3)."""
+    effective_lang = (state.get("lang") if isinstance(state, dict) else None) if lang is None else lang
+    effective_lang = (effective_lang or "").strip() or "fr"
     brief = _latest_brief(state)
     source = "brief"
     if not brief and quick_answers:
@@ -279,12 +330,12 @@ def start_visit(state: dict[str, Any], use_demo_brief: bool = False, quick_answe
                  "not_specified": []}
         source = "quick_questions"
     elif not brief and use_demo_brief:
-        brief = DEMO_BRIEF_EN if str(lang or "").lower().startswith("en") else DEMO_BRIEF
+        brief = DEMO_BRIEF_EN if str(effective_lang).lower().startswith("en") else DEMO_BRIEF
         source = "demo"
-    checklist = load_checklist(brief, state) if brief else []
+    checklist = load_checklist(brief, state, lang=effective_lang) if brief else []
     visit = {
         "id": f"dur_{uuid.uuid4().hex[:6]}",
-        "lang": lang or "fr",
+        "lang": effective_lang,
         "state": "LOAD_CHECKLIST" if brief else "QUICK_QUESTIONS",
         "brief_source": source if brief else None,
         "checklist": checklist,
@@ -318,7 +369,7 @@ def get_visit() -> dict[str, Any] | None:
 
 
 def begin(use_demo_brief: bool = False, quick_answers: list[str] | None = None, end_in_seconds: int = 90,
-          appointment: dict[str, Any] | None = None, lang: str = "fr") -> dict[str, Any]:
+          appointment: dict[str, Any] | None = None, lang: str | None = "fr") -> dict[str, Any]:
     return _save(start_visit(load_state(), use_demo_brief, quick_answers, end_in_seconds, appointment, lang))
 
 
@@ -328,19 +379,31 @@ def set_left_office(visit: dict[str, Any], left: bool = True) -> dict[str, Any]:
 
 
 def set_lang(visit: dict[str, Any], lang: str) -> dict[str, Any]:
-    """Update visit language and refresh untouched demo checklist before listening starts."""
+    """Update visit language and refresh untouched demo/slot checklist items before listening starts."""
     visit["lang"] = (lang or "").strip() or "en-US"
-    if (
-        visit.get("brief_source") == "demo"
-        and visit.get("spans") == []
-        and visit.get("state") in ("LOAD_CHECKLIST", "CONSENT_GIVEN")
-    ):
-        demo_brief = DEMO_BRIEF_EN if _is_en(visit) else DEMO_BRIEF
-        preserved = [
-            i for i in visit.get("checklist", [])
-            if i.get("source") not in ("patient_words", "not_specified")
-        ]
-        visit["checklist"] = load_checklist(demo_brief) + preserved
+    if visit.get("spans") == [] and visit.get("state") in ("LOAD_CHECKLIST", "CONSENT_GIVEN"):
+        if visit.get("brief_source") == "demo":
+            demo_brief = DEMO_BRIEF_EN if _is_en(visit) else DEMO_BRIEF
+            preserved = [
+                i for i in visit.get("checklist", [])
+                if i.get("source") not in ("patient_words", "not_specified")
+            ]
+            visit["checklist"] = load_checklist(demo_brief, lang=visit["lang"]) + preserved
+        slot_map = dict(_slot_questions(visit["lang"]))
+        reverse_map: dict[str, str] | None = None
+        for item in visit.get("checklist", []):
+            if item.get("source") != "slot":
+                continue
+            key = item.get("slot_key")
+            if not key:
+                if reverse_map is None:
+                    reverse_map = {q: k for k, q in _slot_questions("en") + _slot_questions("fr")}
+                key = reverse_map.get(item.get("text", ""))
+                if key:
+                    item["slot_key"] = key
+            if key and key in slot_map:
+                item["text"] = slot_map[key]
+                item["restricted"] = is_restricted(item["text"])
     return visit
 
 

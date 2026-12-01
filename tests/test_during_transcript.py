@@ -861,6 +861,50 @@ class DuringTranscriptTests(unittest.TestCase):
         self.assertTrue(any(c.get("audio_stream_end") is True for c in sent_inputs))
         self.assertTrue(session_closed["closed"])
 
+    def test_ws_transcribe_french_idle_timeout_message(self):
+        """WS /ws/transcribe?lang=fr-FR emits French timeout message on silence."""
+        class SilentLiveSession:
+            def __init__(self):
+                self._queue = asyncio.Queue()
+
+            async def send_realtime_input(self, **kwargs):
+                if kwargs.get("audio_stream_end"):
+                    await self._queue.put(SimpleNamespace(
+                        server_content=SimpleNamespace(
+                            interim_input_transcription=None,
+                            input_transcription=None,
+                            turn_complete=True,
+                            generation_complete=True,
+                        )
+                    ))
+
+            async def receive(self):
+                while True:
+                    yield await self._queue.get()
+
+        class FakeCtx:
+            async def __aenter__(self):
+                return SilentLiveSession()
+
+            async def __aexit__(self, exc_type, exc, tb):
+                return False
+
+        fake_client = SimpleNamespace(aio=SimpleNamespace(live=SimpleNamespace(connect=lambda **kw: FakeCtx())))
+        client = TestClient(app_module.app)
+        with (
+            patch.object(app_module, "get_live_client", return_value=fake_client),
+            patch.object(app_module, "LIVE_IDLE_SECONDS", 0.12),
+            patch.object(app_module, "LIVE_MAX_SECONDS", 5.0),
+        ):
+            with client.websocket_connect("/ws/transcribe?lang=fr-FR") as ws:
+                ready = ws.receive_json()
+                self.assertEqual(ready["type"], "ready")
+                timeout_ev = ws.receive_json()
+                self.assertEqual(timeout_ev["type"], "timeout")
+                self.assertEqual(timeout_ev["reason"], "idle")
+                self.assertIn("Micro mis en pause", timeout_ev["message"])
+                self.assertIn("Reprendre", timeout_ev["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

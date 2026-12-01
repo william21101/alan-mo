@@ -531,6 +531,72 @@ class BeforeFlowAcceptanceTests(unittest.TestCase):
             r_a2 = client.get("/api/state", headers={"X-Session-Id": "sess_alpha_1"})
             self.assertEqual(r_a2.json()["before"]["draft_text"], "Session A secret draft")
 
+    def test_french_seed_ids_and_api_lang_non_destructive_switch_and_reset(self):
+        """build_camille_state('fr') matches all EN IDs; POST /api/lang switches EN<->FR non-destructively; reset keeps lang."""
+        en = build_camille_state("en")
+        fr = build_camille_state("fr")
+        self.assertEqual(en["lang"], "en")
+        self.assertEqual(fr["lang"], "fr")
+        self.assertEqual([m["id"] for m in en["memories"]], [m["id"] for m in fr["memories"]])
+        self.assertEqual([v["id"] for v in en["visits"]], [v["id"] for v in fr["visits"]])
+        self.assertEqual([s["id"] for s in en["sessions"]], [s["id"] for s in fr["sessions"]])
+        self.assertEqual([e["id"] for e in en["episodes"]], [e["id"] for e in fr["episodes"]])
+        self.assertEqual([s["id"] for s in en["skipped_memories"]], [s["id"] for s in fr["skipped_memories"]])
+        self.assertEqual([s["id"] for s in en["specialists"]], [s["id"] for s in fr["specialists"]])
+        self.assertEqual(fr["sessions"][0]["date_label"], "14 juil.")
+        self.assertEqual(fr["specialists"][0]["specialty"], "Oncologue")
+        self.assertEqual(fr["episodes"][0]["label"], "douleur au dos")
+
+        client = TestClient(app_module.app)
+        hdrs = {"X-Session-Id": "sess_bilingual_1"}
+        # Add user draft, resolve a seeded memory, add a custom user memory & message
+        client.post("/api/before/draft", json={"draft_text": "My custom note"}, headers=hdrs)
+        client.post("/api/memories/mem_1/status", json={"status": "resolved"}, headers=hdrs)
+        st = client.get("/api/state", headers=hdrs).json()
+        self.assertEqual(st["lang"], "en")
+
+        # Switch to French via POST /api/lang
+        r_fr = client.post("/api/lang", json={"lang": "fr"}, headers=hdrs)
+        self.assertEqual(r_fr.status_code, 200)
+        st_fr = r_fr.json()["state"]
+        self.assertEqual(st_fr["lang"], "fr")
+        self.assertEqual(st_fr["sessions"][0]["date_label"], "14 juil.")
+        self.assertEqual(st_fr["specialists"][0]["specialty"], "Oncologue")
+        self.assertEqual(st_fr["before"]["draft_text"], "My custom note")
+        mem1_fr = next(m for m in st_fr["memories"] if m["id"] == "mem_1")
+        self.assertEqual(mem1_fr["status"], "resolved")
+        self.assertIn("Cheffe de projet", mem1_fr["fact"])
+
+        # POST /api/reset preserves 'fr'
+        r_reset = client.post("/api/reset", headers=hdrs)
+        self.assertEqual(r_reset.status_code, 200)
+        st_reset = r_reset.json()["state"]
+        self.assertEqual(st_reset["lang"], "fr")
+        self.assertEqual(st_reset["sessions"][0]["date_label"], "14 juil.")
+        self.assertEqual(st_reset["before"]["draft_text"], "")
+
+        # Switch back to English cleanly
+        r_en = client.post("/api/lang", json={"lang": "en"}, headers=hdrs)
+        self.assertEqual(r_en.status_code, 200)
+        self.assertEqual(r_en.json()["state"]["lang"], "en")
+        self.assertEqual(r_en.json()["state"]["specialists"][0]["specialty"], "Oncologist")
+
+    def test_french_episode_slots_and_localized_rules(self):
+        """French state injects EPISODE_SLOTS_FR question, French Response Language, and localized rules."""
+        agent.set_language("fr")
+        agent.choose_phase("before")
+        fake = FakeGeminiClient([_fake_interaction([_text_step("D'accord, où exactement ressens-tu ça ?")])])
+        with patch.object(agent, "_get_client", return_value=fake):
+            agent.run_mo_chat("J'ai toujours mal au dos")
+
+        sys_prompt = fake.calls[0]["system_instruction"]
+        self.assertIn("natural French", sys_prompt)
+        self.assertIn("Où exactement ressens-tu ça ?", sys_prompt)
+        self.assertEqual(agent._format_date_display("2027-01-13", "fr"), "13 janv. 2027")
+        self.assertIn("fin de la consultation", agent.followup_send_status({}, lang="fr")["blocked_reason"].lower())
+        blocked = agent.send_brief_in_state(agent.load_state(), "missing_brf", "sp_picard")
+        self.assertIn("introuvable", blocked["blocked_reason"].lower())
+
 
 if __name__ == "__main__":
     unittest.main()

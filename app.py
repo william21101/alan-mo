@@ -41,6 +41,7 @@ from agent import (
     list_specialists_data,
     load_state,
     mark_followup_opened,
+    normalize_lang,
     reset_session_id,
     reset_state,
     resolve_confirmation,
@@ -52,6 +53,7 @@ from agent import (
     select_specialist,
     send_before_brief,
     set_demo_appointment_mode,
+    set_language,
     set_member_consent,
     set_session_id,
     summarize_doctor_visit,
@@ -98,6 +100,10 @@ ModelChoice = str
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
     model: ModelChoice = Field(default=DEFAULT_MODEL, max_length=80)
+
+
+class LangRequest(BaseModel):
+    lang: Literal["en", "fr"]
 
 
 class TranscribeRequest(BaseModel):
@@ -317,6 +323,7 @@ async def ws_transcribe(websocket: WebSocket, lang: str = "en-US"):
 
             async def timeout_watchdog() -> None:
                 nonlocal closed
+                is_fr = normalize_lang(lang) == "fr"
                 try:
                     while not closed:
                         now = time.monotonic()
@@ -325,14 +332,18 @@ async def ws_transcribe(websocket: WebSocket, lang: str = "en-US"):
                         if rem_max <= 0 or rem_idle <= 0:
                             reason = "max_duration" if rem_max <= 0 else "idle"
                             if reason == "max_duration":
+                                dur = _format_timeout_duration(max_seconds)
                                 msg = (
-                                    f"Mic auto-paused after {_format_timeout_duration(max_seconds)} "
-                                    "to save usage. Tap Resume to continue."
+                                    f"Micro mis en pause après {dur} pour économiser l'usage. Appuie sur Reprendre pour continuer."
+                                    if is_fr
+                                    else f"Mic auto-paused after {dur} to save usage. Tap Resume to continue."
                                 )
                             else:
+                                dur = _format_timeout_duration(idle_seconds)
                                 msg = (
-                                    f"Mic auto-paused after {_format_timeout_duration(idle_seconds)} "
-                                    "of silence. Tap Resume to continue."
+                                    f"Micro mis en pause après {dur} de silence. Appuie sur Reprendre pour continuer."
+                                    if is_fr
+                                    else f"Mic auto-paused after {dur} of silence. Tap Resume to continue."
                                 )
                             stop_event.set()
                             try:
@@ -385,6 +396,11 @@ async def ws_transcribe(websocket: WebSocket, lang: str = "en-US"):
 @app.get("/api/state")
 def api_state():
     return load_state()
+
+
+@app.post("/api/lang")
+def api_set_lang(req: LangRequest):
+    return {"state": set_language(req.lang)}
 
 
 @app.post("/api/chat")
