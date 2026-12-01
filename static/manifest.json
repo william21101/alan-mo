@@ -3,8 +3,8 @@
   "short_name": "Mo",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fbfaf8",
-  "theme_color": "#fbfaf8",
+  "background_color": "#F5F8FE",
+  "theme_color": "#F5F8FE",
   "icons": [
     {
       "src": "/static/mo-avatar.png",

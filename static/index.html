@@ -224,6 +224,8 @@
       padding: 0 14px;
     }
 
+    .mobile-reset-btn { display: none; }
+
     @media (max-width: 500px) {
       html, body { background: #FFFFFF; }
       .iphone-stage { padding: 0; gap: 0; height: 100dvh; }
@@ -241,6 +243,7 @@
       .iphone-frame::before, .iphone-frame::after { display: none; }
       .iphone-screen { border-radius: 0; }
       .ios-status-bar, .dynamic-island, .desktop-controls { display: none !important; }
+      .mobile-reset-btn { display: inline-flex !important; }
     }
 
     /* Living Mo orb + mascot animations (object-bottom flush, no orbiting dots) */
@@ -588,11 +591,18 @@
               <!-- Minimalist Top Row -->
               <div class="px-5 flex items-center justify-between">
                 <span class="text-[13px] font-semibold text-[#5B5BE6]">Mo</span>
-                <button onclick="openSessionPicker()"
-                  class="text-[12px] font-medium text-[#6E7491] hover:text-[#1F2340] flex items-center gap-1 transition">
-                  <span id="onb-date-text">Nov 28</span>
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
-                </button>
+                <div class="flex items-center gap-2">
+                  <button id="mobile-reset-btn" type="button" onclick="resetDemo()" title="Reset demo" aria-label="Reset demo"
+                    class="mobile-reset-btn items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 border border-[#DCE3F5] text-[11px] font-semibold text-[#6E7491] hover:text-[#ED4E4E] hover:border-[#ED4E4E] active:scale-[0.98] transition">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    <span id="mobile-reset-label">Reset</span>
+                  </button>
+                  <button onclick="openSessionPicker()"
+                    class="text-[12px] font-medium text-[#6E7491] hover:text-[#1F2340] flex items-center gap-1 transition">
+                    <span id="onb-date-text">Nov 28</span>
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
               </div>
 
               <!-- Centered Mo Hero on Sky Gradient -->
@@ -809,7 +819,7 @@
                SHEET 1: DOCTOR'S VISIT LIVE TRANSCRIPT (Minimalist Recording)
                =============================================================== -->
           <div id="visit-sheet" class="hidden absolute inset-0 z-30 bg-[#1F2340]/26 backdrop-blur-[2px] flex-col justify-end">
-            <div class="sheet-animate bg-[#F5F8FD] rounded-t-[32px] shadow-2xl flex flex-col h-[92%] overflow-hidden">
+            <div class="sheet-animate relative bg-[#F5F8FD] rounded-t-[32px] shadow-2xl flex flex-col h-[92%] overflow-hidden">
               <!-- Minimal Header -->
               <div class="px-5 pt-3.5 pb-2 flex items-center justify-between shrink-0">
                 <button onclick="closeVisitSheet()" class="alan-icon-btn w-9 h-9 rounded-[14px] flex items-center justify-center text-[#1F2340]" aria-label="Close">
@@ -860,16 +870,32 @@
                 <!-- Optional compact collapsible Before summary if sent -->
                 <div id="visit-carry-along" class="hidden"></div>
 
-                <!-- Live Checklist Strip & Single Signal (shown when coming from Guided Checklist) -->
+                <!-- Live Checklist Strip, Single Signal & Paused Banner (shown when coming from Guided Checklist) -->
                 <div id="visit-checklist-bar" class="hidden"></div>
                 <div id="visit-signal-banner" class="hidden"></div>
+                <div id="visit-paused-banner" class="hidden"></div>
               </div>
 
               <!-- Spacious Minimalist Live Transcript Canvas -->
-              <div class="px-5 pb-3 flex-1 min-h-0 flex flex-col gap-2.5">
+              <div class="px-5 pb-3 flex-1 min-h-0 flex flex-col gap-2">
                 <div id="visit-transcript-list"
-                  class="flex-1 min-h-0 overflow-y-auto no-scrollbar rounded-[24px] border border-[#DCE3F5] bg-white px-4 py-3.5 space-y-3 shadow-[0_2px_12px_rgba(31,35,64,0.03)]">
+                  class="flex-1 min-h-0 overflow-y-auto no-scrollbar rounded-[24px] border border-[#DCE3F5] bg-white px-4 py-3.5 space-y-2.5 shadow-[0_2px_12px_rgba(31,35,64,0.03)]">
                 </div>
+
+                <!-- Compact Manual Line & Direct Mo Prompt Composer (works without mic) -->
+                <form id="visit-manual-form" onsubmit="submitVisitManualLine(event)" class="flex items-center gap-1.5 shrink-0">
+                  <input id="visit-manual-input" type="text" autocomplete="off"
+                    placeholder="Type a visit line…"
+                    class="flex-1 h-9 px-3.5 rounded-full bg-white border border-[#DCE3F5] focus:border-[#5B5BE6] text-[12.5px] text-[#1F2340] placeholder:text-[#8A8FB0] focus:outline-none min-w-0 transition" />
+                  <button id="visit-manual-add-btn" type="submit" title="Add line to transcript" aria-label="Add line to transcript"
+                    class="h-9 px-3 rounded-full bg-white border border-[#DCE3F5] text-[12px] font-semibold text-[#1F2340] hover:border-[#5B5BE6] hover:text-[#5B5BE6] transition shrink-0">
+                    Add
+                  </button>
+                  <button id="visit-manual-mo-btn" type="button" onclick="sendTypedPromptToMo()" title="Ask Mo directly" aria-label="Ask Mo directly"
+                    class="h-9 px-3 rounded-full bg-[#EEF1FE] border border-[#C7D2FE] text-[11.5px] font-semibold text-[#5B5BE6] hover:bg-[#E4E9FD] transition shrink-0">
+                    → Mo
+                  </button>
+                </form>
 
                 <!-- Single Minimalist "Talk to Mo" Direct Prompt Button -->
                 <div class="flex items-center gap-2 shrink-0">
@@ -892,6 +918,9 @@
                   End visit &amp; save to history
                 </button>
               </div>
+
+              <!-- Rule D13 Silent End-of-Visit Modal Overlay -->
+              <div id="visit-end-modal" class="hidden"></div>
             </div>
           </div>
 
@@ -950,11 +979,13 @@
                 <div class="w-8"></div>
               </div>
               <div id="session-sheet-list" class="px-5 py-2 space-y-2 max-h-56 overflow-y-auto no-scrollbar"></div>
-              <div class="px-5 pt-2 pb-7">
-                <button onclick="newSession()" class="alan-btn-primary w-full text-[13px] py-2.5">
+              <form onsubmit="newSession(event)" class="px-5 pt-2 pb-7 flex items-center gap-2">
+                <input id="new-session-date-input" type="text" autocomplete="off" placeholder="e.g. Jan 12"
+                  class="flex-1 h-10 px-3.5 rounded-full bg-white border border-[#DCE3F5] focus:border-[#5B5BE6] text-[13px] text-[#1F2340] placeholder:text-[#8A8FB0] focus:outline-none min-w-0 transition" />
+                <button type="submit" class="alan-btn-primary text-[12.5px] px-4 h-10 shrink-0">
                   + New session
                 </button>
-              </div>
+              </form>
             </div>
           </div>
 
@@ -972,8 +1003,6 @@
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
         <span id="reset-demo-label">Reset demo</span>
       </button>
-      <span class="opacity-35">·</span>
-      <button onclick="toggleModel()" id="model-toggle" class="hover:text-[#1F2340] transition mono">claude-sonnet</button>
       <span class="opacity-35">·</span>
       <button onclick="toggleTraceModal()" class="hover:text-[#1F2340] transition font-medium">Trace</button>
       <span class="opacity-35">·</span>
@@ -1032,27 +1061,951 @@ let visitChecklistExpanded = false;
 let visitSignalDismissed = false;
 let visitDemoTimer = null;
 let visitDemoIdx = 0;
-let currentModel = "claude-sonnet";
+let editingVisitEntryId = null;
+let visitTickInFlight = false;
+let visitIsDemoMode = false;
+let visitSpanQueue = Promise.resolve();
+const currentModel = "gemini-3.1-flash-lite";
 let mainTab = "onboarding";
 let memSubTab = "active";
 let appState = null;
 let isBusy = false;
 let isReviewEditing = false;
 let isReviewRefusing = false;
+let reviewErrorMsg = "";
 let manualSpecialistPicker = false;
 let specialistQuery = "";
 let lastBlockedReason = "";
 let draftSaveTimer = null;
+let lastFailedAction = null;
+let lastFailedMessage = "";
+let lastFailedInstruction = "";
+let editingConfirmationId = null;
+let confirmingDeleteVisitId = null;
+let deletedVisitNotices = [];
+let followupErrors = {};
 
-let recognition = null;
 let isListening = false;
 let speechLang = "en-US";
+let visitLiveTranscriber = null;
+let visitTranscriber = null;
+let visitTranscribingCount = 0;
+let visitNoticeError = "";
+let visitCapWarning = "";
+let visitMicCapTimer = null;
+let moPromptLiveTranscriber = null;
+let moPromptRecorder = null;
+let moPromptStream = null;
+let moPromptOwnsStream = false;
+let moPromptCapTimer = null;
+let wasListeningBeforeMo = false;
+let isMoPromptTranscribing = false;
 
-let chatRecognition = null;
+let chatLiveTranscriber = null;
+let chatDictateRecorder = null;
+let chatDictateStream = null;
+let chatMicCapTimer = null;
 let isChatDictating = false;
+let isChatTranscribing = false;
 let chatDictateBaseText = "";
 let chatDictateFinalText = "";
+let chatDictateInterimText = "";
 let chatDictateNoticeTimer = null;
+let hiddenTabMicTimer = null;
+
+// ============================================================================
+// Reusable Gemini Transcribe Audio Capture (Live WS PCM + MediaRecorder fallback)
+// ============================================================================
+const AUDIO_MIME_CANDIDATES = [
+  "audio/webm;codecs=opus",
+  "audio/webm",
+  "audio/mp4",
+  "audio/ogg;codecs=opus",
+];
+const SILENCE_RMS_THRESHOLD = 0.008;
+const ROLLING_SEGMENT_MS = 5000;
+const LIVE_PCM_TARGET_RATE = 16000;
+const LIVE_PCM_CHUNK_SAMPLES = 1920; // 120ms @ 16kHz = 3840 bytes (Int16 LE mono)
+const MIC_MAX_CONTINUOUS_SEC = 180;
+const MIC_WARNING_LAST_SEC = 20;
+const MIC_MAX_CHAT_SEC = 60;
+const MIC_MAX_TALK_TO_MO_SEC = 45;
+const MIC_MAX_ASK_MO_SEC = 60;
+const MIC_HIDDEN_TAB_TIMEOUT_MS = 30000;
+
+function createMicCapTimer({ maxSeconds, warnLastSeconds = 0, onWarn, onExpire }) {
+  let limitSec = Math.max(1, Number(maxSeconds) || MIC_MAX_CONTINUOUS_SEC);
+  let elapsed = 0;
+  let timerId = setInterval(() => {
+    elapsed += 1;
+    const remaining = limitSec - elapsed;
+    if (remaining <= 0) {
+      clearInterval(timerId);
+      timerId = null;
+      if (onWarn) onWarn("");
+      if (onExpire) onExpire(limitSec);
+      return;
+    }
+    if (warnLastSeconds > 0 && remaining <= warnLastSeconds && onWarn) {
+      onWarn(`Auto-pausing mic in ${remaining}s…`);
+    }
+  }, 1000);
+  return {
+    setMaxSeconds(sec) {
+      const n = Number(sec);
+      if (Number.isFinite(n) && n > 0) limitSec = Math.round(n);
+    },
+    stop() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      if (onWarn) onWarn("");
+    },
+  };
+}
+
+function formatCapDuration(sec) {
+  if (sec >= 60 && sec % 60 === 0) return `${sec / 60} min`;
+  return `${sec}s`;
+}
+
+function supportsLiveAudioStream() {
+  return Boolean(
+    typeof window.WebSocket === "function" &&
+    navigator.mediaDevices &&
+    typeof navigator.mediaDevices.getUserMedia === "function" &&
+    (window.AudioContext || window.webkitAudioContext)
+  );
+}
+
+function supportsAudioCapture() {
+  return Boolean(
+    supportsLiveAudioStream() ||
+    (navigator.mediaDevices &&
+      typeof navigator.mediaDevices.getUserMedia === "function" &&
+      typeof window.MediaRecorder === "function")
+  );
+}
+
+function isMicHardwareOrPermissionError(err) {
+  const name = (err && err.name) || "";
+  return [
+    "NotAllowedError",
+    "PermissionDeniedError",
+    "NotFoundError",
+    "DevicesNotFoundError",
+    "NotReadableError",
+    "TrackStartError",
+    "OverconstrainedError",
+  ].includes(name);
+}
+
+function pickSupportedAudioMimeType() {
+  if (typeof window.MediaRecorder !== "function" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return "";
+  }
+  for (const mime of AUDIO_MIME_CANDIDATES) {
+    try {
+      if (MediaRecorder.isTypeSupported(mime)) return mime;
+    } catch (_) {}
+  }
+  return "";
+}
+
+function formatMicError(err, fallbackHint = "type a line below") {
+  const name = (err && err.name) || "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+    return `Mic blocked — ${fallbackHint}.`;
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return `No microphone found — ${fallbackHint}.`;
+  }
+  if (name === "NotReadableError" || name === "TrackStartError") {
+    return `Microphone is busy in another app — ${fallbackHint}.`;
+  }
+  return `Mic error: ${(err && err.message) || name || "unavailable"}`;
+}
+
+function stopMediaStream(stream) {
+  if (!stream) return;
+  try {
+    stream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+  } catch (_) {}
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const res = String(reader.result || "");
+      const idx = res.indexOf(",");
+      resolve(idx >= 0 ? res.slice(idx + 1) : res);
+    };
+    reader.onerror = () => reject(reader.error || new Error("Failed to read audio"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function transcribeAudioBlob(blob, lang = "en-US") {
+  if (!blob || blob.size < 256) return "";
+  const audio_base64 = await blobToBase64(blob);
+  if (!audio_base64) return "";
+  const rawMime = blob.type || pickSupportedAudioMimeType() || "audio/webm";
+  const mime_type = rawMime.split(";")[0].trim() || "audio/webm";
+  const res = await fetch("/api/transcribe", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ audio_base64, mime_type, lang: lang || "en-US" }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || `Transcription failed (HTTP ${res.status})`);
+  return String(data.text || "").trim();
+}
+
+function createAudioLevelMonitor(stream) {
+  let ctx = null;
+  let source = null;
+  let analyser = null;
+  let dataArr = null;
+  let timerId = null;
+  let peakRms = 0;
+  let hadSamples = false;
+
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (AudioCtx && stream) {
+    try {
+      ctx = new AudioCtx();
+      source = ctx.createMediaStreamSource(stream);
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      source.connect(analyser);
+      dataArr = new Uint8Array(analyser.fftSize);
+      const sample = () => {
+        if (!analyser || !dataArr) return;
+        analyser.getByteTimeDomainData(dataArr);
+        let sumSq = 0;
+        for (let i = 0; i < dataArr.length; i++) {
+          const v = (dataArr[i] - 128) / 128;
+          sumSq += v * v;
+        }
+        const rms = Math.sqrt(sumSq / dataArr.length);
+        if (rms > peakRms) peakRms = rms;
+        hadSamples = true;
+      };
+      sample();
+      timerId = setInterval(sample, 100);
+    } catch (_) {
+      ctx = null;
+      analyser = null;
+    }
+  }
+
+  return {
+    takePeakAndReset() {
+      // If Web Audio couldn't sample (suspended/unsupported), never silently drop speech
+      if (!analyser || !hadSamples || (ctx && ctx.state === "suspended")) {
+        peakRms = 0;
+        return 1;
+      }
+      const p = peakRms;
+      peakRms = 0;
+      return p;
+    },
+    close() {
+      if (timerId) { clearInterval(timerId); timerId = null; }
+      try { if (source) source.disconnect(); } catch (_) {}
+      try { if (ctx && ctx.state !== "closed") ctx.close(); } catch (_) {}
+      ctx = null; source = null; analyser = null; dataArr = null;
+    },
+  };
+}
+
+function createSegmentRecorder(stream, mimeType, onRecError = null) {
+  const chunks = [];
+  const opts = mimeType ? { mimeType } : undefined;
+  const recorder = opts ? new MediaRecorder(stream, opts) : new MediaRecorder(stream);
+  let stopped = false;
+  let resolveBlob = null;
+  const blobPromise = new Promise((resolve) => { resolveBlob = resolve; });
+
+  recorder.ondataavailable = (ev) => {
+    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+  };
+  recorder.onstop = () => {
+    stopped = true;
+    const type = recorder.mimeType || mimeType || (chunks[0] && chunks[0].type) || "audio/webm";
+    resolveBlob(new Blob(chunks, { type }));
+  };
+  recorder.onerror = (ev) => {
+    if (!stopped) {
+      stopped = true;
+      resolveBlob(new Blob([], { type: mimeType || "audio/webm" }));
+    }
+    if (onRecError) onRecError(ev.error || new Error("Recorder error"));
+  };
+
+  return {
+    recorder,
+    start() {
+      recorder.start();
+    },
+    stopAndGetBlob() {
+      if (stopped) return blobPromise;
+      try {
+        if (recorder.state !== "inactive") recorder.stop();
+        else { stopped = true; resolveBlob(new Blob([], { type: mimeType || "audio/webm" })); }
+      } catch (_) {
+        stopped = true;
+        resolveBlob(new Blob([], { type: mimeType || "audio/webm" }));
+      }
+      return blobPromise;
+    },
+    abort() {
+      recorder.ondataavailable = null;
+      recorder.onstop = null;
+      recorder.onerror = null;
+      stopped = true;
+      try { if (recorder.state !== "inactive") recorder.stop(); } catch (_) {}
+      resolveBlob(new Blob([], { type: mimeType || "audio/webm" }));
+    },
+  };
+}
+
+function createRollingTranscriber(opts) {
+  const {
+    getLang,
+    onText,
+    onTranscribingChange,
+    onError,
+    onInterrupted,
+    segmentMs = ROLLING_SEGMENT_MS,
+    silenceThreshold = SILENCE_RMS_THRESHOLD,
+  } = opts;
+
+  let stream = null;
+  let monitor = null;
+  let mimeType = "";
+  let currentSeg = null;
+  let rotateTimer = null;
+  let active = false;
+  let pausedForHold = false;
+  let discarded = false;
+  let inFlightCount = 0;
+  let uploadQueue = Promise.resolve();
+
+  function setInFlightDelta(delta) {
+    inFlightCount = Math.max(0, inFlightCount + delta);
+    if (onTranscribingChange) onTranscribingChange(inFlightCount > 0, inFlightCount);
+  }
+
+  function startSegment() {
+    if (!active || pausedForHold || !stream) return;
+    try {
+      const seg = createSegmentRecorder(stream, mimeType, (err) => {
+        if (active && !pausedForHold && onInterrupted) {
+          onInterrupted(err);
+        }
+      });
+      currentSeg = seg;
+      seg.start();
+    } catch (err) {
+      if (onError) onError(err);
+    }
+  }
+
+  function enqueueSegmentBlob(blobPromise, lang, peakRms, forceSend) {
+    const task = async () => {
+      const blob = await blobPromise;
+      if (discarded || !blob || blob.size < 256) return;
+      if (!forceSend && peakRms < silenceThreshold) return;
+      setInFlightDelta(1);
+      try {
+        const text = await transcribeAudioBlob(blob, lang);
+        if (!discarded && text && onText) onText(text);
+      } catch (err) {
+        if (!discarded && onError) onError(err);
+      } finally {
+        setInFlightDelta(-1);
+      }
+    };
+    uploadQueue = uploadQueue.then(task, task);
+    return uploadQueue;
+  }
+
+  function rotateSegment(forceSend = false) {
+    if (!active || pausedForHold || !currentSeg) return Promise.resolve();
+    const prev = currentSeg;
+    currentSeg = null;
+    const peak = monitor ? monitor.takePeakAndReset() : 1;
+    const lang = getLang ? getLang() : "en-US";
+    const blobPromise = prev.stopAndGetBlob();
+    startSegment();
+    return enqueueSegmentBlob(blobPromise, lang, peak, forceSend);
+  }
+
+  return {
+    getStream() { return stream; },
+    getMimeType() { return mimeType; },
+    isActive() { return active; },
+    async start() {
+      if (!supportsAudioCapture()) {
+        throw Object.assign(new Error("Audio capture is not supported in this browser."), { name: "NotSupportedError" });
+      }
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mimeType = pickSupportedAudioMimeType();
+      monitor = createAudioLevelMonitor(stream);
+      active = true;
+      pausedForHold = false;
+      discarded = false;
+
+      const tracks = stream.getAudioTracks();
+      if (tracks.length) {
+        tracks[0].onended = () => {
+          if (active && !pausedForHold && onInterrupted) {
+            onInterrupted(new Error("Audio track ended"));
+          }
+        };
+      }
+
+      startSegment();
+      rotateTimer = setInterval(() => { rotateSegment(false); }, segmentMs);
+    },
+    pauseForHold(flush = true) {
+      if (!active || pausedForHold) return Promise.resolve();
+      pausedForHold = true;
+      if (rotateTimer) { clearInterval(rotateTimer); rotateTimer = null; }
+      if (!currentSeg) return Promise.resolve();
+      const prev = currentSeg;
+      currentSeg = null;
+      if (!flush) {
+        prev.abort();
+        return Promise.resolve();
+      }
+      const peak = monitor ? monitor.takePeakAndReset() : 1;
+      const lang = getLang ? getLang() : "en-US";
+      const blobPromise = prev.stopAndGetBlob();
+      return enqueueSegmentBlob(blobPromise, lang, peak, false);
+    },
+    resumeFromHold() {
+      if (!active || !pausedForHold || !stream) return;
+      pausedForHold = false;
+      if (monitor) monitor.takePeakAndReset();
+      startSegment();
+      if (!rotateTimer) rotateTimer = setInterval(() => { rotateSegment(false); }, segmentMs);
+    },
+    flushNow(forceSend = true) {
+      return rotateSegment(forceSend);
+    },
+    async stop({ discard = false, forceSend = true } = {}) {
+      active = false;
+      pausedForHold = false;
+      if (discard) discarded = true;
+      if (rotateTimer) { clearInterval(rotateTimer); rotateTimer = null; }
+
+      let finalPromise = Promise.resolve();
+      if (currentSeg) {
+        const prev = currentSeg;
+        currentSeg = null;
+        if (discard) {
+          prev.abort();
+        } else {
+          const peak = monitor ? monitor.takePeakAndReset() : 1;
+          const lang = getLang ? getLang() : "en-US";
+          const blobPromise = prev.stopAndGetBlob();
+          finalPromise = enqueueSegmentBlob(blobPromise, lang, peak, forceSend);
+        }
+      }
+
+      if (monitor) { monitor.close(); monitor = null; }
+      const s = stream;
+      stream = null;
+      if (s) {
+        try { s.getAudioTracks().forEach(t => { t.onended = null; }); } catch (_) {}
+        stopMediaStream(s);
+      }
+
+      if (!discard) {
+        await finalPromise;
+        await uploadQueue;
+      }
+    },
+  };
+}
+
+// ============================================================================
+// Live 16kHz Int16 LE Mono PCM Streamer over WS /ws/transcribe
+// ============================================================================
+function createPcm16kDownsampler(inputRate, chunkSamples = LIVE_PCM_CHUNK_SAMPLES) {
+  const ratio = Math.max(0.1, (inputRate || LIVE_PCM_TARGET_RATE) / LIVE_PCM_TARGET_RATE);
+  let accSum = 0;
+  let accCount = 0;
+  let outBuf = new Int16Array(chunkSamples);
+  let outLen = 0;
+
+  return {
+    push(float32Samples, emitChunk) {
+      for (let i = 0; i < float32Samples.length; i++) {
+        const s = float32Samples[i];
+        let remain = 1;
+        while (remain > 0) {
+          const need = ratio - accCount;
+          if (remain < need) {
+            accSum += s * remain;
+            accCount += remain;
+            remain = 0;
+          } else {
+            const avg = (accSum + s * need) / ratio;
+            const clamped = avg < -1 ? -1 : (avg > 1 ? 1 : avg);
+            outBuf[outLen++] = clamped < 0 ? Math.round(clamped * 32768) : Math.round(clamped * 32767);
+            if (outLen >= chunkSamples) {
+              emitChunk(outBuf.buffer);
+              outBuf = new Int16Array(chunkSamples);
+              outLen = 0;
+            }
+            accSum = 0;
+            accCount = 0;
+            remain -= need;
+          }
+        }
+      }
+    },
+    flush(emitChunk) {
+      if (outLen > 0) {
+        const tail = outBuf.slice(0, outLen);
+        outBuf = new Int16Array(chunkSamples);
+        outLen = 0;
+        emitChunk(tail.buffer);
+      }
+    },
+  };
+}
+
+const PCM16K_WORKLET_CODE = `
+class Pcm16kProcessor extends AudioWorkletProcessor {
+  constructor(options) {
+    super();
+    const opts = (options && options.processorOptions) || {};
+    this.targetRate = opts.targetRate || 16000;
+    this.chunkSamples = opts.chunkSamples || 1920;
+    this.ratio = Math.max(0.1, sampleRate / this.targetRate);
+    this.accSum = 0;
+    this.accCount = 0;
+    this.outBuf = new Int16Array(this.chunkSamples);
+    this.outLen = 0;
+    this.port.onmessage = (ev) => {
+      if (ev.data && ev.data.type === "flush" && this.outLen > 0) {
+        const tail = this.outBuf.slice(0, this.outLen);
+        this.outBuf = new Int16Array(this.chunkSamples);
+        this.outLen = 0;
+        this.port.postMessage(tail.buffer, [tail.buffer]);
+      }
+    };
+  }
+  process(inputs) {
+    const input = inputs[0];
+    if (!input || !input[0] || !input[0].length) return true;
+    const ch = input[0];
+    for (let i = 0; i < ch.length; i++) {
+      const s = ch[i];
+      let remain = 1;
+      while (remain > 0) {
+        const need = this.ratio - this.accCount;
+        if (remain < need) {
+          this.accSum += s * remain;
+          this.accCount += remain;
+          remain = 0;
+        } else {
+          const avg = (this.accSum + s * need) / this.ratio;
+          const clamped = avg < -1 ? -1 : (avg > 1 ? 1 : avg);
+          this.outBuf[this.outLen++] = clamped < 0 ? Math.round(clamped * 32768) : Math.round(clamped * 32767);
+          if (this.outLen >= this.chunkSamples) {
+            const buf = this.outBuf.buffer;
+            this.outBuf = new Int16Array(this.chunkSamples);
+            this.outLen = 0;
+            this.port.postMessage(buf, [buf]);
+          }
+          this.accSum = 0;
+          this.accCount = 0;
+          remain -= need;
+        }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor("pcm16k-processor", Pcm16kProcessor);
+`;
+
+function createLiveTranscriber(opts = {}) {
+  const {
+    lang = "en-US",
+    onReady,
+    onInterim,
+    onFinal,
+    onTimeout,
+    onError,
+    onClose,
+    connectTimeoutMs = 5000,
+  } = opts;
+
+  let ws = null;
+  let stream = null;
+  let audioCtx = null;
+  let sourceNode = null;
+  let workletNode = null;
+  let scriptNode = null;
+  let silentGain = null;
+  let scriptDownsampler = null;
+  let active = false;
+  let isReady = false;
+  let stopping = false;
+  let discarded = false;
+  const preReadyQueue = [];
+  const finalWaiters = [];
+
+  function resolveFinalWaiters() {
+    while (finalWaiters.length) {
+      const fn = finalWaiters.shift();
+      try { fn(); } catch (_) {}
+    }
+  }
+
+  function sendPcmBuffer(buf) {
+    if (!buf || !buf.byteLength || discarded) return;
+    if (ws && ws.readyState === WebSocket.OPEN && isReady) {
+      try { ws.send(buf); } catch (_) {}
+    } else if (!isReady && !stopping && preReadyQueue.length < 8) {
+      preReadyQueue.push(buf);
+    }
+  }
+
+  function flushLocalAudioBuffer() {
+    if (workletNode) {
+      try { workletNode.port.postMessage({ type: "flush" }); } catch (_) {}
+    } else if (scriptDownsampler) {
+      try { scriptDownsampler.flush(sendPcmBuffer); } catch (_) {}
+    }
+  }
+
+  function teardownAudio() {
+    if (workletNode) {
+      try { workletNode.port.onmessage = null; workletNode.disconnect(); } catch (_) {}
+      workletNode = null;
+    }
+    if (scriptNode) {
+      try { scriptNode.onaudioprocess = null; scriptNode.disconnect(); } catch (_) {}
+      scriptNode = null;
+    }
+    scriptDownsampler = null;
+    if (sourceNode) {
+      try { sourceNode.disconnect(); } catch (_) {}
+      sourceNode = null;
+    }
+    if (silentGain) {
+      try { silentGain.disconnect(); } catch (_) {}
+      silentGain = null;
+    }
+    if (audioCtx) {
+      const ctx = audioCtx;
+      audioCtx = null;
+      try { if (ctx.state !== "closed") ctx.close(); } catch (_) {}
+    }
+    if (stream) {
+      const s = stream;
+      stream = null;
+      try { s.getAudioTracks().forEach(t => { t.onended = null; }); } catch (_) {}
+      stopMediaStream(s);
+    }
+  }
+
+  async function setupAudioPipeline(mediaStream) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) {
+      throw Object.assign(new Error("AudioContext unavailable"), { isWsFallback: true });
+    }
+    audioCtx = new AudioCtx();
+    if (audioCtx.state === "suspended") {
+      try { await audioCtx.resume(); } catch (_) {}
+    }
+    sourceNode = audioCtx.createMediaStreamSource(mediaStream);
+    silentGain = audioCtx.createGain();
+    silentGain.gain.value = 0;
+    silentGain.connect(audioCtx.destination);
+
+    let usedWorklet = false;
+    if (audioCtx.audioWorklet && typeof window.AudioWorkletNode === "function" && typeof URL.createObjectURL === "function") {
+      let blobUrl = "";
+      try {
+        blobUrl = URL.createObjectURL(new Blob([PCM16K_WORKLET_CODE], { type: "application/javascript" }));
+        await audioCtx.audioWorklet.addModule(blobUrl);
+        URL.revokeObjectURL(blobUrl);
+        blobUrl = "";
+        if (!audioCtx || audioCtx.state === "closed" || stopping || discarded) return;
+        workletNode = new AudioWorkletNode(audioCtx, "pcm16k-processor", {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          channelCount: 1,
+          processorOptions: {
+            targetRate: LIVE_PCM_TARGET_RATE,
+            chunkSamples: LIVE_PCM_CHUNK_SAMPLES,
+          },
+        });
+        workletNode.port.onmessage = (ev) => {
+          if (ev.data instanceof ArrayBuffer) sendPcmBuffer(ev.data);
+        };
+        sourceNode.connect(workletNode);
+        workletNode.connect(silentGain);
+        usedWorklet = true;
+      } catch (_) {
+        if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (__) {} }
+      }
+    }
+
+    if (!usedWorklet && audioCtx && audioCtx.state !== "closed" && !stopping && !discarded) {
+      if (typeof audioCtx.createScriptProcessor !== "function") {
+        throw Object.assign(new Error("Audio processor unavailable"), { isWsFallback: true });
+      }
+      scriptDownsampler = createPcm16kDownsampler(audioCtx.sampleRate, LIVE_PCM_CHUNK_SAMPLES);
+      scriptNode = audioCtx.createScriptProcessor(4096, 1, 1);
+      scriptNode.onaudioprocess = (ev) => {
+        if (stopping || discarded || !scriptDownsampler) return;
+        const ch = ev.inputBuffer.getChannelData(0);
+        scriptDownsampler.push(ch, sendPcmBuffer);
+      };
+      sourceNode.connect(scriptNode);
+      scriptNode.connect(silentGain);
+    }
+  }
+
+  return {
+    isActive() { return active; },
+    isLive() { return true; },
+    async start() {
+      if (!supportsLiveAudioStream()) {
+        throw Object.assign(new Error("Live audio streaming unavailable"), { isWsFallback: true });
+      }
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          channelCount: 1,
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      });
+      if (stopping || discarded) {
+        teardownAudio();
+        return;
+      }
+
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const wsUrl = `${proto}//${location.host}/ws/transcribe?lang=${encodeURIComponent(lang || "en-US")}`;
+
+      try {
+        await setupAudioPipeline(stream);
+      } catch (err) {
+        teardownAudio();
+        throw err;
+      }
+
+      if (stopping || discarded) {
+        teardownAudio();
+        return;
+      }
+
+      const tracks = stream ? stream.getAudioTracks() : [];
+      if (tracks.length) {
+        tracks[0].onended = () => {
+          if (active && !stopping) {
+            active = false;
+            teardownAudio();
+            if (ws) { try { ws.close(); } catch (_) {} ws = null; }
+            if (onClose) onClose({ unexpected: true, reason: "track_ended" });
+          }
+        };
+      }
+
+      await new Promise((resolve, reject) => {
+        let settled = false;
+        const finishErr = (message) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          active = false;
+          isReady = false;
+          preReadyQueue.length = 0;
+          teardownAudio();
+          if (ws) {
+            try { ws.onopen = null; ws.onmessage = null; ws.onerror = null; ws.onclose = null; ws.close(); } catch (_) {}
+            ws = null;
+          }
+          reject(Object.assign(new Error(message || "Live WebSocket unavailable"), { isWsFallback: true }));
+        };
+
+        const timer = setTimeout(() => finishErr("Live transcription handshake timed out"), connectTimeoutMs);
+
+        try {
+          ws = new WebSocket(wsUrl);
+          ws.binaryType = "arraybuffer";
+        } catch (err) {
+          finishErr(err.message || "Could not open WebSocket");
+          return;
+        }
+
+        ws.onmessage = (ev) => {
+          if (discarded || typeof ev.data !== "string") return;
+          let msg = null;
+          try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (!msg || !msg.type) return;
+
+          if (msg.type === "ready") {
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              isReady = true;
+              active = true;
+              while (preReadyQueue.length) {
+                const buf = preReadyQueue.shift();
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                  try { ws.send(buf); } catch (_) {}
+                }
+              }
+              if (onReady) onReady(msg);
+              resolve(msg);
+            }
+            return;
+          }
+
+          if (msg.type === "interim") {
+            const text = String(msg.text || "").trim();
+            if (onInterim) onInterim(text);
+            return;
+          }
+
+          if (msg.type === "final") {
+            const text = String(msg.text || "").trim();
+            if (text && onFinal) onFinal(text);
+            resolveFinalWaiters();
+            return;
+          }
+
+          if (msg.type === "timeout") {
+            stopping = true;
+            active = false;
+            isReady = false;
+            teardownAudio();
+            const sock = ws;
+            ws = null;
+            if (sock) {
+              try { sock.onopen = null; sock.onmessage = null; sock.onerror = null; sock.onclose = null; sock.close(); } catch (_) {}
+            }
+            resolveFinalWaiters();
+            const reason = msg.reason || "timeout";
+            const message = msg.message || "Mic auto-paused to save usage. Tap Resume to continue.";
+            if (!settled) {
+              settled = true;
+              clearTimeout(timer);
+              resolve(msg);
+            }
+            if (onTimeout && !discarded) onTimeout(message, reason);
+            return;
+          }
+
+          if (msg.type === "error") {
+            const errMsg = msg.message || "Live transcription error";
+            if (!settled) {
+              finishErr(errMsg);
+            } else if (onError) {
+              onError(new Error(errMsg));
+            }
+          }
+        };
+
+        ws.onerror = () => {
+          if (!settled) {
+            finishErr("Live transcription WebSocket error");
+          }
+        };
+
+        ws.onclose = (ev) => {
+          resolveFinalWaiters();
+          if (!settled) {
+            finishErr(ev.reason || `Live transcription closed (${ev.code})`);
+            return;
+          }
+          const wasActive = active && !stopping;
+          active = false;
+          isReady = false;
+          ws = null;
+          teardownAudio();
+          if (onClose && !discarded) {
+            onClose({ unexpected: wasActive, code: ev.code, reason: ev.reason });
+          }
+        };
+      });
+    },
+    async flush(timeoutMs = 450) {
+      if (!active || !ws || ws.readyState !== WebSocket.OPEN) return;
+      flushLocalAudioBuffer();
+      if (workletNode) await new Promise(r => setTimeout(r, 25));
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(t);
+          resolve();
+        };
+        const t = setTimeout(finish, timeoutMs);
+        finalWaiters.push(finish);
+        try {
+          ws.send(JSON.stringify({ type: "flush" }));
+        } catch (_) {
+          finish();
+        }
+      });
+    },
+    async stop({ discard = false, waitMs = 1000 } = {}) {
+      stopping = true;
+      active = false;
+      if (discard) discarded = true;
+      if (!discard) {
+        flushLocalAudioBuffer();
+        if (workletNode) await new Promise(r => setTimeout(r, 25));
+      }
+      teardownAudio();
+
+      const sock = ws;
+      if (!sock) return;
+
+      if (discard || sock.readyState !== WebSocket.OPEN) {
+        ws = null;
+        try { sock.onopen = null; sock.onmessage = null; sock.onerror = null; sock.onclose = null; sock.close(); } catch (_) {}
+        resolveFinalWaiters();
+        return;
+      }
+
+      await new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(t);
+          resolve();
+        };
+        const t = setTimeout(finish, waitMs);
+        finalWaiters.push(finish);
+        try {
+          sock.send(JSON.stringify({ type: "stop" }));
+        } catch (_) {
+          finish();
+        }
+      });
+
+      ws = null;
+      try { sock.onopen = null; sock.onmessage = null; sock.onerror = null; sock.onclose = null; sock.close(); } catch (_) {}
+      resolveFinalWaiters();
+    },
+  };
+}
 
 function esc(s) {
   return String(s ?? "")
@@ -1102,11 +2055,6 @@ function getBefore() {
     last_error: null,
     appointment_demo_mode: "one",
   };
-}
-
-function toggleModel() {
-  currentModel = currentModel === "claude-sonnet" ? "claude-haiku" : "claude-sonnet";
-  document.getElementById("model-toggle").textContent = currentModel;
 }
 
 function toggleTraceModal(force) {
@@ -1199,6 +2147,10 @@ function updateDynamicIslandAndOrb() {
     stateClass = "state-listening";
     islandText = "Listening…";
     dotCls = "w-2 h-2 rounded-full bg-[#ED4E4E] rec-dot";
+  } else if (isChatTranscribing) {
+    stateClass = "state-thinking";
+    islandText = "Transcribing…";
+    dotCls = "w-2 h-2 rounded-full bg-[#7D84F7] rec-dot";
   } else if (isBusy) {
     stateClass = "state-thinking";
     islandText = "Mo is thinking…";
@@ -1211,7 +2163,7 @@ function updateDynamicIslandAndOrb() {
 
   for (const orb of [headerOrb, heroOrb]) {
     if (!orb) continue;
-    orb.classList.remove("state-thinking", "state-listening", "state-alert", "state-remembered");
+    orb.classList.remove("state-thinking", "state-listening", "state-speaking", "state-alert", "state-remembered");
     if (stateClass) orb.classList.add(stateClass);
   }
 
@@ -1315,11 +2267,15 @@ async function generateBeforeBrief(instruction = "") {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Could not prepare brief");
     appState = data.state;
+    lastFailedAction = null;
+    lastFailedInstruction = "";
     isReviewEditing = false;
     isReviewRefusing = false;
     renderAll();
     openReviewSheet();
   } catch (err) {
+    lastFailedAction = "brief";
+    lastFailedInstruction = instruction || "";
     await fetchState();
     const b = getBefore();
     if (!b.last_error) b.last_error = err.message;
@@ -1329,9 +2285,23 @@ async function generateBeforeBrief(instruction = "") {
   }
 }
 
+async function retryLastFailedAction() {
+  const b = getBefore();
+  if (b) b.last_error = null;
+  if (lastFailedAction === "chat" && lastFailedMessage) {
+    const msg = lastFailedMessage;
+    const input = document.getElementById("chat-input");
+    if (input && input.value.trim() === msg) input.value = "";
+    await sendChatMessage(msg);
+    return;
+  }
+  await generateBeforeBrief(lastFailedInstruction || "");
+}
+
 function openReviewSheet() {
   isReviewEditing = false;
   isReviewRefusing = false;
+  reviewErrorMsg = "";
   renderReviewSheet();
   const sheet = document.getElementById("review-sheet");
   sheet.classList.remove("hidden");
@@ -1396,7 +2366,11 @@ function renderReviewSheet() {
       </div>
     </div>` : "";
 
+  const reviewErrHTML = reviewErrorMsg ? `
+    <div class="alan-card-alert p-3 text-[12px] text-[#9A421E] font-medium">${esc(reviewErrorMsg)}</div>` : "";
+
   body.innerHTML = `
+    ${reviewErrHTML}
     ${removedCard}
     <div class="alan-card p-4 space-y-2">
       <div class="text-[14.5px] font-semibold text-[#1F2340] leading-snug">${esc(brief.main_complaint)}</div>
@@ -1428,6 +2402,7 @@ async function submitBriefReview(action, withInstruction = false) {
   } else if (action === "refuse" && withInstruction) {
     payload.instruction = (document.getElementById("refuse-instruction")?.value || "").trim();
   }
+  reviewErrorMsg = "";
   setBusy(true);
   try {
     const res = await fetch(`/api/before/brief/${brief.brief_id}/review`, {
@@ -1452,7 +2427,8 @@ async function submitBriefReview(action, withInstruction = false) {
       closeReviewSheet();
     }
   } catch (err) {
-    alert("Error: " + err.message);
+    reviewErrorMsg = "Could not update brief: " + err.message;
+    renderReviewSheet();
   } finally {
     setBusy(false);
   }
@@ -1654,6 +2630,11 @@ function closeSessionPicker() {
 }
 function renderSessionSheet() {
   if (!appState) return;
+  const input = document.getElementById("new-session-date-input");
+  if (input) {
+    const nextIdx = appState.sessions.length;
+    input.value = SUGGESTED_DATES[nextIdx] || `Month ${nextIdx + 1}`;
+  }
   document.getElementById("session-sheet-list").innerHTML = appState.sessions.map(s => {
     const active = s.id === appState.active_session_id;
     return `
@@ -1682,6 +2663,13 @@ function formatVisitDateShort(isoDate) {
   return `${months[m - 1] || ""} ${d}, ${y}`;
 }
 
+function formatShortMonthDay(isoDate) {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || "Jan 13";
+  const [, m, d] = isoDate.split("-").map(Number);
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  return `${months[m - 1] || ""} ${d}`;
+}
+
 function formatRecTimer(secs) {
   const mm = String(Math.floor(secs / 60)).padStart(2, "0");
   const ss = String(secs % 60).padStart(2, "0");
@@ -1691,9 +2679,18 @@ function formatRecTimer(secs) {
 function startVisitTimer() {
   if (visitTimerId) return;
   visitTimerId = setInterval(() => {
-    visitRecordingSeconds += 1;
-    const tEl = document.getElementById("visit-rec-timer");
-    if (tEl) tEl.textContent = formatRecTimer(visitRecordingSeconds);
+    const duringActive = activeDuringVisit && ["LISTEN", "END_CHECK", "PAUSED"].includes(activeDuringVisit.state);
+    if (isListening || duringActive) {
+      visitRecordingSeconds += 1;
+      const tEl = document.getElementById("visit-rec-timer");
+      if (tEl) {
+        tEl.textContent = formatRecTimer(visitRecordingSeconds);
+        if (duringActive) tEl.classList.remove("hidden");
+      }
+    }
+    if (duringActive && visitRecordingSeconds % 2 === 0 && !visitTickInFlight) {
+      visitTickDuring();
+    }
   }, 1000);
 }
 
@@ -1701,6 +2698,106 @@ function stopVisitTimer() {
   if (visitTimerId) {
     clearInterval(visitTimerId);
     visitTimerId = null;
+  }
+  visitTickInFlight = false;
+}
+
+function pauseMicForDuringPause() {
+  stopVisitDemoPlayback();
+  isListening = false;
+  if (visitMicCapTimer) { visitMicCapTimer.stop(); visitMicCapTimer = null; }
+  if (moPromptLiveTranscriber || moPromptRecorder || moPromptStream) {
+    cleanupMoPromptCapture({ resumeVisit: false });
+  }
+  const live = visitLiveTranscriber;
+  visitLiveTranscriber = null;
+  if (live) {
+    live.stop({ discard: false, waitMs: 600 }).catch(() => {});
+  }
+  const trans = visitTranscriber;
+  visitTranscriber = null;
+  if (trans) {
+    trans.stop({ discard: false, forceSend: true }).catch(() => {});
+  }
+  if (visitInterimText) {
+    const pending = visitInterimText;
+    visitInterimText = "";
+    addVisitEntry(pending);
+  }
+}
+
+async function visitTickDuring() {
+  if (!activeDuringVisit || !["LISTEN", "END_CHECK", "PAUSED"].includes(activeDuringVisit.state)) return;
+  visitTickInFlight = true;
+  try {
+    const r = await dzApi("/tick", { t: visitRecordingSeconds, pressed_terminer: false });
+    if (!activeDuringVisit || !r || !r.visit) return;
+    const prevState = activeDuringVisit.state;
+    activeDuringVisit = r.visit;
+    if (r.visit.state !== prevState) {
+      if (r.visit.state === "PAUSED") {
+        pauseMicForDuringPause();
+      }
+      syncVisitChecklistUI();
+      updateVisitSheetUI();
+      updateDynamicIslandAndOrb();
+    }
+  } catch (_) {
+  } finally {
+    visitTickInFlight = false;
+  }
+}
+
+async function visitEndAnswer(answer) {
+  if (!activeDuringVisit) return;
+  try {
+    if (answer === "finished" && visitInterimText) {
+      const pending = visitInterimText;
+      visitInterimText = "";
+      addVisitEntry(pending);
+    }
+    const r = await dzApi("/end-answer", { answer, t: visitRecordingSeconds });
+    activeDuringVisit = r.visit;
+    if (answer === "finished") {
+      stopVisitDemoPlayback();
+      await stopMic({ discard: false });
+      stopVisitTimer();
+      syncVisitChecklistUI();
+      const sheet = document.getElementById("visit-sheet");
+      if (sheet) { sheet.classList.add("hidden"); sheet.classList.remove("flex"); }
+      const v = activeDuringVisit;
+      dzInit();
+      dz.visit = v;
+      dz.appt = v.appointment || getDuringAppointments()[0];
+      if (v.lang) dz.lang = v.lang;
+      dz.screen = "recap";
+      dzRender();
+      return;
+    }
+    syncVisitChecklistUI();
+    updateVisitSheetUI();
+    updateDynamicIslandAndOrb();
+  } catch (err) {
+    setVisitNotice("Could not update visit state: " + err.message);
+  }
+}
+
+async function visitResumeDuring() {
+  if (!activeDuringVisit) return;
+  try {
+    const r = await dzApi("/resume", { t: visitRecordingSeconds });
+    activeDuringVisit = r.visit;
+    if (visitIsDemoMode) {
+      startVisitDemoPlayback(false);
+    } else {
+      startMic();
+    }
+    startVisitTimer();
+    syncVisitChecklistUI();
+    updateVisitSheetUI();
+    updateDynamicIslandAndOrb();
+  } catch (err) {
+    setVisitNotice("Could not resume listening: " + err.message);
   }
 }
 
@@ -1754,27 +2851,266 @@ function updateTalkToMoUI() {
   const dot = document.getElementById("talk-to-mo-dot");
   const avatar = document.getElementById("talk-to-mo-avatar");
   const cancelBtn = document.getElementById("talk-to-mo-cancel");
+  const manualInput = document.getElementById("visit-manual-input");
+  const manualAddBtn = document.getElementById("visit-manual-add-btn");
+  const manualMoBtn = document.getElementById("visit-manual-mo-btn");
   if (!btn || !label) return;
   const isFr = speechLang === "fr-FR";
 
   if (isTalkingToMo) {
-    btn.className = "flex-1 h-11 px-4 rounded-full bg-[#5B5BE6] text-white text-[13px] font-semibold flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(91,91,230,0.32)] active:scale-[0.99] transition";
-    label.textContent = isFr ? "Envoyer à Mo" : "Done · Send to Mo";
+    btn.disabled = isMoPromptTranscribing;
+    btn.className = "flex-1 h-11 px-4 rounded-full bg-[#5B5BE6] text-white text-[13px] font-semibold flex items-center justify-center gap-2 shadow-[0_4px_16px_rgba(91,91,230,0.32)] active:scale-[0.99] transition disabled:opacity-60";
+    label.textContent = isMoPromptTranscribing
+      ? (isFr ? "Transcription…" : "Transcribing…")
+      : (isFr ? "Envoyer à Mo" : "Done · Send to Mo");
     if (dot) dot.classList.remove("hidden");
     if (avatar) avatar.classList.add("hidden");
-    if (cancelBtn) cancelBtn.classList.remove("hidden");
+    if (cancelBtn) cancelBtn.classList.toggle("hidden", isMoPromptTranscribing);
+    if (manualInput) manualInput.placeholder = isFr ? "Écrivez votre demande à Mo…" : "Type your prompt for Mo…";
+    if (manualAddBtn) {
+      manualAddBtn.textContent = isFr ? "Envoyer" : "Send";
+      manualAddBtn.className = "h-9 px-3 rounded-full bg-[#5B5BE6] text-white text-[12px] font-semibold hover:brightness-105 transition shrink-0";
+    }
+    if (manualMoBtn) manualMoBtn.classList.add("hidden");
   } else {
+    btn.disabled = false;
     btn.className = "flex-1 h-11 px-4 rounded-full bg-[#EEF1FE] border border-[#C7D2FE] text-[#5B5BE6] text-[13px] font-semibold flex items-center justify-center gap-2 hover:bg-[#E4E9FD] active:scale-[0.99] transition";
     label.textContent = isFr ? "Parler à Mo" : "Talk to Mo";
     if (dot) dot.classList.add("hidden");
     if (avatar) avatar.classList.remove("hidden");
     if (cancelBtn) cancelBtn.classList.add("hidden");
+    if (manualInput) manualInput.placeholder = isFr ? "Saisir une ligne de consultation…" : "Type a visit line…";
+    if (manualAddBtn) {
+      manualAddBtn.textContent = isFr ? "Ajouter" : "Add";
+      manualAddBtn.className = "h-9 px-3 rounded-full bg-white border border-[#DCE3F5] text-[12px] font-semibold text-[#1F2340] hover:border-[#5B5BE6] hover:text-[#5B5BE6] transition shrink-0";
+    }
+    if (manualMoBtn) manualMoBtn.classList.remove("hidden");
   }
 }
 
-function toggleTalkToMo() {
+function cleanupMoPromptCapture({ resumeVisit = false } = {}) {
+  if (moPromptCapTimer) { moPromptCapTimer.stop(); moPromptCapTimer = null; }
+  if (moPromptLiveTranscriber) {
+    const live = moPromptLiveTranscriber;
+    moPromptLiveTranscriber = null;
+    live.stop({ discard: true }).catch(() => {});
+  }
+  if (moPromptRecorder) {
+    try { moPromptRecorder.abort(); } catch (_) {}
+    moPromptRecorder = null;
+  }
+  if (moPromptOwnsStream && moPromptStream) {
+    stopMediaStream(moPromptStream);
+  }
+  moPromptStream = null;
+  moPromptOwnsStream = false;
+  const shouldResume = resumeVisit && wasListeningBeforeMo;
+  wasListeningBeforeMo = false;
+  if (shouldResume && visitTranscriber && visitTranscriber.isActive()) {
+    visitTranscriber.resumeFromHold();
+  }
+}
+
+function armMoPromptCapTimer() {
+  if (moPromptCapTimer) { moPromptCapTimer.stop(); moPromptCapTimer = null; }
+  moPromptCapTimer = createMicCapTimer({
+    maxSeconds: MIC_MAX_TALK_TO_MO_SEC,
+    onExpire: () => {
+      moPromptCapTimer = null;
+      if (isTalkingToMo && !isMoPromptTranscribing) {
+        toggleTalkToMo();
+      }
+    },
+  });
+}
+
+async function startMoPromptCapture() {
+  // 1. Reuse active live WS visit stream directly (interim & final route to Mo prompt box)
+  if (visitLiveTranscriber && visitLiveTranscriber.isActive()) {
+    wasListeningBeforeMo = true;
+    armMoPromptCapTimer();
+    return true;
+  }
+
+  // 2. Reuse active fallback MediaRecorder visit stream
+  if (visitTranscriber && visitTranscriber.isActive() && visitTranscriber.getStream()) {
+    wasListeningBeforeMo = true;
+    visitTranscriber.pauseForHold(true);
+    try {
+      moPromptStream = visitTranscriber.getStream();
+      moPromptOwnsStream = false;
+      moPromptRecorder = createSegmentRecorder(moPromptStream, visitTranscriber.getMimeType());
+      moPromptRecorder.start();
+      armMoPromptCapTimer();
+      return true;
+    } catch (err) {
+      moPromptRecorder = null;
+      setVisitNotice(formatMicError(err, "type your prompt below"));
+      return false;
+    }
+  }
+
+  // 3. Mic was paused: try live WS stream first, fall back to MediaRecorder -> POST /api/transcribe
+  wasListeningBeforeMo = false;
+  if (!supportsAudioCapture()) {
+    setVisitNotice("Mic unavailable — type your prompt below.");
+    return false;
+  }
+
+  if (supportsLiveAudioStream()) {
+    const live = createLiveTranscriber({
+      lang: speechLang,
+      onInterim: (text) => {
+        if (!isTalkingToMo) return;
+        visitInterimText = text;
+        renderVisitTranscript();
+      },
+      onFinal: (text) => {
+        visitInterimText = "";
+        if (isTalkingToMo) {
+          moPromptBuffer = moPromptBuffer ? `${moPromptBuffer} ${text}` : text;
+          renderVisitTranscript();
+        }
+      },
+      onTimeout: (msg) => {
+        if (moPromptLiveTranscriber === live) moPromptLiveTranscriber = null;
+        if (moPromptCapTimer) { moPromptCapTimer.stop(); moPromptCapTimer = null; }
+        const captured = [moPromptBuffer, visitInterimText].filter(Boolean).join(" ").trim();
+        isTalkingToMo = false;
+        isMoPromptTranscribing = false;
+        moPromptBuffer = "";
+        visitInterimText = "";
+        updateTalkToMoUI();
+        updateVisitSheetUI();
+        updateDynamicIslandAndOrb();
+        setVisitNotice(msg);
+        if (captured) {
+          visitEntries.push({ id: `ve_${visitEntrySeq++}`, kind: "prompt", text: captured });
+          renderVisitTranscript();
+          invokeMoChimeIn(captured);
+        } else {
+          renderVisitTranscript();
+        }
+      },
+      onError: (err) => {
+        if (isTalkingToMo) setVisitNotice("Live transcription: " + err.message);
+      },
+      onClose: () => {
+        if (moPromptLiveTranscriber === live) moPromptLiveTranscriber = null;
+      },
+    });
+    moPromptLiveTranscriber = live;
+    try {
+      await live.start();
+      if (!isTalkingToMo || moPromptLiveTranscriber !== live) {
+        live.stop({ discard: true }).catch(() => {});
+        return false;
+      }
+      armMoPromptCapTimer();
+      return true;
+    } catch (err) {
+      if (moPromptLiveTranscriber === live) moPromptLiveTranscriber = null;
+      if (isMicHardwareOrPermissionError(err)) {
+        setVisitNotice(formatMicError(err, "type your prompt below"));
+        return false;
+      }
+      // WS failed before ready -> fall back cleanly to MediaRecorder below
+    }
+  }
+
+  if (typeof window.MediaRecorder !== "function") {
+    setVisitNotice("Mic unavailable — type your prompt below.");
+    return false;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!isTalkingToMo) {
+      stopMediaStream(stream);
+      return false;
+    }
+    moPromptStream = stream;
+    moPromptOwnsStream = true;
+    moPromptRecorder = createSegmentRecorder(stream, pickSupportedAudioMimeType());
+    moPromptRecorder.start();
+    armMoPromptCapTimer();
+    return true;
+  } catch (err) {
+    setVisitNotice(formatMicError(err, "type your prompt below"));
+    return false;
+  }
+}
+
+function submitVisitManualLine(ev) {
+  ev.preventDefault();
+  const input = document.getElementById("visit-manual-input");
+  const text = (input ? input.value : "").trim();
+  if (isTalkingToMo) {
+    if (!text) {
+      toggleTalkToMo();
+      return;
+    }
+    if (input) input.value = "";
+    cleanupMoPromptCapture({ resumeVisit: true });
+    const combined = [moPromptBuffer, visitInterimText, text].filter(Boolean).join(" ").trim();
+    isTalkingToMo = false;
+    isMoPromptTranscribing = false;
+    moPromptBuffer = "";
+    visitInterimText = "";
+    updateTalkToMoUI();
+    updateVisitSheetUI();
+    updateDynamicIslandAndOrb();
+    const isFr = speechLang === "fr-FR";
+    const promptText = combined || (isFr ? "Partage ce qui est pertinent dans ma mémoire." : "Share what's relevant from my saved memory.");
+    visitEntries.push({
+      id: `ve_${visitEntrySeq++}`,
+      kind: "prompt",
+      text: promptText,
+    });
+    renderVisitTranscript();
+    invokeMoChimeIn(promptText);
+    return;
+  }
+  if (!text) return;
+  if (input) input.value = "";
+  setVisitNotice("");
+  addVisitEntry(text);
+}
+
+function sendTypedPromptToMo() {
+  const input = document.getElementById("visit-manual-input");
+  const typed = (input ? input.value : "").trim();
+  if (input) input.value = "";
+  if (isTalkingToMo || moPromptLiveTranscriber || moPromptRecorder || moPromptStream) {
+    cleanupMoPromptCapture({ resumeVisit: true });
+  }
+  const combined = [moPromptBuffer, visitInterimText, typed].filter(Boolean).join(" ").trim();
+  isTalkingToMo = false;
+  isMoPromptTranscribing = false;
+  moPromptBuffer = "";
+  visitInterimText = "";
+  setVisitNotice("");
+  updateTalkToMoUI();
+  updateVisitSheetUI();
+  updateDynamicIslandAndOrb();
+
+  const isFr = speechLang === "fr-FR";
+  const promptText = combined || (isFr ? "Partage ce qui est pertinent dans ma mémoire." : "Share what's relevant from my saved memory.");
+  visitEntries.push({
+    id: `ve_${visitEntrySeq++}`,
+    kind: "prompt",
+    text: promptText,
+  });
+  renderVisitTranscript();
+  invokeMoChimeIn(promptText);
+}
+
+async function toggleTalkToMo() {
+  if (isMoPromptTranscribing) return;
   if (!isTalkingToMo) {
-    // Enter direct "Talking to Mo" mode
+    // Flush any ongoing live visit speech into the visit transcript BEFORE switching to Talk to Mo
+    if (visitLiveTranscriber && visitLiveTranscriber.isActive()) {
+      await visitLiveTranscriber.flush(350);
+    }
     if (visitInterimText) {
       const pending = visitInterimText;
       visitInterimText = "";
@@ -1782,16 +3118,81 @@ function toggleTalkToMo() {
     }
     isTalkingToMo = true;
     moPromptBuffer = "";
-    if (!isListening) startMic();
+    setVisitNotice("");
     updateTalkToMoUI();
     updateVisitSheetUI();
     updateDynamicIslandAndOrb();
     renderVisitTranscript();
+    const started = await startMoPromptCapture();
+    if (!started && isTalkingToMo) {
+      const manualInput = document.getElementById("visit-manual-input");
+      if (manualInput) manualInput.focus();
+    }
     return;
   }
 
-  // Finish talking to Mo and send spoken prompt
-  const combined = [moPromptBuffer, visitInterimText].filter(Boolean).join(" ").trim();
+  // Finish talking to Mo: flush live stream (or stop fallback recorder) so trailing words are captured
+  if (moPromptCapTimer) { moPromptCapTimer.stop(); moPromptCapTimer = null; }
+  const manualInput = document.getElementById("visit-manual-input");
+  const typed = (manualInput ? manualInput.value : "").trim();
+  if (manualInput) manualInput.value = "";
+
+  let spokenText = "";
+  if (visitLiveTranscriber && visitLiveTranscriber.isActive()) {
+    isMoPromptTranscribing = true;
+    updateTalkToMoUI();
+    try {
+      await visitLiveTranscriber.flush(450);
+    } finally {
+      isMoPromptTranscribing = false;
+    }
+    wasListeningBeforeMo = false;
+  } else if (moPromptLiveTranscriber) {
+    const live = moPromptLiveTranscriber;
+    moPromptLiveTranscriber = null;
+    isMoPromptTranscribing = true;
+    updateTalkToMoUI();
+    try {
+      await live.stop({ discard: false, waitMs: 800 });
+    } finally {
+      isMoPromptTranscribing = false;
+    }
+    wasListeningBeforeMo = false;
+  } else {
+    const rec = moPromptRecorder;
+    moPromptRecorder = null;
+    const owns = moPromptOwnsStream;
+    const pStream = moPromptStream;
+    moPromptStream = null;
+    moPromptOwnsStream = false;
+    const resumeVisit = wasListeningBeforeMo;
+    wasListeningBeforeMo = false;
+
+    if (rec) {
+      isMoPromptTranscribing = true;
+      visitTranscribingCount += 1;
+      updateTalkToMoUI();
+      refreshVisitNotice();
+      try {
+        const blob = await rec.stopAndGetBlob();
+        if (owns && pStream) stopMediaStream(pStream);
+        spokenText = await transcribeAudioBlob(blob, speechLang);
+      } catch (err) {
+        setVisitNotice("Transcription error: " + err.message);
+      } finally {
+        isMoPromptTranscribing = false;
+        visitTranscribingCount = Math.max(0, visitTranscribingCount - 1);
+        refreshVisitNotice();
+      }
+    } else if (owns && pStream) {
+      stopMediaStream(pStream);
+    }
+    if (resumeVisit && visitTranscriber && visitTranscriber.isActive()) {
+      visitTranscriber.resumeFromHold();
+    }
+  }
+
+  const combined = [moPromptBuffer, visitInterimText, spokenText, typed].filter(Boolean).join(" ").trim();
   isTalkingToMo = false;
   moPromptBuffer = "";
   visitInterimText = "";
@@ -1811,7 +3212,9 @@ function toggleTalkToMo() {
 }
 
 function cancelTalkToMo() {
+  cleanupMoPromptCapture({ resumeVisit: true });
   isTalkingToMo = false;
+  isMoPromptTranscribing = false;
   moPromptBuffer = "";
   visitInterimText = "";
   updateTalkToMoUI();
@@ -1820,26 +3223,75 @@ function cancelTalkToMo() {
   renderVisitTranscript();
 }
 
+function startEditVisitEntry(entryId) {
+  editingVisitEntryId = entryId;
+  renderVisitTranscript();
+  const ta = document.getElementById(`edit-visit-entry-${entryId}`);
+  if (ta) {
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+}
+
+function cancelVisitEntryEdit() {
+  editingVisitEntryId = null;
+  renderVisitTranscript();
+}
+
+function saveVisitEntryEdit(entryId) {
+  const ta = document.getElementById(`edit-visit-entry-${entryId}`);
+  const entry = visitEntries.find(e => e.id === entryId);
+  if (!entry) { editingVisitEntryId = null; renderVisitTranscript(); return; }
+  const nextText = (ta ? ta.value : "").trim();
+  editingVisitEntryId = null;
+  if (!nextText) {
+    visitEntries = visitEntries.filter(e => e.id !== entryId);
+    renderVisitTranscript();
+    return;
+  }
+  const changed = nextText !== entry.text;
+  entry.text = nextText;
+  entry.triggerMatch = detectMoTrigger(nextText);
+  renderVisitTranscript();
+  if (changed) feedDuringSpan(nextText, 0.9);
+}
+
+function deleteVisitEntry(entryId) {
+  if (editingVisitEntryId === entryId) editingVisitEntryId = null;
+  visitEntries = visitEntries.filter(e => e.id !== entryId);
+  renderVisitTranscript();
+}
+
+function onEditVisitEntryKey(ev, entryId) {
+  if (ev.key === "Enter" && !ev.shiftKey) {
+    ev.preventDefault();
+    saveVisitEntryEdit(entryId);
+  } else if (ev.key === "Escape") {
+    ev.preventDefault();
+    cancelVisitEntryEdit();
+  }
+}
+
 function renderVisitTranscript() {
   const list = document.getElementById("visit-transcript-list");
   if (!list) return;
+  const isFr = speechLang === "fr-FR";
 
   if (!visitEntries.length && !visitInterimText && !isTalkingToMo) {
-    const isFr = speechLang === "fr-FR";
     list.innerHTML = `
-      <div class="h-full min-h-[210px] flex flex-col items-center justify-center text-center px-4 space-y-2.5">
+      <div class="h-full min-h-[190px] flex flex-col items-center justify-center text-center px-4 space-y-2.5">
         ${isListening ? `
           <div class="flex items-center gap-1 h-5 mb-0.5" aria-hidden="true">
             <i class="rec-bar"></i><i class="rec-bar"></i><i class="rec-bar"></i><i class="rec-bar"></i>
           </div>
           <p class="text-[13.5px] font-medium text-[#1F2340]">${isFr ? "Enregistrement en cours…" : "Recording…"}</p>
-          <p class="text-[12px] text-[#8A8FB0] leading-relaxed">${isFr ? "La transcription apparaît ici en direct. Appuyez sur « Parler à Mo » quand vous avez besoin de lui." : "Transcript appears here as you speak. Tap Talk to Mo whenever you want Mo to chime in."}</p>
+          <p class="text-[12px] text-[#8A8FB0] leading-relaxed">${isFr ? "Parlez ou tapez une ligne ci-dessous. Appuyez sur « Parler à Mo » quand vous avez besoin de lui." : "Speak or type a line below. Tap Talk to Mo whenever you want Mo to chime in."}</p>
         ` : `
           <p class="text-[13.5px] font-medium text-[#6E7491]">${isFr ? "Prêt à transcrire la consultation" : "Ready to transcribe"}</p>
-          <p class="text-[12px] text-[#8A8FB0] leading-relaxed">${isFr ? "Appuyez sur Enregistrer pour démarrer, puis « Parler à Mo » si vous voulez le solliciter." : "Tap Record to start, and tap Talk to Mo anytime you want to prompt Mo."}</p>
+          <p class="text-[12px] text-[#8A8FB0] leading-relaxed">${isFr ? "Appuyez sur Enregistrer ou tapez une ligne ci-dessous." : "Tap Record or type a line below, and tap Talk to Mo anytime."}</p>
         `}
         <button type="button" onclick="loadSampleVisitTranscript()"
-          class="text-[11px] font-medium text-[#8A8FB0] hover:text-[#5B5BE6] transition pt-1">
+          class="text-[11.5px] font-semibold text-[#5B5BE6]/80 hover:text-[#5B5BE6] transition pt-1">
           ${isFr ? "Charger un exemple" : "Load sample"}
         </button>
       </div>`;
@@ -1847,6 +3299,17 @@ function renderVisitTranscript() {
   }
 
   const rows = [];
+  const hasSpeechLines = visitEntries.some(e => e.kind === "speech" && !e.removed);
+  if (!hasSpeechLines) {
+    rows.push(`
+      <div class="flex items-center justify-end">
+        <button type="button" onclick="loadSampleVisitTranscript()"
+          class="text-[11px] font-semibold text-[#5B5BE6]/80 hover:text-[#5B5BE6] transition">
+          ${isFr ? "Charger un exemple" : "Load sample"}
+        </button>
+      </div>`);
+  }
+
   for (let i = 0; i < visitEntries.length; i++) {
     const e = visitEntries[i];
     const isLast = i === visitEntries.length - 1;
@@ -1887,30 +3350,61 @@ function renderVisitTranscript() {
       continue;
     }
 
-    // Plain minimalist spoken transcript text (no doctor/patient labels)
+    if (editingVisitEntryId === e.id) {
+      rows.push(`
+        <div class="rounded-2xl bg-[#F5F8FE] border border-[#C7D2FE] p-2.5 space-y-2">
+          <textarea id="edit-visit-entry-${e.id}" rows="2" onkeydown="onEditVisitEntryKey(event, '${e.id}')"
+            class="w-full text-[13px] px-2.5 py-1.5 rounded-xl border border-[#DCE3F5] bg-white text-[#1F2340] focus:outline-none focus:border-[#5B5BE6] resize-none">${esc(e.text)}</textarea>
+          <div class="flex items-center justify-between gap-2">
+            <button type="button" onclick="deleteVisitEntry('${e.id}')"
+              class="text-[11px] font-semibold text-[#ED4E4E] hover:underline">Delete</button>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="cancelVisitEntryEdit()"
+                class="alan-btn-secondary text-[11px] px-2.5 py-1">Cancel</button>
+              <button type="button" onclick="saveVisitEntryEdit('${e.id}')"
+                class="alan-btn-primary text-[11px] px-3 py-1">Save</button>
+            </div>
+          </div>
+        </div>`);
+      continue;
+    }
+
+    // Plain minimalist spoken transcript text with discreet inline edit & delete controls
     const inlineInterim = (!isTalkingToMo && isLast && visitInterimText && !e.triggerMatch)
       ? ` <span class="text-[#8A8FB0]">${esc(visitInterimText)}</span><span class="live-caret"></span>`
       : "";
     rows.push(`
-      <p class="text-[13.5px] text-[#1F2340] leading-relaxed whitespace-pre-wrap">${highlightTriggerHTML(e.text, e.triggerMatch)}${inlineInterim}</p>`);
+      <div class="group flex items-start justify-between gap-2 rounded-xl px-1.5 py-1 -mx-1.5 hover:bg-[#F7F9FF] transition">
+        <p onclick="startEditVisitEntry('${e.id}')" title="Tap to edit"
+          class="flex-1 text-[13.5px] text-[#1F2340] leading-relaxed whitespace-pre-wrap cursor-text">${highlightTriggerHTML(e.text, e.triggerMatch)}${inlineInterim}</p>
+        <div class="flex items-center gap-0.5 shrink-0 pt-0.5 opacity-45 group-hover:opacity-100 transition">
+          <button type="button" onclick="startEditVisitEntry('${e.id}')" title="Edit line" aria-label="Edit line"
+            class="w-6 h-6 rounded-lg flex items-center justify-center text-[#6E7491] hover:text-[#5B5BE6] hover:bg-[#EEF1FE] transition">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+          </button>
+          <button type="button" onclick="deleteVisitEntry('${e.id}')" title="Delete line" aria-label="Delete line"
+            class="w-6 h-6 rounded-lg flex items-center justify-center text-[#8A8FB0] hover:text-[#ED4E4E] hover:bg-[#FEF2F2] transition">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>`);
   }
 
   if (isTalkingToMo) {
     const liveMoText = [moPromptBuffer, visitInterimText].filter(Boolean).join(" ").trim();
-    const isFr = speechLang === "fr-FR";
     rows.push(`
       <div class="rounded-2xl bg-[#F5F7FF] border border-[#5B5BE6]/40 px-3.5 py-2.5 space-y-1">
         <div class="flex items-center gap-1.5 text-[10.5px] font-semibold text-[#5B5BE6]">
           <span class="w-1.5 h-1.5 rounded-full bg-[#5B5BE6] rec-dot"></span>
-          <span>${isFr ? "Parlez directement à Mo…" : "Listening to you for Mo…"}</span>
+          <span>${isFr ? "Parlez ou écrivez directement à Mo…" : "Speak or type for Mo…"}</span>
         </div>
         <p class="text-[13px] ${liveMoText ? "text-[#1F2340]" : "text-[#8A8FB0] italic"} leading-relaxed">
-          ${liveMoText ? esc(liveMoText) : (isFr ? "Dites à Mo ce dont vous avez besoin, puis appuyez sur Envoyer." : "Speak your request for Mo, then tap Done.")}<span class="live-caret"></span>
+          ${liveMoText ? esc(liveMoText) : (isFr ? "Dites ou tapez votre demande ci-dessous, puis appuyez sur Envoyer." : "Speak or type your request below, then tap Done.")}<span class="live-caret"></span>
         </p>
       </div>`);
   } else {
     const lastEntry = visitEntries[visitEntries.length - 1];
-    const interimAppendedInline = lastEntry && lastEntry.kind === "speech" && !lastEntry.triggerMatch;
+    const interimAppendedInline = lastEntry && lastEntry.kind === "speech" && !lastEntry.triggerMatch && editingVisitEntryId !== lastEntry.id;
     if (visitInterimText && !interimAppendedInline) {
       rows.push(`
         <p class="text-[13.5px] text-[#8A8FB0] leading-relaxed">${esc(visitInterimText)}<span class="live-caret"></span></p>`);
@@ -1920,7 +3414,7 @@ function renderVisitTranscript() {
   }
 
   list.innerHTML = rows.join("");
-  list.scrollTop = list.scrollHeight;
+  if (!editingVisitEntryId) list.scrollTop = list.scrollHeight;
 }
 
 function serializeVisitTranscript() {
@@ -1955,16 +3449,11 @@ function addVisitEntry(rawText) {
     return;
   }
 
-  const last = visitEntries[visitEntries.length - 1];
-  if (last && last.kind === "speech" && !last.triggerMatch) {
-    last.text = `${last.text} ${clean}`.trim();
-  } else {
-    visitEntries.push({
-      id: `ve_${visitEntrySeq++}`,
-      kind: "speech",
-      text: clean,
-    });
-  }
+  visitEntries.push({
+    id: `ve_${visitEntrySeq++}`,
+    kind: "speech",
+    text: clean,
+  });
   renderVisitTranscript();
   feedDuringSpan(clean, 0.9);
 }
@@ -1976,9 +3465,10 @@ function stopVisitDemoPlayback() {
   }
 }
 
-function startVisitDemoPlayback() {
+function startVisitDemoPlayback(resetIdx = true) {
   stopVisitDemoPlayback();
-  visitDemoIdx = 0;
+  if (resetIdx) visitDemoIdx = 0;
+  visitIsDemoMode = true;
   visitHasListened = true;
   isListening = true;
   startVisitTimer();
@@ -2003,20 +3493,24 @@ function startVisitDemoPlayback() {
   visitDemoTimer = setInterval(pushNext, 3200);
 }
 
-async function feedDuringSpan(text, confidence = 0.9) {
-  if (!activeDuringVisit || !["LISTEN", "END_CHECK"].includes(activeDuringVisit.state)) return;
-  try {
-    const r = await dzApi("/span", {
-      span: text,
-      t: Math.max(visitRecordingSeconds, (activeDuringVisit.elapsed || 0) + 1),
-      confidence,
-    });
-    activeDuringVisit = r.visit;
-    if (r.signal && r.signal.status === "shown") {
-      visitSignalDismissed = false;
-    }
-    syncVisitChecklistUI();
-  } catch (_) {}
+function feedDuringSpan(text, confidence = 0.9) {
+  visitSpanQueue = visitSpanQueue.then(async () => {
+    if (!activeDuringVisit || !["LISTEN", "END_CHECK"].includes(activeDuringVisit.state)) return;
+    try {
+      const r = await dzApi("/span", {
+        span: text,
+        t: Math.max(visitRecordingSeconds, (activeDuringVisit.elapsed || 0) + 1),
+        confidence,
+      });
+      if (!activeDuringVisit || !r || !r.visit) return;
+      activeDuringVisit = r.visit;
+      if (r.signal && r.signal.status === "shown") {
+        visitSignalDismissed = false;
+      }
+      syncVisitChecklistUI();
+    } catch (_) {}
+  });
+  return visitSpanQueue;
 }
 
 async function markVisitChecklistCovered(itemId) {
@@ -2040,8 +3534,9 @@ function dismissVisitSignal() {
 }
 
 async function openChecklistRecapFromVisit() {
-  stopMic();
   stopVisitDemoPlayback();
+  await stopMic({ discard: false });
+  stopVisitTimer();
   if (!activeDuringVisit) return;
   try {
     await dzApi("/tick", { t: visitRecordingSeconds, pressed_terminer: true });
@@ -2051,7 +3546,7 @@ async function openChecklistRecapFromVisit() {
   if (sheet) { sheet.classList.add("hidden"); sheet.classList.remove("flex"); }
   dzInit();
   dz.visit = activeDuringVisit;
-  dz.appt = activeDuringVisit.appointment || DZ_APPOINTMENTS[0];
+  dz.appt = activeDuringVisit.appointment || getDuringAppointments()[0];
   if (activeDuringVisit.lang) dz.lang = activeDuringVisit.lang;
   dz.screen = "recap";
   dzRender();
@@ -2060,9 +3555,53 @@ async function openChecklistRecapFromVisit() {
 function syncVisitChecklistUI() {
   const bar = document.getElementById("visit-checklist-bar");
   const sigEl = document.getElementById("visit-signal-banner");
+  const pausedEl = document.getElementById("visit-paused-banner");
+  const modalEl = document.getElementById("visit-end-modal");
   if (!bar || !sigEl) return;
 
   const v = activeDuringVisit;
+
+  // Rule D13: silent end-of-visit modal & paused banner (even if checklist is empty)
+  if (pausedEl) {
+    if (v && v.state === "PAUSED") {
+      pausedEl.classList.remove("hidden");
+      pausedEl.innerHTML = `
+        <div class="alan-card-blue px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="text-[12px] font-semibold text-[#1F2340]">Listening paused</div>
+            <div class="text-[11px] text-[#565E7E]">No answer to the end check. Your transcript is preserved.</div>
+          </div>
+          <button type="button" onclick="visitResumeDuring()"
+            class="alan-btn-primary text-[11.5px] px-3 py-1.5 shrink-0">
+            Resume
+          </button>
+        </div>`;
+    } else {
+      pausedEl.classList.add("hidden");
+      pausedEl.innerHTML = "";
+    }
+  }
+
+  if (modalEl) {
+    if (v && v.state === "END_CHECK") {
+      modalEl.classList.remove("hidden");
+      modalEl.innerHTML = `
+        <div class="dz-scrim" style="z-index:20; border-radius: 32px 32px 0 0;">
+          <div class="dz-modal dz-pop space-y-2.5">
+            <div class="text-[17px] font-bold text-[#1F2340] leading-snug">Is your appointment still ongoing, or finished?</div>
+            <p class="text-[12px] text-[#6E7491] leading-relaxed">Silent check — no sound was played.</p>
+            <div class="space-y-2 pt-1">
+              <button type="button" onclick="visitEndAnswer('finished')" class="alan-btn-primary w-full py-2.5 text-[13.5px]">Finished</button>
+              <button type="button" onclick="visitEndAnswer('ongoing')" class="alan-btn-secondary w-full py-2.5 text-[13.5px]">Still ongoing</button>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      modalEl.classList.add("hidden");
+      modalEl.innerHTML = "";
+    }
+  }
+
   if (!v || !(v.checklist || []).length) {
     bar.classList.add("hidden");
     bar.innerHTML = "";
@@ -2211,8 +3750,10 @@ function abortAllMoChimeIns() {
 function loadSampleVisitTranscript() {
   abortAllMoChimeIns();
   stopVisitDemoPlayback();
+  editingVisitEntryId = null;
   visitEntries = [];
   visitInterimText = "";
+  setVisitNotice("");
   const lines = SAMPLE_VISIT_TRANSCRIPT.split("\n")
     .map(l => l.trim().replace(/^(?:Doctor|Camille):\s*/i, ""))
     .filter(Boolean);
@@ -2225,6 +3766,8 @@ function loadSampleVisitTranscript() {
 
 function openVisitSheet(opts = {}) {
   stopChatMic(false);
+  editingVisitEntryId = null;
+  visitIsDemoMode = Boolean(opts.demoMode);
   const meta = getActiveVisitMeta();
   const appt = activeDuringVisit && activeDuringVisit.appointment;
   const docEl = document.getElementById("visit-doctor-banner");
@@ -2254,92 +3797,292 @@ function openVisitSheet(opts = {}) {
   updateVisitLangHints();
   syncVisitChecklistUI();
   if (opts.demoMode) {
-    startVisitDemoPlayback();
+    startVisitDemoPlayback(true);
   } else if (!isListening) {
     startMic();
+  }
+  if (activeDuringVisit && ["LISTEN", "END_CHECK", "PAUSED"].includes(activeDuringVisit.state)) {
+    visitRecordingSeconds = Math.max(visitRecordingSeconds, activeDuringVisit.elapsed || 0);
+    visitHasListened = true;
+    startVisitTimer();
   }
   updateVisitSheetUI();
   renderVisitTranscript();
 }
 function closeVisitSheet() {
+  cleanupMoPromptCapture({ resumeVisit: false });
   isTalkingToMo = false;
+  isMoPromptTranscribing = false;
   moPromptBuffer = "";
+  editingVisitEntryId = null;
+  visitIsDemoMode = false;
   stopVisitDemoPlayback();
-  stopMic();
+  stopMic({ discard: true });
+  stopVisitTimer();
   abortAllMoChimeIns();
   updateTalkToMoUI();
   const sheet = document.getElementById("visit-sheet");
   sheet.classList.add("hidden");
   sheet.classList.remove("flex");
 }
-function toggleSpeechLang() {
+async function toggleSpeechLang() {
+  const wasLive = Boolean(isListening && !visitIsDemoMode && visitLiveTranscriber && visitLiveTranscriber.isActive());
+  if (isListening && !visitIsDemoMode && visitTranscriber && visitTranscriber.isActive()) {
+    visitTranscriber.flushNow(false);
+  }
   speechLang = speechLang === "en-US" ? "fr-FR" : "en-US";
-  document.getElementById("lang-btn").textContent = speechLang === "en-US" ? "EN" : "FR";
+  const lb = document.getElementById("lang-btn");
+  if (lb) lb.textContent = speechLang === "en-US" ? "EN" : "FR";
   updateVisitLangHints();
+  refreshVisitNotice();
   renderVisitTranscript();
-  if (isListening) { stopMic(); startMic(); }
+  if (activeDuringVisit) {
+    try {
+      const r = await dzApi("/lang", { lang: speechLang });
+      if (r && r.visit) {
+        activeDuringVisit = r.visit;
+        syncVisitChecklistUI();
+      }
+    } catch (_) {}
+  }
+  if (wasLive) {
+    await stopMic({ discard: false });
+    startMic();
+  }
 }
 function toggleMic() {
-  if (isListening) { stopVisitDemoPlayback(); stopMic(); }
+  if (activeDuringVisit && activeDuringVisit.state === "PAUSED") {
+    visitResumeDuring();
+    return;
+  }
+  if (isListening) { stopVisitDemoPlayback(); stopMic({ discard: false }); }
+  else if (visitIsDemoMode) { startVisitDemoPlayback(false); }
   else startMic();
 }
-function setVisitNotice(msg) {
+function refreshVisitNotice() {
   const el = document.getElementById("live-interim");
   if (!el) return;
+  let msg = visitNoticeError || visitCapWarning;
+  if (!msg && visitTranscribingCount > 0) {
+    msg = speechLang === "fr-FR" ? "Transcription en cours…" : "Transcribing…";
+  }
   el.textContent = msg || "";
   el.classList.toggle("hidden", !msg);
 }
-function startMic() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) {
-    setVisitNotice("Mic unavailable in this browser.");
+function setVisitNotice(msg) {
+  visitNoticeError = msg || "";
+  refreshVisitNotice();
+}
+function armVisitMicCapTimer(maxSeconds = MIC_MAX_CONTINUOUS_SEC) {
+  if (visitMicCapTimer) { visitMicCapTimer.stop(); visitMicCapTimer = null; }
+  visitMicCapTimer = createMicCapTimer({
+    maxSeconds,
+    warnLastSeconds: MIC_WARNING_LAST_SEC,
+    onWarn: (warnMsg) => {
+      visitCapWarning = warnMsg;
+      refreshVisitNotice();
+    },
+    onExpire: async (limitSec) => {
+      visitMicCapTimer = null;
+      visitCapWarning = "";
+      await stopMic({ discard: false });
+      setVisitNotice(`Mic auto-paused after ${formatCapDuration(limitSec)} to save usage. Tap Resume to continue.`);
+    },
+  });
+}
+async function startVisitFallbackRecorder() {
+  if (typeof window.MediaRecorder !== "function") {
+    setVisitNotice("Mic unavailable — type a line below or tap Load sample.");
     updateVisitSheetUI();
     return;
   }
-  setVisitNotice("");
-  visitHasListened = true;
-  recognition = new SR();
-  recognition.lang = speechLang;
-  recognition.continuous = true;
-  recognition.interimResults = true;
-  recognition.onstart = () => {
+  const trans = createRollingTranscriber({
+    getLang: () => speechLang,
+    onText: (text) => {
+      visitNoticeError = "";
+      refreshVisitNotice();
+      addVisitEntry(text);
+    },
+    onTranscribingChange: (_active, count) => {
+      visitTranscribingCount = count;
+      refreshVisitNotice();
+    },
+    onError: (err) => {
+      setVisitNotice("Transcription error: " + err.message);
+    },
+    onInterrupted: () => {
+      setVisitNotice("Mic interrupted — tap Resume or type below.");
+      stopMic({ discard: false });
+    },
+  });
+  visitTranscriber = trans;
+  try {
+    await trans.start();
+    if (visitTranscriber !== trans) {
+      trans.stop({ discard: true });
+      return;
+    }
+    visitHasListened = true;
     isListening = true;
+    armVisitMicCapTimer(MIC_MAX_CONTINUOUS_SEC);
     startVisitTimer();
     updateVisitSheetUI();
     updateDynamicIslandAndOrb();
     renderVisitTranscript();
-  };
-  recognition.onresult = (event) => {
-    let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const piece = event.results[i][0].transcript;
-      if (event.results[i].isFinal) {
-        visitInterimText = "";
-        addVisitEntry(piece);
-      } else interim += piece;
-    }
-    visitInterimText = interim.trim();
+  } catch (err) {
+    if (visitTranscriber === trans) visitTranscriber = null;
+    isListening = false;
+    setVisitNotice(formatMicError(err, "type a line below or tap Load sample"));
+    updateVisitSheetUI();
+    updateDynamicIslandAndOrb();
     renderVisitTranscript();
-  };
-  recognition.onerror = (event) => {
-    if (event.error === "no-speech" || event.error === "aborted") return;
-    setVisitNotice(event.error === "not-allowed" ? "Mic blocked — check browser permissions." : `Mic: ${event.error}`);
-    stopMic();
-  };
-  recognition.onend = () => { if (isListening && recognition) { try { recognition.start(); } catch (_) { stopMic(); } } };
-  try { recognition.start(); } catch (err) { setVisitNotice(err.message); }
+  }
 }
-function stopMic() {
+async function startMic() {
+  if (isListening || visitLiveTranscriber || visitTranscriber) return;
+  if (!supportsAudioCapture()) {
+    setVisitNotice("Mic unavailable — type a line below or tap Load sample.");
+    updateVisitSheetUI();
+    return;
+  }
+  setVisitNotice("");
+
+  if (supportsLiveAudioStream()) {
+    let serverMaxSec = MIC_MAX_CONTINUOUS_SEC;
+    const live = createLiveTranscriber({
+      lang: speechLang,
+      onReady: (readyMsg) => {
+        if (readyMsg && readyMsg.max_seconds) {
+          serverMaxSec = readyMsg.max_seconds;
+          if (visitMicCapTimer) visitMicCapTimer.setMaxSeconds(serverMaxSec);
+        }
+      },
+      onInterim: (text) => {
+        visitNoticeError = "";
+        refreshVisitNotice();
+        visitInterimText = text;
+        renderVisitTranscript();
+      },
+      onFinal: (text) => {
+        visitNoticeError = "";
+        refreshVisitNotice();
+        visitInterimText = "";
+        addVisitEntry(text);
+      },
+      onTimeout: (msg) => {
+        if (visitLiveTranscriber === live) visitLiveTranscriber = null;
+        if (visitMicCapTimer) { visitMicCapTimer.stop(); visitMicCapTimer = null; }
+        visitCapWarning = "";
+        isListening = false;
+        const keepTimerForDuring = activeDuringVisit && ["LISTEN", "END_CHECK", "PAUSED"].includes(activeDuringVisit.state);
+        if (!keepTimerForDuring) stopVisitTimer();
+        if (isTalkingToMo) {
+          if (moPromptCapTimer) { moPromptCapTimer.stop(); moPromptCapTimer = null; }
+          isTalkingToMo = false;
+          isMoPromptTranscribing = false;
+          wasListeningBeforeMo = false;
+          updateTalkToMoUI();
+        }
+        if (visitInterimText) {
+          const pending = visitInterimText;
+          visitInterimText = "";
+          addVisitEntry(pending);
+        }
+        setVisitNotice(msg);
+        updateVisitSheetUI();
+        updateDynamicIslandAndOrb();
+        renderVisitTranscript();
+      },
+      onError: (err) => {
+        setVisitNotice("Live transcription: " + err.message);
+      },
+      onClose: ({ unexpected }) => {
+        if (unexpected && visitLiveTranscriber === live && isListening) {
+          visitLiveTranscriber = null;
+          if (visitMicCapTimer) { visitMicCapTimer.stop(); visitMicCapTimer = null; }
+          isListening = false;
+          if (visitInterimText) {
+            const pending = visitInterimText;
+            visitInterimText = "";
+            addVisitEntry(pending);
+          }
+          setVisitNotice("Live connection interrupted — tap Resume or type below.");
+          updateVisitSheetUI();
+          updateDynamicIslandAndOrb();
+          renderVisitTranscript();
+        }
+      },
+    });
+    visitLiveTranscriber = live;
+    try {
+      await live.start();
+      if (visitLiveTranscriber !== live) {
+        live.stop({ discard: true });
+        return;
+      }
+      visitHasListened = true;
+      isListening = true;
+      armVisitMicCapTimer(serverMaxSec);
+      startVisitTimer();
+      updateVisitSheetUI();
+      updateDynamicIslandAndOrb();
+      renderVisitTranscript();
+      return;
+    } catch (err) {
+      if (visitLiveTranscriber === live) visitLiveTranscriber = null;
+      if (isMicHardwareOrPermissionError(err)) {
+        isListening = false;
+        setVisitNotice(formatMicError(err, "type a line below or tap Load sample"));
+        updateVisitSheetUI();
+        updateDynamicIslandAndOrb();
+        renderVisitTranscript();
+        return;
+      }
+      // WebSocket unavailable/failed before ready -> seamless fallback to MediaRecorder -> POST /api/transcribe
+    }
+  }
+
+  await startVisitFallbackRecorder();
+}
+async function stopMic(opts = {}) {
+  const { discard = false } = opts;
   isListening = false;
-  stopVisitTimer();
-  if (recognition) { try { recognition.onend = null; recognition.stop(); } catch (_) {} recognition = null; }
+  if (visitMicCapTimer) { visitMicCapTimer.stop(); visitMicCapTimer = null; }
+  visitCapWarning = "";
+  const keepTimerForDuring = !discard && activeDuringVisit && ["LISTEN", "END_CHECK", "PAUSED"].includes(activeDuringVisit.state);
+  if (!keepTimerForDuring) stopVisitTimer();
+  if (moPromptLiveTranscriber || moPromptRecorder || moPromptStream || moPromptCapTimer) {
+    cleanupMoPromptCapture({ resumeVisit: false });
+  }
+  if (discard) {
+    isTalkingToMo = false;
+    isMoPromptTranscribing = false;
+    moPromptBuffer = "";
+  }
+  const live = visitLiveTranscriber;
+  visitLiveTranscriber = null;
+  const trans = visitTranscriber;
+  visitTranscriber = null;
+
+  updateVisitSheetUI();
+  updateDynamicIslandAndOrb();
+  renderVisitTranscript();
+
+  if (live) {
+    await live.stop({ discard, waitMs: 900 });
+  }
+  if (trans) {
+    await trans.stop({ discard, forceSend: !discard });
+  }
   if (visitInterimText) {
     const pending = visitInterimText;
     visitInterimText = "";
-    addVisitEntry(pending);
+    if (!discard) addVisitEntry(pending);
   }
-  updateVisitSheetUI();
-  updateDynamicIslandAndOrb();
+  if (discard) {
+    visitTranscribingCount = 0;
+  }
+  refreshVisitNotice();
   renderVisitTranscript();
 }
 function updateVisitSheetUI() {
@@ -2352,6 +4095,7 @@ function updateVisitSheetUI() {
   const btn = document.getElementById("mic-toggle-btn");
   if (!orb || !dot || !label || !btn) return;
 
+  const isDuringPaused = activeDuringVisit && activeDuringVisit.state === "PAUSED";
   orb.classList.toggle("state-speaking", isMoChimingIn || isTalkingToMo);
   if (isListening) {
     orb.classList.toggle("state-listening", !isMoChimingIn && !isTalkingToMo);
@@ -2367,31 +4111,58 @@ function updateVisitSheetUI() {
   } else {
     orb.classList.remove("state-listening");
     dot.classList.add("hidden");
-    if (recStatus) recStatus.textContent = isTalkingToMo ? "Talking to Mo" : (isMoChimingIn ? "Mo recalling…" : (visitHasListened ? "Paused" : "Doctor's visit"));
-    if (recTimer) recTimer.classList.toggle("hidden", !visitHasListened);
+    if (recStatus) recStatus.textContent = isDuringPaused ? "Paused" : (isTalkingToMo ? "Talking to Mo" : (isMoChimingIn ? "Mo recalling…" : (visitHasListened ? "Paused" : "Doctor's visit")));
+    if (recTimer) recTimer.classList.toggle("hidden", !visitHasListened && !isDuringPaused);
     if (wave) { wave.classList.add("hidden"); wave.classList.remove("flex"); }
-    label.textContent = visitHasListened ? "Resume" : "Record";
+    label.textContent = (visitHasListened || isDuringPaused) ? "Resume" : "Record";
     btn.className = "alan-btn-primary text-[12px] px-3.5 py-1.5 flex items-center gap-1.5 shrink-0";
   }
 }
 async function submitDoctorVisit() {
-  stopVisitDemoPlayback();
-  stopMic();
-  abortAllMoChimeIns();
-  const transcript = serializeVisitTranscript();
-  if (transcript.length < 10) { alert("Record or enter a conversation first (or tap 'Sample')."); return; }
-  const meta = getActiveVisitMeta();
-  const appt = activeDuringVisit && activeDuringVisit.appointment;
+  if (editingVisitEntryId) saveVisitEntryEdit(editingVisitEntryId);
   const saveBtn = document.getElementById("visit-save-btn");
   const visitOrb = document.getElementById("mo-visit-orb");
+  stopVisitDemoPlayback();
+  if (isListening || visitLiveTranscriber || visitTranscriber || visitTranscribingCount > 0) {
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Finishing transcription…"; }
+  }
+  await stopMic({ discard: false });
+  stopVisitTimer();
+  abortAllMoChimeIns();
+  const transcript = serializeVisitTranscript();
+  if (transcript.length < 10) {
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "End visit & save to history"; }
+    setVisitNotice("Record or type a conversation first (or tap 'Load sample').");
+    return;
+  }
+  setVisitNotice("");
+  const meta = getActiveVisitMeta();
+  const appt = activeDuringVisit && activeDuringVisit.appointment;
   saveBtn.disabled = true;
   saveBtn.textContent = "Summarizing conversation…";
   visitOrb.classList.add("state-thinking");
   isBusy = true;
   updateDynamicIslandAndOrb();
   try {
-    if (activeDuringVisit && ["LISTEN", "END_CHECK", "PAUSED"].includes(activeDuringVisit.state)) {
-      try { await dzApi("/finish", {}); } catch (_) {}
+    let followupPoints = [];
+    let uncoveredPoints = [];
+    if (activeDuringVisit) {
+      if (["LISTEN", "END_CHECK", "PAUSED"].includes(activeDuringVisit.state)) {
+        try { await dzApi("/tick", { t: visitRecordingSeconds, pressed_terminer: true }); } catch (_) {}
+        try { activeDuringVisit = (await dzApi("/finish", {})).visit; } catch (_) {}
+      }
+      try {
+        const handoffResp = await dzApi("/handoff", {});
+        const handoff = (handoffResp && handoffResp.handoff) || {};
+        followupPoints = (handoff.followup_points || []).map(p => (typeof p === "string" ? p : p.text)).filter(Boolean);
+        uncoveredPoints = (handoff.uncovered || []).map(u => (typeof u === "string" ? u : u.text)).filter(Boolean);
+      } catch (_) {
+        followupPoints = (activeDuringVisit.member_points || []).map(p => (typeof p === "string" ? p : p.text)).filter(Boolean);
+        uncoveredPoints = (activeDuringVisit.checklist || [])
+          .filter(i => ["open", "not_raised", "partial"].includes(i.status))
+          .map(i => i.text)
+          .filter(Boolean);
+      }
     }
     const res = await fetch("/api/visits/summarize", {
       method: "POST",
@@ -2402,6 +4173,8 @@ async function submitDoctorVisit() {
         doctor_name: (appt && appt.doctor) || meta.doctor,
         specialty: (appt && appt.specialty) || meta.specialty,
         model: currentModel,
+        followup_points: followupPoints,
+        uncovered_points: uncoveredPoints,
       }),
     });
     const data = await res.json();
@@ -2411,6 +4184,8 @@ async function submitDoctorVisit() {
     visitInterimText = "";
     visitHasListened = false;
     visitRecordingSeconds = 0;
+    visitIsDemoMode = false;
+    editingVisitEntryId = null;
     activeDuringVisit = null;
     visitChecklistExpanded = false;
     visitSignalDismissed = false;
@@ -2418,7 +4193,7 @@ async function submitDoctorVisit() {
     closeVisitSheet();
     setMainTab("timeline");
   } catch (err) {
-    alert("Error: " + err.message);
+    setVisitNotice("Could not save visit: " + err.message);
   } finally {
     isBusy = false;
     saveBtn.disabled = false;
@@ -2428,79 +4203,258 @@ async function submitDoctorVisit() {
   }
 }
 
-// Chat voice dictation
-function showChatMicNotice(msg) {
+// Chat voice dictation (Live WS PCM -> Gemini Live Transcribe, with MediaRecorder fallback)
+function showChatMicNotice(msg, persist = false) {
   const el = document.getElementById("chat-mic-notice");
   if (!el) return;
-  if (chatDictateNoticeTimer) clearTimeout(chatDictateNoticeTimer);
+  if (chatDictateNoticeTimer) { clearTimeout(chatDictateNoticeTimer); chatDictateNoticeTimer = null; }
   if (!msg) { el.textContent = ""; el.classList.add("hidden"); return; }
   el.textContent = msg;
   el.classList.remove("hidden");
-  chatDictateNoticeTimer = setTimeout(() => el.classList.add("hidden"), 4000);
+  if (!persist) {
+    chatDictateNoticeTimer = setTimeout(() => el.classList.add("hidden"), 4000);
+  }
 }
 function updateChatMicUI() {
   const btn = document.getElementById("chat-mic-btn");
   const input = document.getElementById("chat-input");
   if (!btn || !input) return;
+  btn.disabled = isChatTranscribing;
   btn.className = isChatDictating
     ? "w-9 h-9 rounded-full bg-[#ED4E4E] text-white flex items-center justify-center transition shrink-0 rec-dot"
-    : "w-9 h-9 rounded-full text-[#5B5BE6] hover:bg-[#ECEFFF] flex items-center justify-center transition shrink-0";
-  input.placeholder = isChatDictating ? "Listening…" : "Your message...";
+    : "w-9 h-9 rounded-full text-[#5B5BE6] hover:bg-[#ECEFFF] flex items-center justify-center transition shrink-0 disabled:opacity-45";
+  input.placeholder = isChatTranscribing
+    ? "Transcribing…"
+    : (isChatDictating ? "Listening… tap mic to stop" : "Your message...");
 }
-function toggleChatMic() { if (isChatDictating) stopChatMic(true); else startChatMic(); }
-function startChatMic() {
-  if (isBusy) return;
-  if (isListening) stopMic();
-  showChatMicNotice("");
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { showChatMicNotice("Voice input isn't supported in this browser."); return; }
-  const input = document.getElementById("chat-input");
-  chatDictateBaseText = input.value.trim();
-  chatDictateFinalText = "";
-  const rec = new SR();
-  rec.lang = speechLang;
-  rec.continuous = true;
-  rec.interimResults = true;
-  chatRecognition = rec;
-  rec.onstart = () => { if (chatRecognition !== rec) return; isChatDictating = true; updateChatMicUI(); updateDynamicIslandAndOrb(); };
-  rec.onresult = (event) => {
-    if (chatRecognition !== rec) return;
-    let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const piece = event.results[i][0].transcript;
-      if (event.results[i].isFinal) chatDictateFinalText = (chatDictateFinalText + " " + piece.trim()).trim();
-      else interim += piece;
-    }
-    input.value = [chatDictateBaseText, chatDictateFinalText, interim.trim()].filter(Boolean).join(" ");
-    onDraftInput(input.value);
-  };
-  rec.onerror = (event) => {
-    if (chatRecognition !== rec) return;
-    if (event.error === "no-speech" || event.error === "aborted") return;
-    showChatMicNotice(event.error === "not-allowed" ? "Microphone permission blocked." : `Mic error: ${event.error}`);
-    stopChatMic(false);
-  };
-  rec.onend = () => {
-    if (isChatDictating && chatRecognition === rec) {
-      chatDictateBaseText = input.value.trim();
-      chatDictateFinalText = "";
-      try { rec.start(); } catch (_) { stopChatMic(false); }
-    }
-  };
-  try { isChatDictating = true; updateChatMicUI(); updateDynamicIslandAndOrb(); rec.start(); }
-  catch (err) { isChatDictating = false; chatRecognition = null; updateChatMicUI(); showChatMicNotice(err.message); }
+function toggleChatMic() {
+  if (isChatTranscribing) return;
+  if (isChatDictating) stopChatMic(true);
+  else startChatMic();
 }
-function stopChatMic(focusInput = false) {
-  const was = isChatDictating;
-  isChatDictating = false;
-  if (chatRecognition) {
-    try { chatRecognition.onend = null; chatRecognition.onerror = null; chatRecognition.onresult = null; chatRecognition.stop(); } catch (_) {}
-    chatRecognition = null;
+function armChatMicCapTimer() {
+  if (chatMicCapTimer) { chatMicCapTimer.stop(); chatMicCapTimer = null; }
+  chatMicCapTimer = createMicCapTimer({
+    maxSeconds: MIC_MAX_CHAT_SEC,
+    onExpire: async (limitSec) => {
+      chatMicCapTimer = null;
+      if (isChatDictating) {
+        await stopChatMic(true);
+        showChatMicNotice(`Mic auto-paused after ${formatCapDuration(limitSec)}.`);
+      }
+    },
+  });
+}
+async function startChatMicFallback() {
+  if (typeof window.MediaRecorder !== "function") {
+    showChatMicNotice("Voice input isn't supported in this browser.");
+    return;
   }
-  if (was) {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (mainTab !== "chat") {
+      stopMediaStream(stream);
+      return;
+    }
+    const rec = createSegmentRecorder(stream, pickSupportedAudioMimeType());
+    chatDictateStream = stream;
+    chatDictateRecorder = rec;
+    isChatDictating = true;
+    armChatMicCapTimer();
     updateChatMicUI();
     updateDynamicIslandAndOrb();
-    if (focusInput) document.getElementById("chat-input")?.focus();
+    rec.start();
+  } catch (err) {
+    isChatDictating = false;
+    chatDictateRecorder = null;
+    if (chatDictateStream) { stopMediaStream(chatDictateStream); chatDictateStream = null; }
+    updateChatMicUI();
+    updateDynamicIslandAndOrb();
+    showChatMicNotice(formatMicError(err, "check browser permissions"));
+  }
+}
+async function startChatMic() {
+  if (isBusy || isChatTranscribing || isChatDictating) return;
+  if (isListening) stopMic({ discard: false });
+  showChatMicNotice("");
+  if (!supportsAudioCapture()) {
+    showChatMicNotice("Voice input isn't supported in this browser.");
+    return;
+  }
+  const input = document.getElementById("chat-input");
+  chatDictateBaseText = input ? input.value.trim() : "";
+  chatDictateFinalText = "";
+  chatDictateInterimText = "";
+
+  if (supportsLiveAudioStream()) {
+    const live = createLiveTranscriber({
+      lang: speechLang,
+      onInterim: (text) => {
+        if (!isChatDictating) return;
+        chatDictateInterimText = text;
+        const inp = document.getElementById("chat-input");
+        if (inp) {
+          inp.value = [chatDictateBaseText, chatDictateFinalText, text].filter(Boolean).join(" ");
+        }
+      },
+      onFinal: (text) => {
+        chatDictateInterimText = "";
+        chatDictateFinalText = [chatDictateFinalText, text].filter(Boolean).join(" ");
+        const inp = document.getElementById("chat-input");
+        if (inp) {
+          inp.value = [chatDictateBaseText, chatDictateFinalText].filter(Boolean).join(" ");
+          onDraftInput(inp.value);
+        }
+      },
+      onTimeout: (msg) => {
+        if (chatLiveTranscriber === live) chatLiveTranscriber = null;
+        if (chatMicCapTimer) { chatMicCapTimer.stop(); chatMicCapTimer = null; }
+        isChatDictating = false;
+        if (chatDictateInterimText) {
+          chatDictateFinalText = [chatDictateFinalText, chatDictateInterimText].filter(Boolean).join(" ");
+          chatDictateInterimText = "";
+          const inp = document.getElementById("chat-input");
+          if (inp) {
+            inp.value = [chatDictateBaseText, chatDictateFinalText].filter(Boolean).join(" ");
+            onDraftInput(inp.value);
+          }
+        }
+        updateChatMicUI();
+        updateDynamicIslandAndOrb();
+        showChatMicNotice(msg);
+      },
+      onError: (err) => {
+        showChatMicNotice("Live transcription: " + err.message);
+      },
+      onClose: ({ unexpected }) => {
+        if (unexpected && chatLiveTranscriber === live && isChatDictating) {
+          chatLiveTranscriber = null;
+          if (chatMicCapTimer) { chatMicCapTimer.stop(); chatMicCapTimer = null; }
+          isChatDictating = false;
+          if (chatDictateInterimText) {
+            chatDictateFinalText = [chatDictateFinalText, chatDictateInterimText].filter(Boolean).join(" ");
+            chatDictateInterimText = "";
+            const inp = document.getElementById("chat-input");
+            if (inp) {
+              inp.value = [chatDictateBaseText, chatDictateFinalText].filter(Boolean).join(" ");
+              onDraftInput(inp.value);
+            }
+          }
+          updateChatMicUI();
+          updateDynamicIslandAndOrb();
+        }
+      },
+    });
+    chatLiveTranscriber = live;
+    try {
+      await live.start();
+      if (mainTab !== "chat" || chatLiveTranscriber !== live) {
+        live.stop({ discard: true });
+        return;
+      }
+      isChatDictating = true;
+      armChatMicCapTimer();
+      updateChatMicUI();
+      updateDynamicIslandAndOrb();
+      return;
+    } catch (err) {
+      if (chatLiveTranscriber === live) chatLiveTranscriber = null;
+      if (isMicHardwareOrPermissionError(err)) {
+        isChatDictating = false;
+        updateChatMicUI();
+        updateDynamicIslandAndOrb();
+        showChatMicNotice(formatMicError(err, "check browser permissions"));
+        return;
+      }
+      // WS failed before ready -> fall back seamlessly to MediaRecorder -> POST /api/transcribe
+    }
+  }
+
+  await startChatMicFallback();
+}
+async function stopChatMic(shouldTranscribe = false) {
+  const was = isChatDictating;
+  isChatDictating = false;
+  if (chatMicCapTimer) { chatMicCapTimer.stop(); chatMicCapTimer = null; }
+  const live = chatLiveTranscriber;
+  chatLiveTranscriber = null;
+  const rec = chatDictateRecorder;
+  chatDictateRecorder = null;
+  const stream = chatDictateStream;
+  chatDictateStream = null;
+
+  if (!was && !live && !rec && !stream) return;
+
+  if (live) {
+    if (!shouldTranscribe) {
+      chatDictateInterimText = "";
+      live.stop({ discard: true }).catch(() => {});
+      updateChatMicUI();
+      updateDynamicIslandAndOrb();
+      return;
+    }
+    isChatTranscribing = true;
+    updateChatMicUI();
+    updateDynamicIslandAndOrb();
+    try {
+      await live.stop({ discard: false, waitMs: 800 });
+      const inp = document.getElementById("chat-input");
+      if (chatDictateInterimText) {
+        chatDictateFinalText = [chatDictateFinalText, chatDictateInterimText].filter(Boolean).join(" ");
+        chatDictateInterimText = "";
+      }
+      if (inp) {
+        const combined = [chatDictateBaseText, chatDictateFinalText].filter(Boolean).join(" ");
+        if (combined) {
+          inp.value = combined;
+          onDraftInput(inp.value);
+        }
+        inp.focus();
+      }
+    } finally {
+      isChatTranscribing = false;
+      updateChatMicUI();
+      updateDynamicIslandAndOrb();
+    }
+    return;
+  }
+
+  if (!shouldTranscribe) {
+    if (rec) rec.abort();
+    if (stream) stopMediaStream(stream);
+    updateChatMicUI();
+    updateDynamicIslandAndOrb();
+    return;
+  }
+
+  isChatTranscribing = true;
+  updateChatMicUI();
+  updateDynamicIslandAndOrb();
+  showChatMicNotice("Transcribing…", true);
+
+  try {
+    const blob = rec ? await rec.stopAndGetBlob() : null;
+    if (stream) stopMediaStream(stream);
+    const text = blob ? await transcribeAudioBlob(blob, speechLang) : "";
+    showChatMicNotice("");
+    const input = document.getElementById("chat-input");
+    if (input) {
+      if (text) {
+        const cur = input.value.trim() || chatDictateBaseText;
+        input.value = [cur, text].filter(Boolean).join(" ");
+        onDraftInput(input.value);
+      } else {
+        showChatMicNotice("No speech detected — try again.");
+      }
+      input.focus();
+    }
+  } catch (err) {
+    if (stream) stopMediaStream(stream);
+    showChatMicNotice("Transcription error: " + err.message);
+  } finally {
+    isChatTranscribing = false;
+    updateChatMicUI();
+    updateDynamicIslandAndOrb();
   }
 }
 
@@ -2541,8 +4495,12 @@ async function sendChatMessage(message) {
     const data = await res.json();
     if (!res.ok) throw new Error(data.detail || "Request failed");
     appState = data.state;
+    lastFailedAction = null;
+    lastFailedMessage = "";
     renderAll();
   } catch (err) {
+    lastFailedAction = "chat";
+    lastFailedMessage = message;
     const input = document.getElementById("chat-input");
     if (input && !input.value) input.value = message;
     await fetchState();
@@ -2554,11 +4512,13 @@ async function sendChatMessage(message) {
   }
 }
 
-async function newSession() {
+async function newSession(ev) {
+  if (ev && ev.preventDefault) ev.preventDefault();
   if (isBusy || !appState) return;
+  const input = document.getElementById("new-session-date-input");
   const nextIdx = appState.sessions.length;
   const defaultDate = SUGGESTED_DATES[nextIdx] || `Month ${nextIdx + 1}`;
-  const dateLabel = prompt("Date for new session:", defaultDate);
+  const dateLabel = ((input && input.value) || defaultDate).trim();
   if (!dateLabel) return;
   const res = await fetch("/api/sessions", {
     method: "POST",
@@ -2602,19 +4562,25 @@ async function cycleAppointmentMode() {
     manualSpecialistPicker = false;
     renderAll();
     if (!document.getElementById("specialist-sheet").classList.contains("hidden")) renderSpecialistSheet();
+    if (dz && dz.screen === "appointments") dzRender();
   }
 }
 async function resetDemo() {
   const btn = document.getElementById("reset-demo-btn");
   const label = document.getElementById("reset-demo-label");
+  const mBtn = document.getElementById("mobile-reset-btn");
+  const mLabel = document.getElementById("mobile-reset-label");
   if (btn) btn.disabled = true;
+  if (mBtn) mBtn.disabled = true;
   if (label) label.textContent = "Resetting…";
+  if (mLabel) mLabel.textContent = "…";
   try {
     isBusy = false;
     isTalkingToMo = false;
     moPromptBuffer = "";
     stopVisitDemoPlayback();
-    stopMic();
+    if (hiddenTabMicTimer) { clearTimeout(hiddenTabMicTimer); hiddenTabMicTimer = null; }
+    stopMic({ discard: true });
     stopChatMic(false);
     abortAllMoChimeIns();
     if (typeof dzExit === "function") dzExit();
@@ -2627,10 +4593,19 @@ async function resetDemo() {
       visitInterimText = "";
       visitHasListened = false;
       visitRecordingSeconds = 0;
+      visitIsDemoMode = false;
+      editingVisitEntryId = null;
       activeDuringVisit = null;
       visitChecklistExpanded = false;
       visitSignalDismissed = false;
-      followupDrafts = null;
+      lastFailedAction = null;
+      lastFailedMessage = "";
+      lastFailedInstruction = "";
+      reviewErrorMsg = "";
+      editingConfirmationId = null;
+      confirmingDeleteVisitId = null;
+      deletedVisitNotices = [];
+      followupErrors = {};
       stopVisitTimer();
       syncVisitChecklistUI();
       closeReviewSheet();
@@ -2640,14 +4615,21 @@ async function resetDemo() {
       toggleTraceModal(false);
       const chatInput = document.getElementById("chat-input");
       if (chatInput) chatInput.value = "";
+      const visitInput = document.getElementById("visit-manual-input");
+      if (visitInput) visitInput.value = "";
       setMainTab("onboarding");
       if (label) {
         label.textContent = "Reset ✓";
         setTimeout(() => { if (label) label.textContent = "Reset demo"; }, 1400);
       }
+      if (mLabel) {
+        mLabel.textContent = "Reset ✓";
+        setTimeout(() => { if (mLabel) mLabel.textContent = "Reset"; }, 1400);
+      }
     }
   } finally {
     if (btn) btn.disabled = false;
+    if (mBtn) mBtn.disabled = false;
   }
 }
 
@@ -2695,9 +4677,13 @@ function renderOnboarding() {
   const before = getBefore();
   const activeMems = appState.memories.filter(m => m.status === "active").length;
   const visitsCount = (appState.visits || []).length;
+  const scheduledApts = ((appState && appState.appointments) || [])
+    .filter(a => (a.status || "scheduled") === "scheduled")
+    .sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const nextApt = scheduledApts[0] || null;
   const parts = [`${activeMems} notes in your history`];
   if (visitsCount > 0) parts.push(`${visitsCount} ${visitsCount === 1 ? "visit" : "visits"}`);
-  else parts.push("Next visit Jan 13");
+  if (nextApt && nextApt.date) parts.push(`Next visit ${formatShortMonthDay(nextApt.date)}`);
   document.getElementById("onb-subtitle").textContent = parts.join(" · ");
   document.getElementById("home-history-count").textContent = `${activeMems} active notes`;
 
@@ -2762,7 +4748,7 @@ function renderBeforeStatusCards() {
     cards.push(`
       <div class="alan-card-alert p-4 space-y-2.5">
         <div class="text-[12.5px] text-[#5C4A3B]"><strong class="text-[#1F2340]">Connection error.</strong> Your text is safe. (${esc(before.last_error)})</div>
-        <button onclick="generateBeforeBrief()" class="alan-btn-primary w-full py-2 text-[12px]">Retry</button>
+        <button onclick="retryLastFailedAction()" class="alan-btn-primary w-full py-2 text-[12px]">Retry</button>
       </div>`);
   }
 
@@ -2879,19 +4865,31 @@ function renderConfirmationCard() {
   return `
     <div class="alan-card-alert p-4 space-y-2.5">
       <div class="text-[12px] font-semibold text-[#1F2340]">Confirm from your visit before saving</div>
-      ${pending.map(p => `
+      ${pending.map(p => {
+        const isEditing = editingConfirmationId === p.id;
+        return `
         <div class="rounded-2xl bg-white border border-[#F5D6B5] p-3 space-y-1.5">
           <div class="flex items-start justify-between gap-2">
             <div class="text-[13px] font-semibold text-[#1F2340]">${esc(p.proposed_text)}</div>
             <span class="text-[10px] font-semibold text-[#EE6C3A] whitespace-nowrap">${esc(p.kind.replaceAll("_", " "))}</span>
           </div>
           <div class="text-[11.5px] text-[#6E7491] italic">&ldquo;${esc(p.transcript_quote)}&rdquo;</div>
-          <div class="flex items-center gap-1.5 pt-1">
-            <button onclick="resolveConfirmation('${p.id}','confirm')" class="alan-btn-primary text-[11.5px] px-3 py-1">Confirm</button>
-            <button onclick="correctConfirmation('${p.id}', ${JSON.stringify(p.proposed_text).replaceAll('"', "&quot;")})" class="alan-btn-secondary text-[11.5px] px-3 py-1">Edit</button>
-            <button onclick="resolveConfirmation('${p.id}','drop')" class="text-[11.5px] px-2 py-1 text-[#8A8FB0] hover:text-[#ED4E4E]">Drop</button>
-          </div>
-        </div>`).join("")}
+          ${isEditing ? `
+            <form onsubmit="saveConfirmationEdit(event, '${p.id}')" class="pt-1 space-y-1.5">
+              <input data-confirm-edit="${p.id}" type="text" value="${esc(p.proposed_text)}" placeholder="What did the doctor actually say?"
+                class="w-full h-9 px-3 rounded-full bg-[#F5F8FE] border border-[#5B5BE6] text-[12px] text-[#1F2340] focus:outline-none" />
+              <div class="flex items-center gap-1.5">
+                <button type="submit" class="alan-btn-primary text-[11.5px] px-3 py-1">Save</button>
+                <button type="button" onclick="cancelConfirmationEdit()" class="alan-btn-secondary text-[11.5px] px-3 py-1">Cancel</button>
+              </div>
+            </form>` : `
+            <div class="flex items-center gap-1.5 pt-1">
+              <button onclick="resolveConfirmation('${p.id}','confirm')" class="alan-btn-primary text-[11.5px] px-3 py-1">Confirm</button>
+              <button onclick="correctConfirmation('${p.id}')" class="alan-btn-secondary text-[11.5px] px-3 py-1">Edit</button>
+              <button onclick="resolveConfirmation('${p.id}','drop')" class="text-[11.5px] px-2 py-1 text-[#8A8FB0] hover:text-[#ED4E4E]">Drop</button>
+            </div>`}
+        </div>`;
+      }).join("")}
     </div>`;
 }
 
@@ -2902,13 +4900,29 @@ async function resolveConfirmation(itemId, action, correctedText = "") {
     body: JSON.stringify({ action, corrected_text: correctedText }),
   });
   if (!res.ok) return;
+  editingConfirmationId = null;
   appState = (await res.json()).state;
   renderAll();
 }
-function correctConfirmation(itemId, current) {
-  const fixed = window.prompt("What did the doctor actually say?", current);
-  if (fixed === null || !fixed.trim()) return;
-  resolveConfirmation(itemId, "correct", fixed.trim());
+function correctConfirmation(itemId) {
+  editingConfirmationId = itemId;
+  renderAll();
+  const inputs = document.querySelectorAll(`[data-confirm-edit="${itemId}"]`);
+  const visibleInp = Array.from(inputs).find(el => el.offsetParent !== null) || inputs[0];
+  if (visibleInp) { visibleInp.focus(); visibleInp.select(); }
+}
+function cancelConfirmationEdit() {
+  editingConfirmationId = null;
+  renderAll();
+}
+function saveConfirmationEdit(ev, itemId) {
+  if (ev && ev.preventDefault) ev.preventDefault();
+  const formInp = ev && ev.target && ev.target.querySelector ? ev.target.querySelector(`[data-confirm-edit="${itemId}"]`) : null;
+  const fallback = document.querySelector(`[data-confirm-edit="${itemId}"]`);
+  const inp = formInp || fallback;
+  const fixed = (inp ? inp.value : "").trim();
+  if (!fixed) return;
+  resolveConfirmation(itemId, "correct", fixed);
 }
 
 function renderVisitCardHTML(v, showTimelineLink = true) {
@@ -2943,12 +4957,26 @@ function renderVisitCardHTML(v, showTimelineLink = true) {
     </div>`;
 }
 
+function dismissDeletedVisitNotices() {
+  deletedVisitNotices = [];
+  renderVisitsView();
+}
+
 function renderVisitsView() {
   const el = document.getElementById("visits-list");
   const visits = appState.visits || [];
   const pendingHTML = renderConfirmationCard();
+  const noticeHTML = deletedVisitNotices.length ? `
+    <div class="alan-card-alert p-3.5 space-y-2">
+      <div class="flex items-start justify-between gap-2">
+        <div class="text-[12px] font-semibold text-[#1F2340]">Your copy was deleted</div>
+        <button type="button" onclick="dismissDeletedVisitNotices()" class="text-[11px] font-semibold text-[#8A8FB0] hover:text-[#1F2340]">Dismiss</button>
+      </div>
+      ${deletedVisitNotices.map(msg => `<p class="text-[11.5px] text-[#5C4A3B] leading-relaxed">${esc(msg)}</p>`).join("")}
+    </div>` : "";
   if (!visits.length) {
     el.innerHTML = `
+      ${noticeHTML}
       ${pendingHTML}
       <div class="alan-card p-6 text-center space-y-3.5 mt-2">
         <div class="text-[15px] font-semibold text-[#1F2340]">Ready for your consultation</div>
@@ -2958,13 +4986,20 @@ function renderVisitsView() {
     return;
   }
   el.innerHTML = `
+    ${noticeHTML}
     ${pendingHTML}
     <div class="space-y-3.5 pt-1">
       ${visits.map(v => `
         <div class="space-y-1">
           ${renderVisitCardHTML(v, false)}
-          <div class="flex justify-end px-2">
-            <button onclick="deleteMyCopy('${v.id}')" class="text-[11.5px] text-[#8A8FB0] hover:text-[#ED4E4E]">Delete my copy</button>
+          <div class="flex items-center justify-end gap-2 px-2">
+            ${confirmingDeleteVisitId === v.id ? `
+              <span class="text-[11px] text-[#5C4A3B]">Delete your copy?</span>
+              <button onclick="confirmDeleteMyCopy('${v.id}')" class="text-[11px] font-semibold text-[#ED4E4E] hover:underline">Confirm delete</button>
+              <button onclick="cancelDeleteMyCopy()" class="text-[11px] text-[#8A8FB0] hover:text-[#1F2340]">Cancel</button>
+            ` : `
+              <button onclick="deleteMyCopy('${v.id}')" class="text-[11.5px] text-[#8A8FB0] hover:text-[#ED4E4E]">Delete my copy</button>
+            `}
           </div>
         </div>`).join("")}
     </div>`;
@@ -3087,25 +5122,29 @@ function renderMemoryView() {
   el.innerHTML = `<div class="space-y-3 pt-1">${sentHTML}${escHTML}</div>`;
 }
 
-// Follow-up emails (with Gate A1 end-of-visit confirmation & Rule A10 deleteMyCopy)
-let followupDrafts = null;
+// Follow-up emails (persisted on appState.visits · Gate A1 end-of-visit & Rule A10 deleteMyCopy)
+function getVisitById(visitId) {
+  return ((appState && appState.visits) || []).find(v => v.id === visitId) || null;
+}
 async function draftFollowups(visitId) {
-  const btn = document.getElementById(`fu-btn-${visitId}`);
-  if (btn) { btn.disabled = true; btn.textContent = "Writing…"; }
+  document.querySelectorAll(`[data-fu-btn="${visitId}"]`).forEach(btn => {
+    btn.disabled = true;
+    btn.textContent = "Writing…";
+  });
+  delete followupErrors[visitId];
   try {
     const res = await fetch(`/api/visits/${visitId}/followups/draft`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "claude-sonnet" }),
+      body: JSON.stringify({ model: currentModel }),
     });
-    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
-    const data = await res.json();
-    followupDrafts = { visitId, send: data.send, ...data.drafts };
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || res.statusText);
     appState = data.state;
     renderAll();
   } catch (e) {
-    alert("Could not draft follow-ups: " + e.message);
-    if (btn) { btn.disabled = false; btn.textContent = "Write follow-ups"; }
+    followupErrors[visitId] = "Could not draft follow-ups: " + e.message;
+    renderAll();
   }
 }
 async function confirmVisitEnded(visitId) {
@@ -3116,9 +5155,6 @@ async function confirmVisitEnded(visitId) {
   });
   if (!res.ok) return;
   appState = (await res.json()).state;
-  if (followupDrafts && followupDrafts.visitId === visitId) {
-    followupDrafts.send = { status: "allowed", blocked_reason: null };
-  }
   renderAll();
 }
 function markOpened(visitId, which) {
@@ -3128,32 +5164,112 @@ function markOpened(visitId, which) {
     body: JSON.stringify({ which }),
   }).catch(() => {});
 }
-async function deleteMyCopy(visitId) {
-  if (!window.confirm("Delete your copy of this appointment? This cannot be undone.")) return;
+function deleteMyCopy(visitId) {
+  confirmingDeleteVisitId = visitId;
+  renderVisitsView();
+}
+function cancelDeleteMyCopy() {
+  confirmingDeleteVisitId = null;
+  renderVisitsView();
+}
+async function confirmDeleteMyCopy(visitId) {
+  confirmingDeleteVisitId = null;
   const res = await fetch(`/api/visits/${visitId}/delete-my-copy`, { method: "POST" });
-  if (!res.ok) return;
+  if (!res.ok) { renderVisitsView(); return; }
   const data = await res.json();
   appState = data.state;
-  if (followupDrafts && followupDrafts.visitId === visitId) followupDrafts = null;
-  renderAll();
+  delete followupErrors[visitId];
   if (data.still_with_doctor && data.still_with_doctor.length) {
-    window.alert(data.still_with_doctor.join("\n\n"));
+    deletedVisitNotices = data.still_with_doctor.slice();
   }
+  renderAll();
 }
 function mailtoLink(to, subject, body) {
   return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
-function copyDraft(which) {
-  const d = followupDrafts && followupDrafts[which];
-  if (d) navigator.clipboard.writeText(`${d.subject}\n\n${d.body}`);
+async function copyDraft(visitId, which, btnEl) {
+  const v = getVisitById(visitId);
+  const d = v && v.followup_drafts && v.followup_drafts[which];
+  if (!d) return;
+  const fullText = `${d.subject}\n\n${d.body}`;
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(fullText);
+      copied = true;
+    }
+  } catch (_) {}
+  if (!copied) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = fullText;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      copied = true;
+    } catch (_) {}
+  }
+  const btn = btnEl || document.querySelector(`[data-copy-btn="${visitId}-${which}"]`);
+  if (btn && copied) {
+    btn.textContent = "Copied ✓";
+    setTimeout(() => { if (btn) btn.textContent = "Copy"; }, 1600);
+  }
 }
 function renderFollowupDrafts(visitId) {
-  if (!followupDrafts || followupDrafts.visitId !== visitId) {
-    return `<button id="fu-btn-${visitId}" onclick="draftFollowups('${visitId}')" class="alan-btn-secondary text-[11.5px] px-3.5 py-1.5">Write follow-ups</button>`;
+  const v = getVisitById(visitId);
+  if (!v) return "";
+  const docPayload = (v.followup_payload && v.followup_payload.doctor) || {};
+  const normalizeList = (arr) => (arr || [])
+    .map(item => (typeof item === "string" ? item : (item && item.text) || ""))
+    .map(s => s.trim())
+    .filter(Boolean);
+  const addedPoints = normalizeList(
+    (docPayload.patient_added_points && docPayload.patient_added_points.length)
+      ? docPayload.patient_added_points
+      : (v.patient_added_points || v.followup_points)
+  );
+  const uncoveredPoints = normalizeList(
+    (docPayload.uncovered_from_checklist && docPayload.uncovered_from_checklist.length)
+      ? docPayload.uncovered_from_checklist
+      : (v.uncovered_from_checklist || v.uncovered_points)
+  );
+
+  const extraBlocks = [
+    addedPoints.length ? `
+      <div class="rounded-2xl bg-[#F0F3FE] border border-[#E3E7FD] px-3 py-2 space-y-1">
+        <div class="text-[10.5px] font-semibold text-[#5B5BE6]">Points you added for follow-up</div>
+        <ul class="list-disc pl-4 space-y-0.5 text-[11.5px] text-[#353C5C]">
+          ${addedPoints.map(p => `<li>${esc(p)}</li>`).join("")}
+        </ul>
+      </div>` : "",
+    uncoveredPoints.length ? `
+      <div class="rounded-2xl bg-[#FEF3E5] border border-[#F9DEC2] px-3 py-2 space-y-1">
+        <div class="text-[10.5px] font-semibold text-[#EE6C3A]">Uncovered from your checklist</div>
+        <ul class="list-disc pl-4 space-y-0.5 text-[11.5px] text-[#5C4A3B]">
+          ${uncoveredPoints.map(p => `<li>${esc(p)}</li>`).join("")}
+        </ul>
+      </div>` : "",
+  ].filter(Boolean).join("");
+
+  const errHTML = followupErrors[visitId] ? `
+    <div class="alan-card-alert p-2.5 text-[11.5px] text-[#9A421E]">${esc(followupErrors[visitId])}</div>` : "";
+
+  const drafts = v.followup_drafts;
+  if (!drafts || (!drafts.patient && !drafts.doctor)) {
+    return `
+      <div class="space-y-2">
+        ${extraBlocks}
+        ${errHTML}
+        <button data-fu-btn="${visitId}" onclick="draftFollowups('${visitId}')" class="alan-btn-secondary text-[11.5px] px-3.5 py-1.5">Write follow-ups</button>
+      </div>`;
   }
-  const blocked = followupDrafts.send && followupDrafts.send.status === "blocked";
+  const blocked = !v.ended_at;
+  const blockedReason = "The end of the appointment has not been confirmed yet.";
   const card = (which, label, cls) => {
-    const d = followupDrafts[which];
+    const d = drafts[which];
     if (!d) return "";
     return `
       <div class="${cls} p-3 space-y-1.5">
@@ -3164,20 +5280,25 @@ function renderFollowupDrafts(visitId) {
           ${blocked
             ? `<span class="text-[11px] px-3 py-1 rounded-full bg-white/70 text-[#8A8FB0] cursor-not-allowed">Email</span>`
             : `<a href="${mailtoLink("", d.subject, d.body)}" onclick="markOpened('${visitId}','${which}')" class="alan-btn-primary text-[11px] px-3 py-1">Email</a>`}
-          <button onclick="copyDraft('${which}')" class="alan-btn-secondary text-[11px] px-3 py-1">Copy</button>
+          <button data-copy-btn="${visitId}-${which}" type="button" onclick="copyDraft('${visitId}','${which}',this)" class="alan-btn-secondary text-[11px] px-3 py-1">Copy</button>
         </div>
       </div>`;
   };
   return `
     <div class="space-y-2">
+      ${extraBlocks}
+      ${errHTML}
       ${card("patient", "To you", "alan-card-blue")}
       ${card("doctor", "To your doctor", "alan-card-lav")}
       ${blocked
         ? `<div class="alan-card-alert p-3 space-y-2">
-             <p class="text-[11.5px] text-[#5C4A3B]">${esc(followupDrafts.send.blocked_reason)}</p>
+             <p class="text-[11.5px] text-[#5C4A3B]">${esc(blockedReason)}</p>
              <button onclick="confirmVisitEnded('${visitId}')" class="alan-btn-primary text-[11.5px] px-3.5 py-1.5">The appointment is finished</button>
            </div>`
-        : `<p class="text-[10.5px] text-[#8A8FB0]">Sent from your own email. Nothing is sent on your behalf.</p>`}
+        : `<div class="flex items-center justify-between gap-2">
+             <p class="text-[10.5px] text-[#8A8FB0]">Sent from your own email. Nothing is sent on your behalf.</p>
+             <button data-fu-btn="${visitId}" onclick="draftFollowups('${visitId}')" class="text-[10.5px] font-semibold text-[#5B5BE6] hover:underline shrink-0">Refresh</button>
+           </div>`}
     </div>`;
 }
 
@@ -3256,11 +5377,34 @@ const DZ_STATUS = {
   not_raised: ["Not raised", ""], open: ["Waiting", ""],
 };
 
-// Appointments Alan knows about (demo data). Several upcoming -> she picks one (step 1 edge case).
-const DZ_APPOINTMENTS = [
-  { id: "rdv_1", doctor: "Dr. Lucas Picard", specialty: "Oncologist", when: "Today · 14:30", date: "2027-01-13" },
-  { id: "rdv_2", doctor: "Dr. Inès Morel", specialty: "Dermatologist", when: "Tue Mar 9 · 10:00", date: "2027-03-09" },
-];
+// Appointments built dynamically from appState.appointments + appState.specialists (syncs with seed_camille.py & apts demo toggle).
+function getDuringAppointments() {
+  const specs = (appState && appState.specialists) || [];
+  const specById = Object.fromEntries(specs.map(s => [s.id, s]));
+  const scheduled = ((appState && appState.appointments) || [])
+    .filter(a => (a.status || "scheduled") === "scheduled");
+  if (scheduled.length) {
+    return scheduled.map(a => {
+      const sp = specById[a.specialist_id] || {};
+      const dateStr = a.date || VISIT_INFO.date;
+      const loc = a.location || sp.hospital || "";
+      return {
+        id: a.id,
+        doctor: sp.name || VISIT_INFO.doctor,
+        specialty: sp.specialty || a.specialty || VISIT_INFO.specialty,
+        when: loc ? `${formatVisitDateShort(dateStr)} · ${loc}` : formatVisitDateShort(dateStr),
+        date: dateStr,
+      };
+    });
+  }
+  return [{
+    id: "apt_fallback",
+    doctor: VISIT_INFO.doctor,
+    specialty: VISIT_INFO.specialty,
+    when: `${formatVisitDateShort(VISIT_INFO.date)} · ${VISIT_INFO.hospital}`,
+    date: VISIT_INFO.date,
+  }];
+}
 const DZ_DURATIONS = ["A few days", "A few weeks", "Several months", "Over a year", "I'm not sure"];
 const DZ_ACTIVE = ["QUICK_QUESTIONS", "LOAD_CHECKLIST", "CONSENT_GIVEN", "NO_AUDIO", "LISTEN", "END_CHECK", "PAUSED", "RECAP", "ASK_MO"];
 
@@ -3306,14 +5450,14 @@ function dzVisit() { return dz && dz.visit; }
 // ---- lifecycle -------------------------------------------------------------
 function dzListLabel(v) { return v && v.brief_source === "quick_questions" ? "from your answers" : "from your brief"; }
 function dzInit() {
-  stopMic(); stopChatMic(false);
-  if (dz) { dzStopListening(); dzAskStop(); clearInterval(dz.timer); }
+  stopMic({ discard: true }); stopChatMic(false);
+  if (dz) { dzStopListening({ discard: true }); dzAskStop(); clearInterval(dz.timer); }
   if (window.speechSynthesis) speechSynthesis.cancel();
   dz = { visit: null, screen: "loading", tab: "list", t: 0, timer: null, micMode: dzStore("dz.mode") || "demo", demoIdx: 0,
-         chat: [], signalDismissed: false, interim: "", notice: "", busy: false, queue: Promise.resolve(),
-         recog: null, listening: false, lastFinalT: 0, error: "", handoffErr: "", consent: { doctor: false, member: false },
+         chat: [], signalDismissed: false, interim: "", capWarning: "", capTimer: null, notice: "", busy: false, queue: Promise.resolve(),
+         recog: null, listening: false, restartTimer: null, lastFinalT: 0, error: "", handoffErr: "", consent: { doctor: false, member: false },
          lang: dzStore("dz.lang") || "en-US", appt: null, current: null,
-         askRec: null, askListening: false, askInterim: "", askNotice: "", askType: false,
+         askLive: null, askRec: null, askStream: null, askCapTimer: null, askListening: false, askTranscribing: false, askInterim: "", askFinalText: "", askCurrentInterim: "", askNotice: "", askType: false,
          quick: { step: 0, reason: "", duration: "", point: "", points: [] } };
   dzMount();
 }
@@ -3343,7 +5487,7 @@ function dzChoosePhase(phase) {
 // "Choosing During early" is safe: no mic until consent + her start.
 async function openDuring(appt) {
   if (!dz) dzInit();
-  dz.appt = appt || DZ_APPOINTMENTS[0];
+  dz.appt = appt || getDuringAppointments()[0];
   dz.screen = "loading"; dzRender();
   try {
     const { visit } = await dzApi("/start", { appointment: dz.appt, use_demo_brief: false, quick_answers: [], end_in_seconds: DZ_DEMO_END_IN, lang: dz.lang });
@@ -3352,10 +5496,14 @@ async function openDuring(appt) {
   } catch (e) { dz.error = e.message; dz.screen = "error"; }
   dzRender();
 }
-function dzPickAppointment(id) { openDuring(DZ_APPOINTMENTS.find((a) => a.id === id)); }
+function dzPickAppointment(id) {
+  const appts = getDuringAppointments();
+  openDuring(appts.find((a) => a.id === id) || appts[0]);
+}
 function dzResumeVisit(v) {
   dzInit();
-  dz.visit = v; dz.t = v.elapsed || 0; dz.appt = v.appointment || DZ_APPOINTMENTS[0];
+  dz.visit = v; dz.t = v.elapsed || 0; dz.appt = v.appointment || getDuringAppointments()[0];
+  if (v.lang) dz.lang = v.lang;
   if (v.consent) dz.consent = { ...v.consent };
   const map = { QUICK_QUESTIONS: "quick", LOAD_CHECKLIST: "checklist", CONSENT_GIVEN: "consent", NO_AUDIO: "noaudio", RECAP: "recap", ASK_MO: "ask" };
   if (["LISTEN", "END_CHECK", "PAUSED"].includes(v.state)) {
@@ -3379,7 +5527,7 @@ function dzClose() {
   openOnboarding();
 }
 function dzExit() {
-  if (dz) { dzStopListening(); dzAskStop(); clearInterval(dz.timer); }
+  if (dz) { dzStopListening({ discard: true }); dzAskStop(); clearInterval(dz.timer); }
   if (window.speechSynthesis) speechSynthesis.cancel();
   const el = document.getElementById("during-screen");
   el.className = "hidden"; el.innerHTML = "";
@@ -3421,13 +5569,14 @@ function dzViewPhases() {
   </div>`;
 }
 function dzViewAppointments() {
-  const rows = DZ_APPOINTMENTS.map((a) => `<button class="dz-row dz-phase" style="border:0;border-bottom:1px solid var(--dz-border);background:none;margin:0" onclick="dzPickAppointment('${a.id}')">
+  const appts = getDuringAppointments();
+  const rows = appts.map((a) => `<button class="dz-row dz-phase" style="border:0;border-bottom:1px solid var(--dz-border);background:none;margin:0" onclick="dzPickAppointment('${a.id}')">
       <div class="dz-row-ic">${dzIcon("list")}</div>
       <div style="flex:1"><div class="dz-row-t">${esc(a.doctor)}</div><div class="dz-row-s">${esc(a.specialty)} · ${esc(a.when)}</div></div>
       <span style="color:var(--dz-muted)">›</span></button>`).join("");
   return dzHead() + `<div class="dz-scroll">
     <h1 class="dz-stat">Which appointment?</h1>
-    <p class="dz-sub">You have several upcoming visits. Pick the one you're at.</p>
+    <p class="dz-sub">${appts.length > 1 ? "You have several upcoming visits. Pick the one you're at." : "Confirm the appointment you're at."}</p>
     <div class="dz-card">${rows}</div></div>`;
 }
 function dzViewLoading() { return dzHead() + `<div class="dz-scroll"><p class="dz-sub">Preparing your checklist…</p></div>`; }
@@ -3489,7 +5638,7 @@ function dzViewQuick(v) {
 }
 function dzViewChecklist(v) {
   const src = { brief: "your Before brief", demo: "the demo brief", quick_questions: "your answers" }[v.brief_source] || "your brief";
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const canMic = supportsAudioCapture();
   return dzHead() + `<div class="dz-scroll">
     <div class="dz-overline" style="margin-bottom:8px">In the waiting room</div>
     <h1 class="dz-stat">${v.checklist.length} points to cover</h1>
@@ -3507,7 +5656,7 @@ function dzViewChecklist(v) {
       <button class="${dz.lang === "en-US" ? "on" : ""}" onclick="dzSetLang('en-US')">English</button>
       <button class="${dz.lang === "fr-FR" ? "on" : ""}" onclick="dzSetLang('fr-FR')">Français</button>
     </div></div>
-    ${dz.micMode === "speech" && !SR ? '<p class="dz-sub" style="text-align:center;margin-top:6px">Speech recognition is unavailable in this browser — switch to Demo or type lines manually.</p>' : ""}
+    ${dz.micMode === "speech" && !canMic ? '<p class="dz-sub" style="text-align:center;margin-top:6px">Audio capture is unavailable in this browser — switch to Demo or type lines manually.</p>' : ""}
     <div style="height:16px"></div>
     <button class="dz-btn dz-btn-primary dz-btn-block" ${dz.consent.member ? "" : "disabled"} onclick="dzGoConsent()">I'm entering the consultation</button>
     <p class="dz-sub" style="text-align:center;margin-top:8px">Nothing is recorded until the doctor agrees.</p>
@@ -3546,7 +5695,7 @@ function dzViewListen(v) {
     const spans = v.spans.map((s) => `<p>${esc(s.text)}${s.confidence < 0.6 ? ' <span class="dz-chip" style="cursor:default;padding:2px 8px;font-size:11px">to verify</span>' : ""}</p>`).join("");
     const gaps = v.gaps.map((g) => `<p class="gap">Listening interrupted ${g.from}–${g.to}</p>`).join("");
     body = `<div class="dz-card dz-tx">${spans || '<p class="dz-sub" style="margin:0">Nothing heard yet.</p>'}${gaps}</div>
-      <div class="dz-live">${esc(dz.interim || dz.notice)}</div>`;
+      <div class="dz-live">${esc(dz.interim || dz.capWarning || dz.notice)}</div>`;
   }
   const manual = dz.tab === "tx" ? `<form class="dz-composer" style="margin-bottom:10px" onsubmit="dzManualSpan(event)"><span class="plus">${dzIcon("plus")}</span>
       <input id="dz-manual" class="dz-field" placeholder="Add a spoken line manually" autocomplete="off" />
@@ -3619,21 +5768,23 @@ function dzViewAsk(v) {
     ? `<div class="dz-bubble me">${esc(m.text)}</div><div class="dz-lu">read ✓✓</div>`
     : `<div class="dz-bubble mo">${m.html}</div>`).join("");
   const now = new Date(); const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const canMic = supportsAudioCapture();
   const listening = dz.askListening;
-  const status = listening ? (dz.askInterim ? esc(dz.askInterim) : "Listening…")
-    : dz.askNotice ? esc(dz.askNotice) : "Tap and speak";
-  const voice = SR ? `<div style="display:flex;flex-direction:column;align-items:center;gap:8px">
-      <button class="dz-mic-big ${listening ? "on" : ""}" onclick="dzAskMic()" aria-label="${listening ? "Stop" : "Talk to Mo"}">${dzIcon("mic")}</button>
-      <div class="dz-live" style="margin:0;text-align:center;font-style:${dz.askInterim ? "italic" : "normal"}">${status}</div>
+  const transcribing = dz.askTranscribing;
+  const status = transcribing ? "Transcribing…"
+    : listening ? (dz.askInterim ? esc(dz.askInterim) : "Listening… tap to send")
+    : dz.askNotice ? esc(dz.askNotice) : "Tap to speak";
+  const voice = canMic ? `<div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+      <button class="dz-mic-big ${listening ? "on" : ""}" ${transcribing ? "disabled" : ""} onclick="dzAskMic()" aria-label="${listening ? "Stop and send" : "Talk to Mo"}">${dzIcon("mic")}</button>
+      <div class="dz-live" style="margin:0;text-align:center;font-style:${listening || transcribing ? "italic" : "normal"}">${status}</div>
       ${dz.askType ? "" : `<button class="dz-linkbtn" style="color:var(--dz-muted)" onclick="dzAskTypeMode()">Type instead</button>`}
     </div>` : "";
-  const typed = !SR || dz.askType ? `<form class="dz-composer" style="margin-top:10px" onsubmit="dzAskSubmit(event)">
+  const typed = !canMic || dz.askType ? `<form class="dz-composer" style="margin-top:10px" onsubmit="dzAskSubmit(event)">
       <input id="dz-ask" class="dz-field" placeholder="Your message" autocomplete="off" />
       <button class="dz-send" aria-label="Send">${dzIcon("send")}</button></form>` : "";
   const speakBtn = `<button class="dz-icon-btn" onclick="dzToggleSpeak()" aria-label="${dz.speak ? "Mute Mo's voice" : "Unmute Mo's voice"}">${dzIcon(dz.speak ? "speaker" : "mute")}</button>`;
   return dzHead(`${speakBtn}<button class="dz-btn dz-btn-secondary" style="padding:8px 14px;font-size:13px" onclick="dzHandoff()">Finish</button>`) +
-    `<div class="dz-scroll" data-autoscroll style="padding-bottom:${dz.askType || !SR ? 260 : 210}px">
+    `<div class="dz-scroll" data-autoscroll style="padding-bottom:${dz.askType || !canMic ? 260 : 210}px">
       <div class="dz-sep">Today at ${hhmm}</div>
       <div class="dz-bubble mo">I'm here. Ask me out loud: &ldquo;Did I forget anything?&rdquo;</div>
       ${msgs}
@@ -3684,7 +5835,18 @@ async function dzUseDemoBrief() {
 function dzGoConsent() { dz.screen = "consent"; dzRender(); }
 function dzSetConsent(k) { dz.consent[k] = !dz.consent[k]; dzRender(); }
 function dzSetMode(m) { dz.micMode = m; dzStore("dz.mode", m); dzRender(); }
-function dzSetLang(l) { dz.lang = l; dzStore("dz.lang", l); dzRender(); }
+async function dzSetLang(l) {
+  if (!dz) return;
+  dz.lang = l;
+  dzStore("dz.lang", l);
+  if (dz.visit) {
+    try {
+      const r = await dzApi("/lang", { lang: l });
+      if (r && r.visit) dz.visit = r.visit;
+    } catch (_) {}
+  }
+  dzRender();
+}
 async function dzRefused() {
   dzSafe(async () => {
     dz.visit = (await dzApi("/consent", { doctor: false, member: dz.consent.member, mic_available: true })).visit;
@@ -3751,6 +5913,7 @@ async function dzTick() {
 }
 async function dzEndAnswer(answer) {
   dzSafe(async () => {
+    if (answer === "finished") await dzStopListening({ discard: false });
     dz.visit = (await dzApi("/end-answer", { answer, t: dz.t })).visit;
     if (answer === "finished") dzToRecap(); else dzRender();
   });
@@ -3764,13 +5927,14 @@ async function dzResume() {
 }
 async function dzFinish() {
   dzSafe(async () => {
+    await dzStopListening({ discard: false });
     await dzEnqueue(async () => {});
     await dzApi("/tick", { t: dz.t, pressed_terminer: true });   // T18: no modal after Terminer
     dz.visit = (await dzApi("/finish", {})).visit;
     dzToRecap();
   });
 }
-function dzToRecap() { dzStopListening(); clearInterval(dz.timer); dz.screen = "recap"; updateDynamicIslandAndOrb(); dzRender(); }
+function dzToRecap() { dzStopListening({ discard: false }); clearInterval(dz.timer); dz.screen = "recap"; updateDynamicIslandAndOrb(); dzRender(); }
 async function dzCoveredByMe(id) {
   dzSafe(async () => { dz.visit = (await dzApi("/covered-by-member/" + id, {})).visit; dz.signalDismissed = true; dzRender(); });
 }
@@ -3807,42 +5971,224 @@ function dzToggleSpeak() {
   if (!dz.speak && window.speechSynthesis) speechSynthesis.cancel();
   dzRender();
 }
-function dzAskMic() { if (dz.askListening) dzAskStop(); else dzAskListen(); }
-function dzAskStop() {
-  dz.askListening = false; dz.askInterim = "";
-  if (dz.askRec) { try { dz.askRec.onend = null; dz.askRec.abort(); } catch (_) {} dz.askRec = null; }
+function dzAskMic() {
+  if (!dz || dz.askTranscribing) return;
+  if (dz.askListening) dzAskStopAndSend();
+  else dzAskListen();
 }
-function dzAskListen() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR || !dz || dz.screen !== "ask") return;
+function dzAskStop() {
+  if (!dz) return;
+  if (dz.askCapTimer) { dz.askCapTimer.stop(); dz.askCapTimer = null; }
+  dz.askListening = false;
+  dz.askTranscribing = false;
+  dz.askInterim = "";
+  dz.askFinalText = "";
+  dz.askCurrentInterim = "";
+  if (dz.askLive) {
+    const live = dz.askLive;
+    dz.askLive = null;
+    live.stop({ discard: true }).catch(() => {});
+  }
+  if (dz.askRec) { try { dz.askRec.abort(); } catch (_) {} dz.askRec = null; }
+  if (dz.askStream) { stopMediaStream(dz.askStream); dz.askStream = null; }
+}
+function dzArmAskCapTimer() {
+  if (!dz) return;
+  if (dz.askCapTimer) { dz.askCapTimer.stop(); dz.askCapTimer = null; }
+  dz.askCapTimer = createMicCapTimer({
+    maxSeconds: MIC_MAX_ASK_MO_SEC,
+    onExpire: () => {
+      if (dz) dz.askCapTimer = null;
+      if (dz && dz.askListening) dzAskStopAndSend();
+    },
+  });
+}
+async function dzAskListenFallback() {
+  if (!dz || dz.screen !== "ask") return;
+  if (typeof window.MediaRecorder !== "function") {
+    dz.askNotice = "Audio capture unavailable — type your message below.";
+    dz.askType = true;
+    dzRender();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (!dz || dz.screen !== "ask") {
+      stopMediaStream(stream);
+      return;
+    }
+    const rec = createSegmentRecorder(stream, pickSupportedAudioMimeType());
+    dz.askStream = stream;
+    dz.askRec = rec;
+    dz.askListening = true;
+    dzArmAskCapTimer();
+    rec.start();
+    dzRender();
+  } catch (err) {
+    if (!dz) return;
+    dz.askListening = false;
+    dz.askRec = null;
+    dz.askStream = null;
+    dz.askNotice = formatMicError(err, "you can type instead");
+    if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+      dz.askType = true;
+    }
+    dzRender();
+  }
+}
+async function dzAskListen() {
+  if (!dz || dz.screen !== "ask" || dz.askListening || dz.askTranscribing) return;
+  if (!supportsAudioCapture()) {
+    dz.askNotice = "Audio capture unavailable — type your message below.";
+    dz.askType = true;
+    dzRender();
+    return;
+  }
   if (window.speechSynthesis) speechSynthesis.cancel();     // do not record Mo's own voice
   dzAskStop();
-  const rec = new SR();
-  rec.lang = dz.lang; rec.continuous = false; rec.interimResults = true;
-  dz.askRec = rec; dz.askListening = true; dz.askNotice = "";
-  let finalText = "";
-  rec.onresult = (e) => {
-    let interim = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      if (e.results[i].isFinal) finalText += e.results[i][0].transcript; else interim += e.results[i][0].transcript;
+  dz.askNotice = "";
+  dz.askInterim = "";
+  dz.askFinalText = "";
+  dz.askCurrentInterim = "";
+
+  if (supportsLiveAudioStream()) {
+    const live = createLiveTranscriber({
+      lang: dz.lang,
+      onInterim: (text) => {
+        if (!dz || !dz.askListening) return;
+        dz.askCurrentInterim = text;
+        dz.askInterim = [dz.askFinalText, text].filter(Boolean).join(" ");
+        const liveEl = document.querySelector("#during-screen .dz-dock .dz-live");
+        if (liveEl) liveEl.textContent = dz.askInterim || "Listening… tap to send";
+      },
+      onFinal: (text) => {
+        if (!dz) return;
+        dz.askCurrentInterim = "";
+        dz.askFinalText = [dz.askFinalText, text].filter(Boolean).join(" ");
+        dz.askInterim = dz.askFinalText;
+        const liveEl = document.querySelector("#during-screen .dz-dock .dz-live");
+        if (liveEl) liveEl.textContent = dz.askInterim || "Listening… tap to send";
+      },
+      onTimeout: (msg) => {
+        if (!dz) return;
+        if (dz.askCapTimer) { dz.askCapTimer.stop(); dz.askCapTimer = null; }
+        if (dz.askLive === live) dz.askLive = null;
+        dz.askListening = false;
+        dz.askTranscribing = false;
+        const captured = [dz.askFinalText, dz.askCurrentInterim].filter(Boolean).join(" ").trim();
+        dz.askFinalText = "";
+        dz.askCurrentInterim = "";
+        dz.askInterim = "";
+        dz.askNotice = msg;
+        if (captured) {
+          dzAsk(captured);
+        } else {
+          dzRender();
+        }
+      },
+      onError: (err) => {
+        if (!dz) return;
+        dz.askNotice = "Live transcription: " + err.message;
+        const liveEl = document.querySelector("#during-screen .dz-dock .dz-live");
+        if (liveEl) liveEl.textContent = dz.askInterim || dz.askNotice;
+      },
+      onClose: ({ unexpected }) => {
+        if (unexpected && dz && dz.askLive === live && dz.askListening) {
+          if (dz.askCapTimer) { dz.askCapTimer.stop(); dz.askCapTimer = null; }
+          dz.askLive = null;
+          dz.askListening = false;
+          dzRender();
+        }
+      },
+    });
+    dz.askLive = live;
+    try {
+      await live.start();
+      if (!dz || dz.screen !== "ask" || dz.askLive !== live) {
+        live.stop({ discard: true });
+        return;
+      }
+      dz.askListening = true;
+      dzArmAskCapTimer();
+      dzRender();
+      return;
+    } catch (err) {
+      if (dz && dz.askLive === live) dz.askLive = null;
+      if (isMicHardwareOrPermissionError(err)) {
+        if (!dz) return;
+        dz.askListening = false;
+        dz.askNotice = formatMicError(err, "you can type instead");
+        if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+          dz.askType = true;
+        }
+        dzRender();
+        return;
+      }
+      // WS failed before ready -> fall back to MediaRecorder -> POST /api/transcribe
     }
-    dz.askInterim = (finalText + " " + interim).trim();
-    const live = document.querySelector("#during-screen .dz-dock .dz-live");
-    if (live) live.textContent = dz.askInterim || "Listening…";
-  };
-  rec.onerror = (e) => {
-    dz.askNotice = e.error === "no-speech" ? "I didn't hear anything. Tap the mic to try again."
-      : e.error === "not-allowed" ? "Mic blocked — you can type instead." : "Mic: " + e.error;
-    if (e.error === "not-allowed") dz.askType = true;
-  };
-  rec.onend = () => {
-    if (dz.askRec !== rec) return;
-    dz.askListening = false; dz.askRec = null; dz.askInterim = "";
-    const text = finalText.trim();
-    if (text) dzAsk(text); else dzRender();              // her question goes as soon as she stops talking
-  };
-  try { rec.start(); } catch (err) { dz.askListening = false; dz.askNotice = err.message; }
+  }
+
+  await dzAskListenFallback();
+}
+async function dzAskStopAndSend() {
+  if (!dz || !dz.askListening) return;
+  if (dz.askCapTimer) { dz.askCapTimer.stop(); dz.askCapTimer = null; }
+  const live = dz.askLive;
+  dz.askLive = null;
+  const rec = dz.askRec;
+  const stream = dz.askStream;
+  dz.askRec = null;
+  dz.askStream = null;
+  dz.askListening = false;
+  dz.askTranscribing = true;
+  dz.askNotice = "";
   dzRender();
+
+  if (live) {
+    try {
+      await live.stop({ discard: false, waitMs: 800 });
+      if (!dz) return;
+      const text = [dz.askFinalText, dz.askCurrentInterim].filter(Boolean).join(" ").trim();
+      dz.askTranscribing = false;
+      dz.askFinalText = "";
+      dz.askCurrentInterim = "";
+      dz.askInterim = "";
+      if (text) {
+        dzAsk(text);
+      } else {
+        dz.askNotice = "I didn't hear anything. Tap the mic to try again.";
+        dzRender();
+      }
+    } catch (err) {
+      if (!dz) return;
+      dz.askTranscribing = false;
+      dz.askNotice = "Transcription error: " + err.message;
+      dzRender();
+    }
+    return;
+  }
+
+  dz.askInterim = "";
+  try {
+    const blob = rec ? await rec.stopAndGetBlob() : null;
+    if (stream) stopMediaStream(stream);
+    const lang = dz ? dz.lang : "en-US";
+    const text = blob ? await transcribeAudioBlob(blob, lang) : "";
+    if (!dz) return;
+    dz.askTranscribing = false;
+    if (text) {
+      dzAsk(text);
+    } else {
+      dz.askNotice = "I didn't hear anything. Tap the mic to try again.";
+      dzRender();
+    }
+  } catch (err) {
+    if (stream) stopMediaStream(stream);
+    if (!dz) return;
+    dz.askTranscribing = false;
+    dz.askNotice = "Transcription error: " + err.message;
+    dzRender();
+  }
 }
 function dzSpeak(htmlParts, then) {
   if (!dz.speak || !window.speechSynthesis) { if (then) then(); return; }
@@ -3879,16 +6225,28 @@ async function dzHandoff() {
   dz.handoffErr = "";
   dzSafe(async () => {
     const { handoff } = await dzApi("/handoff", {});
-    if (handoff.transcript.trim().length < 10) { dz.screen = "done"; dzRender(); return; }
+    if (handoff.transcript.trim().length < 10) {
+      activeDuringVisit = null;
+      dz.screen = "done";
+      dzRender();
+      return;
+    }
     try {
       const res = await fetch("/api/visits/summarize", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ transcript: handoff.transcript, appointment_date: (dz.appt && dz.appt.date) || VISIT_INFO.date,
-                               doctor_name: (dz.appt && dz.appt.doctor) || VISIT_INFO.doctor,
-                               specialty: (dz.appt && dz.appt.specialty) || VISIT_INFO.specialty, model: currentModel }),
+        body: JSON.stringify({
+          transcript: handoff.transcript,
+          appointment_date: (dz.appt && dz.appt.date) || VISIT_INFO.date,
+          doctor_name: (dz.appt && dz.appt.doctor) || VISIT_INFO.doctor,
+          specialty: (dz.appt && dz.appt.specialty) || VISIT_INFO.specialty,
+          model: currentModel,
+          followup_points: (handoff.followup_points || []).map(p => (typeof p === "string" ? p : p.text)).filter(Boolean),
+          uncovered_points: (handoff.uncovered || []).map(u => (typeof u === "string" ? u : u.text)).filter(Boolean),
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Failed to summarize");
+      activeDuringVisit = null;
       appState = data.state; renderAll();
       dz.screen = "done"; dzRender();
     } catch (e) {                       // D12: keep the transcript, readable error + manual action
@@ -3897,40 +6255,203 @@ async function dzHandoff() {
   });
 }
 
-// ---- speech (reuses the Web Speech API, D10 restart) ------------------------
-function dzStartSpeech() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { dz.notice = "Mic unavailable here: type lines manually."; dz.micMode = "manual"; dz.tab = "tx"; return; }
-  dzStopListening(true);
-  const rec = new SR();
-  rec.lang = dz.lang; rec.continuous = true; rec.interimResults = true;
-  dz.recog = rec; dz.listening = true;
-  rec.onresult = (event) => {
-    let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const alt = event.results[i][0];
-      if (event.results[i].isFinal) dzSendSpan(alt.transcript.trim(), typeof alt.confidence === "number" && alt.confidence > 0 ? alt.confidence : 0.9);
-      else interim += alt.transcript;
+// ---- speech (Live WS PCM -> Gemini Live Transcribe, MediaRecorder fallback, D10 restart) ----
+function dzArmListenCapTimer(maxSeconds = MIC_MAX_CONTINUOUS_SEC) {
+  if (!dz) return;
+  if (dz.capTimer) { dz.capTimer.stop(); dz.capTimer = null; }
+  dz.capTimer = createMicCapTimer({
+    maxSeconds,
+    warnLastSeconds: MIC_WARNING_LAST_SEC,
+    onWarn: (warnMsg) => {
+      if (!dz) return;
+      dz.capWarning = warnMsg;
+      const liveEl = document.querySelector("#during-screen .dz-live");
+      if (liveEl) liveEl.textContent = dz.interim || dz.capWarning || dz.notice;
+    },
+    onExpire: async (limitSec) => {
+      if (!dz) return;
+      dz.capTimer = null;
+      dz.capWarning = "";
+      await dzStopListening({ discard: false });
+      if (dz) {
+        dz.notice = `Mic auto-paused after ${formatCapDuration(limitSec)} to save usage.`;
+        dzRender();
+      }
+    },
+  });
+}
+
+async function dzStartSpeechFallback() {
+  if (!dz) return;
+  if (typeof window.MediaRecorder !== "function") {
+    dz.notice = "Mic unavailable here: type lines manually.";
+    dz.micMode = "manual";
+    dz.tab = "tx";
+    dzRender();
+    return;
+  }
+  const trans = createRollingTranscriber({
+    getLang: () => (dz ? dz.lang : "en-US"),
+    onText: (text) => {
+      if (!dz) return;
+      dz.notice = "";
+      dzSendSpan(text, 0.9);
+    },
+    onTranscribingChange: (active) => {
+      if (!dz) return;
+      dz.interim = active ? "Transcribing…" : "";
+      const live = document.querySelector("#during-screen .dz-live");
+      if (live) live.textContent = dz.interim || dz.capWarning || dz.notice;
+    },
+    onError: (err) => {
+      if (!dz) return;
+      dz.notice = "Transcription error: " + err.message;
+      const live = document.querySelector("#during-screen .dz-live");
+      if (live) live.textContent = dz.interim || dz.capWarning || dz.notice;
+    },
+    onInterrupted: () => {                                // E5: restart and record the gap
+      if (!dz || !dz.listening || dz.recog !== trans || !dz.visit || dz.visit.state !== "LISTEN") return;
+      const from = dz.t;
+      dz.notice = "Listening interrupted";
+      dz.recog = null;
+      trans.stop({ discard: true }).catch(() => {});
+      dzRender();
+      dz.restartTimer = setTimeout(async () => {
+        if (!dz || !dz.listening || !dz.visit || dz.visit.state !== "LISTEN") return;
+        dz.restartTimer = null;
+        await dzStartSpeech();
+        if (dz && dz.t - from >= 3) {
+          dzEnqueue(async () => {
+            if (!dz) return;
+            dz.visit = (await dzApi("/gap", { start: from, end: dz.t, reason: "listening_interrupted" })).visit;
+            dzRender();
+          });
+        }
+      }, 1000);
+    },
+  });
+  dz.recog = trans;
+  dz.listening = true;
+  try {
+    await trans.start();
+    if (!dz || dz.recog !== trans) {
+      trans.stop({ discard: true });
+      return;
     }
-    dz.interim = interim.trim();
-    const live = document.querySelector("#during-screen .dz-live");
-    if (live) live.textContent = dz.interim;
-  };
-  rec.onerror = (e) => {
-    dz.notice = e.error === "not-allowed" ? "Mic blocked: type lines manually." : "Mic: " + e.error;
-    if (e.error === "not-allowed") { dz.listening = false; dz.micMode = "manual"; dz.tab = "tx"; dzRender(); }
-  };
-  rec.onend = () => {                                     // E5: restart and record the gap
-    if (!dz || !dz.listening || dz.recog !== rec || dz.visit.state !== "LISTEN") return;
-    const from = dz.t;
-    dz.notice = "Listening interrupted";
-    setTimeout(() => {
-      if (!dz || !dz.listening) return;
-      try { rec.start(); } catch (_) {}
-      if (dz.t - from >= 3) dzEnqueue(async () => { dz.visit = (await dzApi("/gap", { start: from, end: dz.t, reason: "listening_interrupted" })).visit; dzRender(); });
-    }, 1000);
-  };
-  try { rec.start(); } catch (e) { dz.notice = e.message; }
+    dzArmListenCapTimer(MIC_MAX_CONTINUOUS_SEC);
+  } catch (err) {
+    if (!dz) return;
+    if (dz.recog === trans) dz.recog = null;
+    dz.listening = false;
+    dz.notice = formatMicError(err, "type lines manually");
+    if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+      dz.micMode = "manual";
+      dz.tab = "tx";
+    }
+    dzRender();
+  }
+}
+
+async function dzStartSpeech() {
+  if (!dz) return;
+  if (!supportsAudioCapture()) {
+    dz.notice = "Mic unavailable here: type lines manually.";
+    dz.micMode = "manual";
+    dz.tab = "tx";
+    dzRender();
+    return;
+  }
+  dzStopListening({ discard: true });
+
+  if (supportsLiveAudioStream()) {
+    let serverMaxSec = MIC_MAX_CONTINUOUS_SEC;
+    const live = createLiveTranscriber({
+      lang: dz.lang,
+      onReady: (readyMsg) => {
+        if (readyMsg && readyMsg.max_seconds) {
+          serverMaxSec = readyMsg.max_seconds;
+          if (dz && dz.capTimer) dz.capTimer.setMaxSeconds(serverMaxSec);
+        }
+      },
+      onInterim: (text) => {
+        if (!dz) return;
+        dz.interim = text;
+        const liveEl = document.querySelector("#during-screen .dz-live");
+        if (liveEl) liveEl.textContent = dz.interim || dz.capWarning || dz.notice;
+      },
+      onFinal: (text) => {
+        if (!dz) return;
+        dz.interim = "";
+        dz.notice = "";
+        dzSendSpan(text, 0.9);
+      },
+      onTimeout: (msg) => {
+        if (!dz) return;
+        if (dz.capTimer) { dz.capTimer.stop(); dz.capTimer = null; }
+        dz.capWarning = "";
+        if (dz.recog === live) dz.recog = null;
+        dz.listening = false;
+        const leftover = (dz.interim || "").trim();
+        dz.interim = "";
+        if (leftover && leftover !== "Transcribing…") dzSendSpan(leftover, 0.9);
+        dz.notice = msg;
+        dzRender();
+      },
+      onError: (err) => {
+        if (!dz) return;
+        dz.notice = "Live transcription: " + err.message;
+        const liveEl = document.querySelector("#during-screen .dz-live");
+        if (liveEl) liveEl.textContent = dz.interim || dz.capWarning || dz.notice;
+      },
+      onClose: ({ unexpected }) => {                      // E5: restart and record the gap
+        if (!unexpected || !dz || !dz.listening || dz.recog !== live || !dz.visit || dz.visit.state !== "LISTEN") return;
+        if (dz.capTimer) { dz.capTimer.stop(); dz.capTimer = null; }
+        const from = dz.t;
+        dz.notice = "Listening interrupted";
+        dz.recog = null;
+        dzRender();
+        dz.restartTimer = setTimeout(async () => {
+          if (!dz || !dz.listening || !dz.visit || dz.visit.state !== "LISTEN") return;
+          dz.restartTimer = null;
+          await dzStartSpeech();
+          if (dz && dz.t - from >= 3) {
+            dzEnqueue(async () => {
+              if (!dz) return;
+              dz.visit = (await dzApi("/gap", { start: from, end: dz.t, reason: "listening_interrupted" })).visit;
+              dzRender();
+            });
+          }
+        }, 1000);
+      },
+    });
+    dz.recog = live;
+    dz.listening = true;
+    try {
+      await live.start();
+      if (!dz || dz.recog !== live) {
+        live.stop({ discard: true });
+        return;
+      }
+      dzArmListenCapTimer(serverMaxSec);
+      return;
+    } catch (err) {
+      if (dz && dz.recog === live) dz.recog = null;
+      if (isMicHardwareOrPermissionError(err)) {
+        if (!dz) return;
+        dz.listening = false;
+        dz.notice = formatMicError(err, "type lines manually");
+        if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+          dz.micMode = "manual";
+          dz.tab = "tx";
+        }
+        dzRender();
+        return;
+      }
+      // WS failed before ready -> seamless fallback to MediaRecorder -> POST /api/transcribe
+    }
+  }
+
+  await dzStartSpeechFallback();
 }
 // Deep links: /?during opens the guided During checklist directly; /?phases opens phase picker.
 (function () {
@@ -3940,11 +6461,74 @@ function dzStartSpeech() {
     else if (params.has("phases")) { openOnboarding(); }
   }, 300));
 })();
-function dzStopListening(keepFlag) {
+async function dzStopListening(opts) {
   if (!dz) return;
+  const discard = typeof opts === "object" && opts !== null ? Boolean(opts.discard) : false;
+  if (dz.restartTimer) { clearTimeout(dz.restartTimer); dz.restartTimer = null; }
+  if (dz.capTimer) { dz.capTimer.stop(); dz.capTimer = null; }
+  dz.capWarning = "";
   dz.listening = false;
-  if (dz.recog) { try { dz.recog.onend = null; dz.recog.stop(); } catch (_) {} dz.recog = null; }
+  const trans = dz.recog;
+  dz.recog = null;
+  if (trans && typeof trans.stop === "function") {
+    await trans.stop({ discard, forceSend: !discard, waitMs: 800 });
+  }
+  if (dz) {
+    const leftover = (dz.interim || "").trim();
+    dz.interim = "";
+    if (!discard && leftover && leftover !== "Transcribing…") {
+      dzSendSpan(leftover, 0.9);
+    }
+  }
 }
+
+// Auto-pause any active microphone if browser tab stays hidden > 30s
+function hasAnyActiveMic() {
+  return Boolean(
+    (isListening && !visitIsDemoMode) ||
+    visitLiveTranscriber ||
+    visitTranscriber ||
+    moPromptLiveTranscriber ||
+    moPromptRecorder ||
+    isChatDictating ||
+    chatLiveTranscriber ||
+    chatDictateRecorder ||
+    (dz && (dz.listening || dz.recog || dz.askListening || dz.askLive || dz.askRec))
+  );
+}
+async function autoPauseAllMicsForHiddenTab() {
+  hiddenTabMicTimer = null;
+  if (document.visibilityState !== "hidden") return;
+  const msg = "Mic auto-paused while tab was in background. Tap Resume to continue.";
+  if ((isListening && !visitIsDemoMode) || visitLiveTranscriber || visitTranscriber || moPromptLiveTranscriber || moPromptRecorder) {
+    await stopMic({ discard: false });
+    setVisitNotice(msg);
+  }
+  if (isChatDictating || chatLiveTranscriber || chatDictateRecorder) {
+    await stopChatMic(true);
+    showChatMicNotice("Mic auto-paused while tab was in background.");
+  }
+  if (dz && (dz.listening || dz.recog)) {
+    await dzStopListening({ discard: false });
+    if (dz) { dz.notice = msg; dzRender(); }
+  }
+  if (dz && (dz.askListening || dz.askLive || dz.askRec)) {
+    dzAskStop();
+    if (dz) { dz.askNotice = "Mic auto-paused while tab was in background. Tap to speak again."; dzRender(); }
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    if (!hiddenTabMicTimer && hasAnyActiveMic()) {
+      hiddenTabMicTimer = setTimeout(() => {
+        autoPauseAllMicsForHiddenTab().catch(() => {});
+      }, MIC_HIDDEN_TAB_TIMEOUT_MS);
+    }
+  } else if (hiddenTabMicTimer) {
+    clearTimeout(hiddenTabMicTimer);
+    hiddenTabMicTimer = null;
+  }
+});
 </script>
 </body>
 </html>

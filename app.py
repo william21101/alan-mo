@@ -1,15 +1,27 @@
-from contextlib import asynccontextmanager
+import asyncio
+import json
+import os
+import secrets
+import time
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from google.genai import types as genai_types
 from pydantic import BaseModel, Field
 
 import during
 from agent import (
+    DEFAULT_MODEL,
+    LIVE_IDLE_SECONDS,
+    LIVE_MAX_SECONDS,
+    LIVE_TRANSCRIBE_MODEL,
+    TRANSCRIBE_MODEL,
+    _resolve_model,
     build_followup_payloads,
+    build_live_transcribe_config,
     choose_phase,
     confirm_visit_ended,
     load_state as _load_state_for_during,
@@ -24,40 +36,74 @@ from agent import (
     generate_before_brief,
     generate_mo_visit_share,
     get_appointments_data,
+    get_live_client,
     handle_appointment_changed,
     list_specialists_data,
     load_state,
     mark_followup_opened,
+    reset_session_id,
     reset_state,
     resolve_confirmation,
     review_before_brief,
     run_mo_chat,
+    sanitize_session_id,
     save_before_draft,
     select_session,
     select_specialist,
     send_before_brief,
     set_demo_appointment_mode,
     set_member_consent,
+    set_session_id,
     summarize_doctor_visit,
     toggle_memory_status,
+    transcribe_audio,
 )
 
-@asynccontextmanager
-async def _lifespan(_app: FastAPI):
-    # Always start fresh from seed_camille.py on every dev restart and prod deploy
-    reset_state()
-    yield
+app = FastAPI(title="Mo — Longitudinal Memory Sandbox")
+
+SESSION_COOKIE_NAME = "mo_session_id"
 
 
-app = FastAPI(title="Mo — Longitudinal Memory Sandbox", lifespan=_lifespan)
+@app.middleware("http")
+async def session_state_middleware(request: Request, call_next):
+    raw_sid = request.headers.get("X-Session-Id") or request.cookies.get(SESSION_COOKIE_NAME)
+    sid = sanitize_session_id(raw_sid)
+    created = False
+    if not sid:
+        sid = secrets.token_hex(16)
+        created = True
+    token = set_session_id(sid)
+    try:
+        response = await call_next(request)
+    finally:
+        reset_session_id(token)
+    if created or request.cookies.get(SESSION_COOKIE_NAME) != sid:
+        response.set_cookie(
+            key=SESSION_COOKIE_NAME,
+            value=sid,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+    return response
+
 
 STATIC_DIR = Path(__file__).parent / "static"
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
+# Optional `model` field kept for backwards compatibility; all calls route to the single default model.
+ModelChoice = str
+
 
 class ChatRequest(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
-    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+    model: ModelChoice = Field(default=DEFAULT_MODEL, max_length=80)
+
+
+class TranscribeRequest(BaseModel):
+    audio_base64: str = Field(default="", max_length=20_000_000)
+    mime_type: str = Field(default="audio/webm", max_length=120)
+    lang: str = Field(default="en-US", max_length=20)
 
 
 class NewSessionRequest(BaseModel):
@@ -73,14 +119,16 @@ class VisitSummarizeRequest(BaseModel):
     appointment_date: str = Field(..., min_length=4, max_length=30)
     doctor_name: str = Field(default="", max_length=120)
     specialty: str = Field(default="", max_length=120)
-    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+    model: ModelChoice = DEFAULT_MODEL
+    followup_points: list[str] = Field(default_factory=list, max_length=30)
+    uncovered_points: list[str] = Field(default_factory=list, max_length=30)
 
 
 class MoVisitShareRequest(BaseModel):
     transcript: str = Field(default="", max_length=25000)
     prompt_text: str = Field(default="", max_length=1000)
     lang: str = Field(default="en-US", max_length=20)
-    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+    model: ModelChoice = DEFAULT_MODEL
 
 
 @app.get("/")
@@ -88,9 +136,250 @@ def index():
     return FileResponse(STATIC_DIR / "index.html")
 
 
+def _json_seconds(seconds: float) -> int | float:
+    val = float(seconds)
+    return int(val) if val.is_integer() else val
+
+
+def _format_timeout_duration(seconds: float) -> str:
+    if seconds >= 60 and abs(seconds % 60) < 1e-6:
+        return f"{int(round(seconds / 60))} min"
+    if seconds >= 1:
+        return f"{int(round(seconds))}s"
+    return f"{seconds:.2f}s"
+
+
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {
+        "status": "ok",
+        "provider": "gemini",
+        "ai_configured": bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")),
+        "default_model": _resolve_model(),
+        "transcribe_model": TRANSCRIBE_MODEL,
+        "live_transcribe_model": LIVE_TRANSCRIBE_MODEL,
+        "live_max_seconds": _json_seconds(LIVE_MAX_SECONDS),
+        "live_idle_seconds": _json_seconds(LIVE_IDLE_SECONDS),
+    }
+
+
+@app.post("/api/transcribe")
+def api_transcribe(req: TranscribeRequest):
+    try:
+        return transcribe_audio(
+            audio_base64=req.audio_base64,
+            mime_type=req.mime_type,
+            lang=req.lang,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.websocket("/ws/transcribe")
+async def ws_transcribe(websocket: WebSocket, lang: str = "en-US"):
+    """Real-time 16kHz PCM audio streaming proxy to Gemini 3.5 Transcribe Live with server timeouts."""
+    await websocket.accept()
+    try:
+        client = get_live_client()
+        config = build_live_transcribe_config(lang)
+    except Exception as exc:
+        try:
+            await websocket.send_json({"type": "error", "message": str(exc)})
+        except Exception:
+            pass
+        try:
+            await websocket.close(code=1011)
+        except Exception:
+            pass
+        return
+
+    max_seconds = float(LIVE_MAX_SECONDS)
+    idle_seconds = float(LIVE_IDLE_SECONDS)
+    closed = False
+    stop_event = asyncio.Event()
+    final_after_stop = asyncio.Event()
+    started_at = time.monotonic()
+    last_speech_at = started_at
+
+    async def _safe_send(payload: dict) -> bool:
+        nonlocal closed
+        if closed:
+            return False
+        try:
+            await websocket.send_json(payload)
+            return True
+        except Exception:
+            closed = True
+            return False
+
+    try:
+        async with client.aio.live.connect(
+            model=LIVE_TRANSCRIBE_MODEL,
+            config=config,
+        ) as session:
+            started_at = time.monotonic()
+            last_speech_at = started_at
+            if not await _safe_send({
+                "type": "ready",
+                "model": LIVE_TRANSCRIBE_MODEL,
+                "max_seconds": _json_seconds(max_seconds),
+                "idle_seconds": _json_seconds(idle_seconds),
+            }):
+                return
+
+            async def browser_to_gemini() -> None:
+                nonlocal closed
+                try:
+                    while not closed:
+                        msg = await websocket.receive()
+                        if msg.get("type") == "websocket.disconnect":
+                            closed = True
+                            break
+                        if stop_event.is_set():
+                            continue
+                        pcm_bytes = msg.get("bytes")
+                        if pcm_bytes:
+                            await session.send_realtime_input(
+                                audio=genai_types.Blob(
+                                    data=pcm_bytes,
+                                    mime_type="audio/pcm;rate=16000",
+                                )
+                            )
+                            continue
+                        text_frame = msg.get("text")
+                        if text_frame:
+                            try:
+                                ctrl = json.loads(text_frame)
+                            except Exception:
+                                continue
+                            action = ctrl.get("type")
+                            if action == "flush":
+                                await session.send_realtime_input(audio_stream_end=True)
+                            elif action == "stop":
+                                stop_event.set()
+                                await session.send_realtime_input(audio_stream_end=True)
+                                try:
+                                    await asyncio.wait_for(final_after_stop.wait(), timeout=1.2)
+                                except asyncio.TimeoutError:
+                                    pass
+                                closed = True
+                                break
+                except WebSocketDisconnect:
+                    closed = True
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    await _safe_send({"type": "error", "message": str(exc)})
+                    closed = True
+
+            async def gemini_to_browser() -> None:
+                nonlocal closed, last_speech_at
+                try:
+                    while not closed:
+                        got_any = False
+                        async for response in session.receive():
+                            got_any = True
+                            if closed:
+                                break
+                            sc = getattr(response, "server_content", None)
+                            if not sc:
+                                continue
+                            interim = getattr(sc, "interim_input_transcription", None)
+                            if interim and getattr(interim, "text", None):
+                                interim_text = interim.text.strip()
+                                if interim_text:
+                                    last_speech_at = time.monotonic()
+                                    if not await _safe_send({"type": "interim", "text": interim_text}):
+                                        break
+                            final = getattr(sc, "input_transcription", None)
+                            if final and getattr(final, "text", None):
+                                final_text = final.text.strip()
+                                if final_text:
+                                    last_speech_at = time.monotonic()
+                                    if not await _safe_send({"type": "final", "text": final_text}):
+                                        break
+                                    if stop_event.is_set():
+                                        final_after_stop.set()
+                            if stop_event.is_set() and (
+                                getattr(sc, "turn_complete", False)
+                                or getattr(sc, "generation_complete", False)
+                            ):
+                                final_after_stop.set()
+                        if not got_any:
+                            break
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:
+                    await _safe_send({"type": "error", "message": str(exc)})
+                    closed = True
+
+            async def timeout_watchdog() -> None:
+                nonlocal closed
+                try:
+                    while not closed:
+                        now = time.monotonic()
+                        rem_max = max_seconds - (now - started_at)
+                        rem_idle = idle_seconds - (now - last_speech_at)
+                        if rem_max <= 0 or rem_idle <= 0:
+                            reason = "max_duration" if rem_max <= 0 else "idle"
+                            if reason == "max_duration":
+                                msg = (
+                                    f"Mic auto-paused after {_format_timeout_duration(max_seconds)} "
+                                    "to save usage. Tap Resume to continue."
+                                )
+                            else:
+                                msg = (
+                                    f"Mic auto-paused after {_format_timeout_duration(idle_seconds)} "
+                                    "of silence. Tap Resume to continue."
+                                )
+                            stop_event.set()
+                            try:
+                                await session.send_realtime_input(audio_stream_end=True)
+                            except Exception:
+                                pass
+                            try:
+                                await asyncio.wait_for(final_after_stop.wait(), timeout=0.6)
+                            except asyncio.TimeoutError:
+                                pass
+                            await _safe_send({"type": "timeout", "reason": reason, "message": msg})
+                            closed = True
+                            return
+                        await asyncio.sleep(max(0.02, min(rem_max, rem_idle, 1.0)))
+                except asyncio.CancelledError:
+                    raise
+
+            recv_task = asyncio.create_task(gemini_to_browser())
+            send_task = asyncio.create_task(browser_to_gemini())
+            watchdog_task = asyncio.create_task(timeout_watchdog())
+            all_tasks = (recv_task, send_task, watchdog_task)
+            try:
+                done, pending = await asyncio.wait(
+                    set(all_tasks),
+                    return_when=asyncio.FIRST_COMPLETED,
+                )
+                closed = True
+                for task in pending:
+                    task.cancel()
+                await asyncio.gather(*pending, return_exceptions=True)
+                for task in done:
+                    if not task.cancelled():
+                        task.exception()
+            finally:
+                for task in all_tasks:
+                    if not task.done():
+                        task.cancel()
+                await asyncio.gather(*all_tasks, return_exceptions=True)
+    except WebSocketDisconnect:
+        pass
+    except Exception as exc:
+        await _safe_send({"type": "error", "message": str(exc)})
+    finally:
+        try:
+            await websocket.close(code=1000)
+        except Exception:
+            pass
 
 
 @app.get("/api/state")
@@ -157,6 +446,8 @@ def api_summarize_visit(req: VisitSummarizeRequest):
             doctor_name=req.doctor_name,
             specialty=req.specialty,
             model=req.model,
+            followup_points=req.followup_points,
+            uncovered_points=req.uncovered_points,
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
@@ -197,7 +488,7 @@ def api_followups(visit_id: str):
 
 
 class DraftRequest(BaseModel):
-    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+    model: ModelChoice = DEFAULT_MODEL
 
 
 @app.post("/api/visits/{visit_id}/followups/draft")
@@ -264,7 +555,7 @@ class BeforeDraftRequest(BaseModel):
 
 
 class GenerateBriefRequest(BaseModel):
-    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+    model: ModelChoice = DEFAULT_MODEL
     instruction: str = Field(default="", max_length=1000)
 
 
@@ -273,7 +564,7 @@ class ReviewBriefRequest(BaseModel):
     edited_main: str = Field(default="", max_length=400)
     edited_brief: str = Field(default="", max_length=4000)
     instruction: str = Field(default="", max_length=1000)
-    model: Literal["claude-sonnet", "claude-haiku"] = "claude-sonnet"
+    model: ModelChoice = DEFAULT_MODEL
 
 
 class SelectSpecialistRequest(BaseModel):
@@ -445,6 +736,10 @@ class DuringQuickRequest(BaseModel):
     important: list[bool] = Field(default_factory=list, max_length=8)
 
 
+class DuringLangRequest(BaseModel):
+    lang: str = Field(..., min_length=2, max_length=20)
+
+
 def _visit_or_404() -> dict:
     visit = during.get_visit()
     if visit is None:
@@ -571,6 +866,12 @@ def api_during_handoff():
     payload = during.handoff_payload(visit)
     during._save(visit)
     return {"visit": visit, "handoff": payload}
+
+
+@app.post("/api/during/lang")
+def api_during_lang(req: DuringLangRequest):
+    visit = during.set_lang(_visit_or_404(), req.lang)
+    return {"visit": during._save(visit)}
 
 
 @app.post("/api/during/reset")

@@ -527,7 +527,7 @@ def build_camille_state() -> dict[str, Any]:
                 "id": f"msg_{idx + 1}a",
                 "role": "assistant",
                 "text": mo_txt,
-                "model": "claude-sonnet",
+                "model": "gemini-3.1-flash-lite",
                 "saved_ids": saved_ids,
                 "updated_ids": updated_ids,
                 "skipped_count": skipped_cnt,

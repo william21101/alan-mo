@@ -1,23 +1,57 @@
 import json
 import os
 import re
+import tempfile
+import threading
 import time
 import uuid
+from contextvars import ContextVar, Token
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from anthropic import Anthropic
 from dotenv import load_dotenv
+from google import genai
+from google.genai import types as genai_types
 
-load_dotenv()
+load_dotenv(override=True)
 
 STATE_FILE = Path(__file__).parent / "state.json"
 
-ALLOWED_MODELS = {
-    "claude-sonnet": "claude-sonnet",
-    "claude-haiku": "claude-haiku",
+DEFAULT_MODEL = "gemini-3.1-flash-lite"
+_DEFAULT_GEMINI_MODEL = os.environ.get("GEMINI_DEFAULT_MODEL", DEFAULT_MODEL)
+TRANSCRIBE_MODEL = os.environ.get("GEMINI_TRANSCRIBE_MODEL", "gemini-3.5-transcribe")
+LIVE_TRANSCRIBE_MODEL = os.environ.get("GEMINI_LIVE_TRANSCRIBE_MODEL", "gemini-3.5-transcribe-live")
+
+
+def _env_positive_float(name: str, default: float, *, minimum: float = 0.05) -> float:
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        return default
+    try:
+        return max(minimum, float(raw))
+    except ValueError:
+        return default
+
+
+LIVE_MAX_SECONDS: float = _env_positive_float("GEMINI_LIVE_MAX_SECONDS", 180.0)
+LIVE_IDLE_SECONDS: float = _env_positive_float("GEMINI_LIVE_IDLE_SECONDS", 45.0)
+
+# Single-model routing: every text/agent call uses the cheapest Gemini default
+# (`gemini-3.1-flash-lite`, overridable via GEMINI_DEFAULT_MODEL), while legacy
+# and alternate model names remain accepted for backwards compatibility.
+ALLOWED_MODELS: dict[str, str] = {
+    "gemini-3.1-flash-lite": _DEFAULT_GEMINI_MODEL,
+    "gemini-3.5-flash-lite": _DEFAULT_GEMINI_MODEL,
+    "gemini-4-hydrogen": _DEFAULT_GEMINI_MODEL,
+    "gemini-4-neon": _DEFAULT_GEMINI_MODEL,
+    "claude-sonnet": _DEFAULT_GEMINI_MODEL,
+    "claude-haiku": _DEFAULT_GEMINI_MODEL,
 }
+
+
+def _resolve_model(model: str | None = None) -> str:
+    return ALLOWED_MODELS.get(DEFAULT_MODEL, _DEFAULT_GEMINI_MODEL)
 
 # ============================================================================
 # Mo System Prompt — edit here to iterate on Mo's memory & judgment rules
@@ -80,8 +114,8 @@ ALLOWED_BEFORE_TRANSITIONS: dict[str, set[str]] = {
     "CLARIFY": {"CLARIFY", "TELL", "TRANSLATE", "URGENT_EXIT"},
     "TRANSLATE": {"TRANSLATE", "REVIEW", "URGENT_EXIT"},
     "REVIEW": {"REVIEW", "CHOOSE_SPECIALIST", "TRANSLATE", "URGENT_EXIT"},
-    "CHOOSE_SPECIALIST": {"CHOOSE_SPECIALIST", "CONFIRM", "URGENT_EXIT"},
-    "CONFIRM": {"CONFIRM", "HANDOFF_DURING", "CHOOSE_SPECIALIST"},
+    "CHOOSE_SPECIALIST": {"CHOOSE_SPECIALIST", "CONFIRM", "TRANSLATE", "URGENT_EXIT"},
+    "CONFIRM": {"CONFIRM", "HANDOFF_DURING", "CHOOSE_SPECIALIST", "TRANSLATE"},
     "URGENT_EXIT": {"URGENT_EXIT"},
     "HANDOFF_DURING": {"HANDOFF_DURING", "TELL", "HANDOFF_AFTER"},
     "HANDOFF_AFTER": {"HANDOFF_AFTER", "TELL", "HANDOFF_DURING"},
@@ -155,12 +189,13 @@ def route_proposed_fact(fact: dict[str, Any]) -> str:
 # ============================================================================
 TOOLS: list[dict[str, Any]] = [
     {
+        "type": "function",
         "name": "save_memory",
         "description": (
             "Store a new health-relevant fact, preference, lab/condition, medication, or active temporary episode "
             "in Mo's longitudinal memory so it persists across future sessions. Do NOT save trivial one-off chatter."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "fact": {
@@ -194,12 +229,13 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "type": "function",
         "name": "update_or_resolve_memory",
         "description": (
             "Update an existing memory when circumstances change (e.g., stopped a medication, updated training load) "
             "or mark a past temporary/acute memory as 'resolved' so it fades from active context."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "memory_id": {
@@ -224,12 +260,13 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "type": "function",
         "name": "skip_memory",
         "description": (
             "Explicitly choose NOT to store a detail mentioned by the user (e.g. one-off noise, casual chatter, "
             "irrelevant lifestyle remark, or unverified self-diagnosis). Demonstrates privacy restraint and judgment."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "snippet": {
@@ -245,13 +282,14 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "type": "function",
         "name": "record_episode_slots",
         "description": (
             "Record which history slots the member has just filled for a physical complaint. Does not choose the "
             "next question: a fixed clinical ordering does that. Call this whenever the member describes or adds "
             "detail to a complaint."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "episode_label": {
@@ -282,6 +320,7 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "type": "function",
         "name": "propose_clinical_fact",
         "description": (
             "Propose a clinically load-bearing fact heard during a doctor's visit. You are extracting, not deciding: "
@@ -289,7 +328,7 @@ TOOLS: list[dict[str, Any]] = [
             "must carry the verbatim transcript span it came from. Never write a medication, dose or lab value into "
             "a summary or into memory without proposing it here first."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "kind": {
@@ -319,13 +358,14 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "type": "function",
         "name": "record_commitment",
         "description": (
             "Record something the visit committed the member to doing later. Give the interval exactly as spoken. "
             "Do not compute a date: a rule does that from the appointment date, and an interval it cannot parse "
             "stays undated rather than guessed."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "label": {"type": "string", "description": "Short label, e.g. 'follow-up appointment' or 'blood test'."},
@@ -341,12 +381,13 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "type": "function",
         "name": "escalate_to_doctor",
         "description": (
             "Escalate to a licensed Alan doctor (or emergency care) when current symptoms or connected longitudinal "
             "memories warrant medical evaluation. Synthesizes an objective, non-diagnostic pre-visit brief."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "urgency": {
@@ -401,24 +442,26 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "type": "function",
         "name": "get_appointment",
         "description": (
             "Return the upcoming specialist appointments Alan knows for Camille. "
             "Zero items means the appointment is unknown (fall back to manual selection). "
             "More than one means Camille must choose — never pick for her."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {},
         },
     },
     {
+        "type": "function",
         "name": "list_specialists",
         "description": (
             "Return Alan-approved specialists only (addresses and GDPR consent already known upstream). "
             "Optional query filters by name, specialty, or city."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "query": {
@@ -429,11 +472,12 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "type": "function",
         "name": "select_specialist",
         "description": (
             "Record Camille's chosen Alan-approved specialist for the pre-visit brief. Does NOT send the brief."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "specialist_id": {
@@ -441,21 +485,22 @@ TOOLS: list[dict[str, Any]] = [
                     "description": "ID of an Alan-approved specialist (e.g. 'sp_picard').",
                 },
                 "appointment_id": {
-                    "type": ["string", "null"],
-                    "description": "Optional associated appointment ID, or null if selected manually.",
+                    "type": "string",
+                    "description": "Optional associated appointment ID, omit if selected manually.",
                 },
             },
             "required": ["specialist_id"],
         },
     },
     {
+        "type": "function",
         "name": "send_brief",
         "description": (
             "Send the approved pre-visit brief to the selected Alan-approved specialist. "
             "Hard code gates refuse sending unless Camille approved/edited the brief, consented to AI processing, "
             "and confirmed the Alan-approved recipient."
         ),
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "brief_id": {
@@ -476,12 +521,13 @@ TOOLS: list[dict[str, Any]] = [
 CHAT_TOOLS: list[dict[str, Any]] = [t for t in TOOLS if t["name"] != "propose_clinical_fact"]
 
 CREATE_PREVISIT_BRIEF_TOOL: dict[str, Any] = {
+    "type": "function",
     "name": "create_previsit_brief",
     "description": (
         "Produce a faithful, non-diagnostic pre-visit brief for Camille's specialist in the doctor's register. "
         "Every clinical phrase MUST be backed by a verbatim quote in `patient_words`."
     ),
-    "input_schema": {
+    "parameters": {
         "type": "object",
         "properties": {
             "patient_words": {
@@ -581,12 +627,13 @@ Strict rules:
 7. Respond strictly in the requested language."""
 
 RECORD_VISIT_TOOL: dict[str, Any] = {
+    "type": "function",
     "name": "record_visit_summary",
     "description": (
         "Save the structured summary of a recorded doctor's visit to the user's medical history timeline "
         "under the appointment date."
     ),
-    "input_schema": {
+    "parameters": {
         "type": "object",
         "properties": {
             "title": {
@@ -616,6 +663,53 @@ RECORD_VISIT_TOOL: dict[str, Any] = {
         "required": ["title", "summary", "key_findings", "plan_and_medications", "follow_ups"],
     },
 }
+
+
+# ============================================================================
+# Per-session state isolation & thread-safe atomic persistence
+# ============================================================================
+_session_id_var: ContextVar[str | None] = ContextVar("mo_session_id", default=None)
+_SESSION_ID_CLEAN_RE = re.compile(r"[^A-Za-z0-9_-]")
+_LOCKS_GUARD = threading.Lock()
+_PATH_LOCKS: dict[Path, threading.RLock] = {}
+
+
+def sanitize_session_id(session_id: str | None) -> str | None:
+    if not session_id:
+        return None
+    cleaned = _SESSION_ID_CLEAN_RE.sub("", str(session_id).strip())[:64]
+    return cleaned or None
+
+
+def set_session_id(session_id: str | None) -> Token[str | None]:
+    return _session_id_var.set(sanitize_session_id(session_id))
+
+
+def reset_session_id(token: Token[str | None]) -> None:
+    _session_id_var.reset(token)
+
+
+def get_session_id() -> str | None:
+    return _session_id_var.get()
+
+
+def _state_path() -> Path:
+    sid = _session_id_var.get()
+    if not sid:
+        return STATE_FILE
+    sessions_dir = STATE_FILE.parent / ".sessions"
+    sessions_dir.mkdir(parents=True, exist_ok=True)
+    return sessions_dir / f"{sid}.json"
+
+
+def _lock_for_path(path: Path) -> threading.RLock:
+    key = path.resolve()
+    with _LOCKS_GUARD:
+        lock = _PATH_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _PATH_LOCKS[key] = lock
+        return lock
 
 
 def _now_iso() -> str:
@@ -658,20 +752,40 @@ def _ensure_before_state(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def load_state() -> dict[str, Any]:
-    if STATE_FILE.exists():
-        try:
-            data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            if "sessions" in data and "active_session_id" in data:
-                return _ensure_before_state(data)
-        except Exception:
-            pass
-    state = _default_state()
-    save_state(state)
-    return state
+    path = _state_path()
+    lock = _lock_for_path(path)
+    with lock:
+        if path.exists():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if "sessions" in data and "active_session_id" in data:
+                    return _ensure_before_state(data)
+            except Exception:
+                pass
+        state = _default_state()
+        save_state(state)
+        return state
 
 
 def save_state(state: dict[str, Any]) -> None:
-    STATE_FILE.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    path = _state_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = _lock_for_path(path)
+    payload = json.dumps(state, indent=2)
+    with lock:
+        fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=str(path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.write(payload)
+                fh.flush()
+                os.fsync(fh.fileno())
+            os.replace(tmp_name, path)
+        except Exception:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
 
 
 def reset_state() -> dict[str, Any]:
@@ -730,11 +844,17 @@ def toggle_memory_status(memory_id: str, status: str) -> dict[str, Any]:
 
 def delete_visit(visit_id: str) -> dict[str, Any]:
     state = load_state()
-    before = len(state["visits"])
-    state["visits"] = [v for v in state["visits"] if v["id"] != visit_id]
-    if len(state["visits"]) == before:
+    visit = next((v for v in state["visits"] if v["id"] == visit_id), None)
+    if visit is None:
         raise KeyError(f"Visit {visit_id} not found")
+    state["visits"] = [v for v in state["visits"] if v["id"] != visit_id]
     state["memories"] = [m for m in state.get("memories", []) if m.get("visit_id") != visit_id]
+    ids = set(visit.get("pending_confirmation_ids", []))
+    state["pending_confirmations"] = [
+        p for p in state.get("pending_confirmations", [])
+        if p["id"] not in ids and p.get("visit_id") != visit_id
+    ]
+    state["commitments"] = [c for c in state.get("commitments", []) if c.get("visit_id") != visit_id]
     save_state(state)
     return state
 
@@ -1162,9 +1282,9 @@ def _trigger_urgent_exit(
     return state["before"]["urgent_exit"]
 
 
-def generate_before_brief(model: str = "claude-sonnet", instruction: str = "") -> dict[str, Any]:
+def generate_before_brief(model: str = DEFAULT_MODEL, instruction: str = "") -> dict[str, Any]:
     """State TRANSLATE -> REVIEW: build faithful pre-visit brief and enforce Rule B3 provenance gate."""
-    model_id = ALLOWED_MODELS.get(model, "claude-sonnet")
+    model_id = _resolve_model(model)
     state = load_state()
     before = state["before"]
     session = _get_active_session(state)
@@ -1172,13 +1292,14 @@ def generate_before_brief(model: str = "claude-sonnet", instruction: str = "") -
     if before["state"] == "URGENT_EXIT":
         raise ValueError("Brief generation is blocked while emergency routing is active (Rule B4).")
 
-    # Advance cleanly through state machine without skipping
-    if before["state"] == "CHOOSE_PHASE":
+    # Advance cleanly through state machine without skipping, allowing regeneration from downstream states
+    if before["state"] in ("CHOOSE_PHASE", "HANDOFF_DURING", "HANDOFF_AFTER"):
         before["phase"] = "before"
         transition_before_state(state, "TELL")
     if before["state"] == "TELL":
         transition_before_state(state, "CLARIFY")
-    if before["state"] in ("CLARIFY", "REVIEW"):
+    if before["state"] in ("CLARIFY", "REVIEW", "CHOOSE_SPECIALIST", "CONFIRM"):
+        before["phase"] = "before"
         transition_before_state(state, "TRANSLATE")
     save_state(state)
 
@@ -1241,12 +1362,13 @@ def generate_before_brief(model: str = "claude-sonnet", instruction: str = "") -
     started = time.perf_counter()
     try:
         client = _get_client()
-        response = client.messages.create(
+        interaction = client.interactions.create(
             model=model_id,
-            max_tokens=4096,
-            system=system_prompt,
+            store=False,
+            system_instruction=system_prompt,
             tools=[CREATE_PREVISIT_BRIEF_TOOL],
-            messages=[{"role": "user", "content": user_prompt}],
+            generation_config={"thinking_level": "low", "tool_choice": "any"},
+            input=user_prompt,
         )
     except Exception as exc:
         # Rule B12 / T13: preserve draft and return readable error
@@ -1255,15 +1377,15 @@ def generate_before_brief(model: str = "claude-sonnet", instruction: str = "") -
         raise
 
     latency_ms = int((time.perf_counter() - started) * 1000)
-    total_in = getattr(response.usage, "input_tokens", 0) or 0
-    total_out = getattr(response.usage, "output_tokens", 0) or 0
+    total_in, total_out = _extract_usage(interaction)
 
     raw_brief: dict[str, Any] | None = None
     tool_calls_trace: list[dict[str, Any]] = []
-    for block in response.content:
-        if block.type == "tool_use" and block.name == "create_previsit_brief":
-            raw_brief = dict(block.input)
-            tool_calls_trace.append({"step": 1, "name": block.name, "input": block.input, "output": {"status": "generated"}})
+    for fc in _extract_function_calls(interaction):
+        if fc.name == "create_previsit_brief":
+            fc_args = dict(getattr(fc, "arguments", None) or {})
+            raw_brief = fc_args
+            tool_calls_trace.append({"step": 1, "name": fc.name, "input": fc_args, "output": {"status": "generated"}})
             break
 
     if raw_brief is None:
@@ -1355,7 +1477,7 @@ def review_before_brief(
     edited_main: str = "",
     edited_brief: str = "",
     instruction: str = "",
-    model: str = "claude-sonnet",
+    model: str = DEFAULT_MODEL,
 ) -> dict[str, Any]:
     """State REVIEW -> CHOOSE_SPECIALIST (approve/edit) or REVIEW -> TRANSLATE (refuse, T5)."""
     state = load_state()
@@ -1402,23 +1524,147 @@ def _format_date_display(date_str: str) -> str:
         return date_str.strip() or datetime.now().strftime("%b %d, %Y")
 
 
-def _get_client() -> Anthropic:
-    api_key = os.environ.get("HACKATHON_AI_KEY")
-    base_url = os.environ.get("HACKATHON_AI_BASE_URL")
-    if not api_key or not base_url:
-        raise RuntimeError("Missing HACKATHON_AI_KEY or HACKATHON_AI_BASE_URL in environment.")
-    return Anthropic(api_key=api_key, base_url=base_url)
+def _get_client() -> genai.Client:
+    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY in environment.")
+    return genai.Client(api_key=api_key)
+
+
+def _extract_usage(interaction: Any) -> tuple[int, int]:
+    usage = getattr(interaction, "usage", None)
+    if usage is None:
+        return 0, 0
+    in_tok = getattr(usage, "total_input_tokens", None)
+    if in_tok is None:
+        in_tok = getattr(usage, "input_tokens", 0)
+    out_tok = getattr(usage, "total_output_tokens", None)
+    if out_tok is None:
+        out_tok = getattr(usage, "output_tokens", 0)
+    return int(in_tok or 0), int(out_tok or 0)
+
+
+def _extract_text(interaction: Any) -> str:
+    out_text = getattr(interaction, "output_text", None)
+    if isinstance(out_text, str) and out_text.strip():
+        return out_text.strip()
+    parts: list[str] = []
+    for step in getattr(interaction, "steps", None) or []:
+        if getattr(step, "type", None) == "model_output":
+            for block in getattr(step, "content", None) or []:
+                if getattr(block, "type", None) == "text" and getattr(block, "text", None):
+                    parts.append(block.text)
+    return "".join(parts).strip()
+
+
+def _extract_function_calls(interaction: Any) -> list[Any]:
+    return [
+        step
+        for step in (getattr(interaction, "steps", None) or [])
+        if getattr(step, "type", None) == "function_call"
+    ]
+
+
+_ECHOED_CLIENT_STEP_TYPES = {"user_input", "function_result"}
+
+
+def _content_parts_to_dicts(parts: Any) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for part in parts or []:
+        if isinstance(part, dict):
+            out.append(part)
+        elif hasattr(part, "model_dump"):
+            out.append(part.model_dump(exclude_none=True, mode="json"))
+        elif getattr(part, "type", None) == "text":
+            out.append({"type": "text", "text": getattr(part, "text", "")})
+    return out
+
+
+def _step_to_input_dict(step: Any) -> dict[str, Any]:
+    """Serialize an Interaction step (SDK Pydantic model, dict, or mock) for stateless history."""
+    if hasattr(step, "model_dump"):
+        return step.model_dump(exclude_none=True, mode="json")
+    if isinstance(step, dict):
+        return dict(step)
+    step_type = getattr(step, "type", None)
+    out: dict[str, Any] = {"type": step_type}
+    if step_type == "function_call":
+        out["id"] = getattr(step, "id", "")
+        out["name"] = getattr(step, "name", "")
+        out["arguments"] = dict(getattr(step, "arguments", None) or {})
+    elif step_type == "model_output":
+        out["content"] = _content_parts_to_dicts(getattr(step, "content", None))
+    elif step_type == "thought":
+        if getattr(step, "signature", None) is not None:
+            out["signature"] = step.signature
+        if getattr(step, "summary", None) is not None:
+            out["summary"] = _content_parts_to_dicts(getattr(step, "summary", None))
+    return out
+
+
+def _append_model_steps(working_input: list[dict[str, Any]], steps: list[Any]) -> None:
+    """Append model-generated steps (thought + signature, function_call, model_output), skipping echoed client steps."""
+    for s in steps:
+        d = _step_to_input_dict(s)
+        if d.get("type") in _ECHOED_CLIENT_STEP_TYPES:
+            continue
+        working_input.append(d)
+
+
+def _history_to_interaction_steps(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert stored session llm_history entries into Gemini Interactions API Step dicts."""
+    steps: list[dict[str, Any]] = []
+    for entry in history:
+        role = entry.get("role")
+        raw_content = entry.get("content", "")
+        if isinstance(raw_content, list):
+            text = " ".join(
+                str(b.get("text", "")) for b in raw_content if isinstance(b, dict) and b.get("text")
+            ).strip()
+        else:
+            text = str(raw_content or "").strip()
+        if not text:
+            continue
+        if role == "user":
+            steps.append({"type": "user_input", "content": [{"type": "text", "text": text}]})
+        elif role == "assistant":
+            steps.append({"type": "model_output", "content": [{"type": "text", "text": text}]})
+    return steps
 
 
 _NUMBER_WORDS = {
+    # English
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
     "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "a": 1, "an": 1,
+    # French ("six" is shared with English)
+    "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5,
+    "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "onze": 11, "douze": 12,
 }
-_UNIT_DAYS = {"day": 1, "week": 7, "fortnight": 14, "month": 30, "year": 365}
+_UNIT_DAYS = {
+    # English
+    "day": 1, "days": 1,
+    "week": 7, "weeks": 7,
+    "fortnight": 14, "fortnights": 14,
+    "month": 30, "months": 30,
+    "year": 365, "years": 365,
+    # French
+    "jour": 1, "jours": 1,
+    "semaine": 7, "semaines": 7,
+    "mois": 30,
+    "an": 365, "ans": 365,
+    "année": 365, "années": 365,
+    "annee": 365, "annees": 365,
+}
+_NUM_WORDS_ALT = "|".join(sorted(_NUMBER_WORDS, key=len, reverse=True))
+_UNITS_ALT = "|".join(sorted(_UNIT_DAYS, key=len, reverse=True))
+_INTERVAL_RE = re.compile(
+    rf"\b(?:(\d+)\s*|({_NUM_WORDS_ALT})\s+)({_UNITS_ALT})\b",
+    re.IGNORECASE,
+)
 
 
 def parse_interval(interval_text: str) -> timedelta | None:
-    """'in six weeks' -> 42 days. Returns None when it cannot be parsed.
+    """'in six weeks' / 'dans six semaines' -> 42 days. Returns None when it cannot be parsed.
 
     None is a result, not a failure: an unparsed interval leaves the commitment
     undated rather than inventing a date, the same rule that keeps an unstated
@@ -1427,11 +1673,11 @@ def parse_interval(interval_text: str) -> timedelta | None:
     if not interval_text:
         return None
     text = interval_text.strip().lower()
-    m = re.search(r"(\d+|" + "|".join(_NUMBER_WORDS) + r")\s*(day|week|fortnight|month|year)s?\b", text)
+    m = _INTERVAL_RE.search(text)
     if not m:
         return None
-    raw, unit = m.group(1), m.group(2)
-    count = int(raw) if raw.isdigit() else _NUMBER_WORDS.get(raw)
+    digit_raw, word_raw, unit = m.group(1), m.group(2), m.group(3)
+    count = int(digit_raw) if digit_raw is not None else _NUMBER_WORDS.get(word_raw or "")
     if not count:
         return None
     return timedelta(days=count * _UNIT_DAYS[unit])
@@ -1475,20 +1721,26 @@ def reconcile_episodes(state: dict[str, Any], appointment_date: str, filled_labe
 def _evidence_exists(state: dict[str, Any], commitment: dict[str, Any]) -> bool:
     """Did anything in the record show this commitment was met?"""
     kind = commitment.get("expected_evidence")
-    since = commitment.get("scheduled_from") or commitment.get("created_at", "")[:10]
+    since = (commitment.get("scheduled_from") or commitment.get("created_at", ""))[:10]
     if kind == "none" or not since:
         return False
     if kind == "visit":
         return any((v.get("appointment_date") or "")[:10] > since for v in state.get("visits", []))
     if kind == "lab_value":
         return any(
-            m.get("category") == "lab" and (m.get("noted_date") or "") > since
+            m.get("category") in ("lab", "condition_or_lab")
+            and (m.get("created_at") or "")[:10] > since
             for m in state.get("memories", [])
         )
     if kind == "memory_update":
         label = commitment.get("label", "").lower()
         return any(
-            label and label in (m.get("fact", "") or "").lower() and (m.get("noted_date") or "") > since
+            label
+            and label in (m.get("fact", "") or "").lower()
+            and (
+                (m.get("created_at") or "")[:10] > since
+                or (m.get("last_updated_at") or "")[:10] > since
+            )
             for m in state.get("memories", [])
         )
     return False
@@ -1552,6 +1804,8 @@ def resolve_confirmation(item_id: str, action: str, corrected_text: str = "") ->
             "corrected_by_member": item.get("corrected_by_member", False),
             "created_at": _now_iso(),
         }
+        if item.get("visit_id"):
+            mem["visit_id"] = item["visit_id"]
         state["next_memory_num"] += 1
         state["memories"].insert(0, mem)
         item["memory_id"] = mem["id"]
@@ -1635,7 +1889,11 @@ def delete_my_copy(visit_id: str) -> dict[str, Any]:
     state["memories"] = [m for m in state.get("memories", []) if m.get("visit_id") != visit_id]
     ids = set(visit.get("pending_confirmation_ids", []))
     state["pending_confirmations"] = [
-        p for p in state.get("pending_confirmations", []) if p["id"] not in ids
+        p for p in state.get("pending_confirmations", [])
+        if p["id"] not in ids and p.get("visit_id") != visit_id
+    ]
+    state["commitments"] = [
+        c for c in state.get("commitments", []) if c.get("visit_id") != visit_id
     ]
     save_state(state)
     return {"deleted": True, "still_with_doctor": still_with_doctor, "state": state}
@@ -1710,6 +1968,8 @@ def build_followup_payloads(state: dict[str, Any], visit: dict[str, Any]) -> dic
             "never_asked": open_questions,
             "outstanding_commitments": outstanding,
             "unsourced_quantities": visit.get("unsourced_quantities", []),
+            "patient_added_points": list(visit.get("followup_points", [])),
+            "uncovered_from_checklist": list(visit.get("uncovered_points", [])),
         },
     }
 
@@ -1728,15 +1988,15 @@ HARD RULES
 
 THE TWO EMAILS ARE DIFFERENT DOCUMENTS
 - patient: what was decided, what to do, by when. Anything under to_verify_with_your_doctor is written as still to be checked with the doctor, never as part of the decided plan and never as an instruction to follow.
-- doctor: NOT a copy of the plan. List every to_verify item with the verbatim quote so it can be settled, then the corrections, then any outstanding_commitments that are past due with nothing showing they happened, then the unanswered history questions. State these as facts of record, never as a prompt to act.
-- If every doctor field is empty there is genuinely nothing to report: say so in one line rather than padding. Only what the doctor does not already know: what the transcription got wrong and the patient corrected, and the history questions the visit did not answer. A doctor does not need their own plan read back.
+- doctor: NOT a copy of the plan. List every to_verify item with the verbatim quote so it can be settled, then the corrections, then any patient_added_points or uncovered_from_checklist points the patient wanted to raise, then any outstanding_commitments that are past due with nothing showing they happened, then the unanswered history questions. State these as facts of record, never as a prompt to act.
+- If every doctor field is empty there is genuinely nothing to report: say so in one line rather than padding. Only what the doctor does not already know: what the transcription got wrong and the patient corrected, points left unsaid, and the history questions the visit did not answer. A doctor does not need their own plan read back.
 
 Return ONLY valid JSON, no code fence:
 {"patient": {"subject": "...", "body": "..."}, "doctor": {"subject": "...", "body": "..."}}
 """
 
 
-def draft_followup_emails(visit_id: str, model: str = "claude-sonnet") -> dict[str, Any]:
+def draft_followup_emails(visit_id: str, model: str = DEFAULT_MODEL) -> dict[str, Any]:
     """Rules pick the content, the model only phrases it.
 
     The model is handed the payload alone, never the transcript, so it cannot
@@ -1749,22 +2009,21 @@ def draft_followup_emails(visit_id: str, model: str = "claude-sonnet") -> dict[s
 
     payload = build_followup_payloads(state, visit)
     client = _get_client()
-    response = client.messages.create(
-        model=ALLOWED_MODELS.get(model, "claude-sonnet"),
-        max_tokens=1200,
-        system=FOLLOWUP_SYSTEM_PROMPT,
-        messages=[{
-            "role": "user",
-            "content": (
-                f"Appointment: {visit.get('date_display','')} with {visit.get('doctor_name','the doctor')}"
-                f"{' (' + visit['specialty'] + ')' if visit.get('specialty') else ''}.\n\n"
-                f"PAYLOAD:\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
-            ),
-        }],
+    user_content = (
+        f"Appointment: {visit.get('date_display','')} with {visit.get('doctor_name','the doctor')}"
+        f"{' (' + visit['specialty'] + ')' if visit.get('specialty') else ''}.\n\n"
+        f"PAYLOAD:\n{json.dumps(payload, ensure_ascii=False, indent=2)}"
     )
-    text = "".join(b.text for b in response.content if b.type == "text").strip()
+    interaction = client.interactions.create(
+        model=_resolve_model(model),
+        store=False,
+        system_instruction=FOLLOWUP_SYSTEM_PROMPT,
+        generation_config={"thinking_level": "low"},
+        input=user_content,
+    )
+    text = _extract_text(interaction)
     if text.startswith("```"):
-        text = re.sub(r"^```[a-z]*\n|\n```$", "", text)
+        text = re.sub(r"^```[a-z]*\n|\n```$", "", text).strip()
     try:
         drafts = json.loads(text)
     except json.JSONDecodeError:
@@ -1796,7 +2055,12 @@ def _next_unfilled_slot(state: dict[str, Any]) -> tuple[dict[str, Any], str, str
     return None
 
 
-def _build_system_prompt(state: dict[str, Any], session: dict[str, Any]) -> tuple[str, list[str]]:
+def _build_system_prompt(
+    state: dict[str, Any],
+    session: dict[str, Any],
+    *,
+    increment_commitments: bool = False,
+) -> tuple[str, list[str]]:
     _ensure_before_state(state)
     sections = [
         MO_SYSTEM_PROMPT.strip(),
@@ -1878,7 +2142,8 @@ def _build_system_prompt(state: dict[str, Any], session: dict[str, Any]) -> tupl
     due = due_commitments(state)
     if due:
         c = due[0]
-        c["surfaced_count"] = c.get("surfaced_count", 0) + 1
+        if increment_commitments:
+            c["surfaced_count"] = c.get("surfaced_count", 0) + 1
         sections.append(
             "## Overdue commitment (raise this once, gently)\n"
             f"'{c['label']}' was due {c['due_date']}, agreed at a visit: \"{c['transcript_quote']}\".\n"
@@ -1989,6 +2254,7 @@ def _execute_tool(
                 "episode": episode,
                 "filled": sorted(episode["slots"]),
                 "next_slot": nxt[1] if nxt else None,
+                "next_question": nxt[2] if nxt else None,
             },
             {"kind": "episode", "item": episode, "next_slot": nxt[1] if nxt else None},
         )
@@ -2128,8 +2394,8 @@ def _guard_no_read_claim(reply_text: str, state: dict[str, Any]) -> str:
     return reply_text
 
 
-def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
-    model_id = ALLOWED_MODELS.get(model, "claude-sonnet")
+def run_mo_chat(message: str, model: str = DEFAULT_MODEL) -> dict[str, Any]:
+    model_id = _resolve_model(model)
     state = load_state()
     _ensure_before_state(state)
     session = _get_active_session(state)
@@ -2142,26 +2408,27 @@ def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
         "created_at": ts,
     })
 
-    # Rule B4 / E3 / T3: Deterministic emergency red-flag check in any active Before state
+    # Rule B4 / E3 / T3: Deterministic emergency red-flag check on ALL chat turns
     before = state["before"]
-    if before.get("phase") == "before" or before.get("state") in (
+    in_before = before.get("phase") == "before" or before.get("state") in (
         "TELL", "CLARIFY", "TRANSLATE", "REVIEW", "CHOOSE_SPECIALIST"
-    ):
-        is_emerg, emerg_kind, emerg_step = _detect_emergency_red_flag(message)
-        if is_emerg:
-            esc_item = {
-                "id": str(uuid.uuid4())[:8],
-                "urgency": "emergency_now",
-                "longitudinal_brief": f"Red-flag symptom reported by member: \"{message[:220]}\".",
-                "relevant_memory_ids": [],
-                "recommended_next_step": emerg_step,
-                "patient_words": [{"clinical_phrase": "Urgent red-flag symptom", "member_said": message[:220]}],
-                "not_specified": [],
-                "session_date": session["date_label"],
-                "source_session": session["id"],
-                "created_at": _now_iso(),
-            }
-            state["escalations"].insert(0, esc_item)
+    )
+    is_emerg, emerg_kind, emerg_step = _detect_emergency_red_flag(message)
+    if is_emerg:
+        esc_item = {
+            "id": str(uuid.uuid4())[:8],
+            "urgency": "emergency_now",
+            "longitudinal_brief": f"Red-flag symptom reported by member: \"{message[:220]}\".",
+            "relevant_memory_ids": [],
+            "recommended_next_step": emerg_step,
+            "patient_words": [{"clinical_phrase": "Urgent red-flag symptom", "member_said": message[:220]}],
+            "not_specified": [],
+            "session_date": session["date_label"],
+            "source_session": session["id"],
+            "created_at": _now_iso(),
+        }
+        state["escalations"].insert(0, esc_item)
+        if in_before:
             _trigger_urgent_exit(
                 state,
                 session,
@@ -2169,58 +2436,68 @@ def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
                 summary_text=esc_item["longitudinal_brief"],
                 kind=emerg_kind,
             )
-            is_fr = "Appelez" in emerg_step
+        is_fr = "Appelez" in emerg_step
+        if in_before:
             reply_text = (
                 f"Ce que vous décrivez peut être urgent. {emerg_step} Je mets le brief de côté."
                 if is_fr
                 else f"What you're describing could be urgent. {emerg_step} I'm setting the pre-visit brief aside."
             )
-            session["messages"].append({
-                "id": str(uuid.uuid4())[:8],
-                "role": "assistant",
-                "text": reply_text,
-                "model": "rule-b4",
-                "saved_ids": [],
-                "updated_ids": [],
-                "skipped_count": 0,
-                "escalation_ids": [esc_item["id"]],
-                "created_at": _now_iso(),
-            })
-            session["llm_history"].append({"role": "user", "content": message})
-            session["llm_history"].append({"role": "assistant", "content": reply_text})
-            trace_entry = {
-                "id": str(uuid.uuid4())[:8],
-                "session_id": session["id"],
-                "session_date": session["date_label"],
-                "input_preview": message[:120],
-                "model": "rule-b4",
-                "injected_memory_ids": [],
-                "tool_calls": [{
-                    "step": 1,
-                    "name": "escalate_to_doctor",
-                    "input": {"urgency": "emergency_now", "recommended_next_step": emerg_step},
-                    "output": {"status": "urgent_exit", "before_state": "URGENT_EXIT"},
-                }],
-                "latency_ms": 1,
-                "input_tokens": 0,
-                "output_tokens": 0,
-                "created_at": _now_iso(),
-            }
-            state["traces"].insert(0, trace_entry)
-            state["traces"] = state["traces"][:30]
-            state["totals"]["turns"] += 1
-            before["draft_text"] = ""
-            before["last_error"] = None
-            save_state(state)
-            return {"trace": trace_entry, "state": state}
-
-    client = _get_client()
+        else:
+            reply_text = (
+                f"Ce que vous décrivez peut être urgent. {emerg_step}"
+                if is_fr
+                else f"What you're describing could be urgent. {emerg_step}"
+            )
+        session["messages"].append({
+            "id": str(uuid.uuid4())[:8],
+            "role": "assistant",
+            "text": reply_text,
+            "model": "rule-b4",
+            "saved_ids": [],
+            "updated_ids": [],
+            "skipped_count": 0,
+            "escalation_ids": [esc_item["id"]],
+            "created_at": _now_iso(),
+        })
+        session["llm_history"].append({"role": "user", "content": message})
+        session["llm_history"].append({"role": "assistant", "content": reply_text})
+        trace_entry = {
+            "id": str(uuid.uuid4())[:8],
+            "session_id": session["id"],
+            "session_date": session["date_label"],
+            "input_preview": message[:120],
+            "model": "rule-b4",
+            "injected_memory_ids": [],
+            "tool_calls": [{
+                "step": 1,
+                "name": "escalate_to_doctor",
+                "input": {"urgency": "emergency_now", "recommended_next_step": emerg_step},
+                "output": {
+                    "status": "urgent_exit" if in_before else "emergency_escalated",
+                    "before_state": before.get("state"),
+                },
+            }],
+            "latency_ms": 1,
+            "input_tokens": 0,
+            "output_tokens": 0,
+            "created_at": _now_iso(),
+        }
+        state["traces"].insert(0, trace_entry)
+        state["traces"] = state["traces"][:30]
+        state["totals"]["turns"] += 1
+        before["draft_text"] = ""
+        before["last_error"] = None
+        save_state(state)
+        return {"trace": trace_entry, "state": state}
 
     # IMPORTANT: Only pass THIS session's messages — cross-session recall comes strictly from curated Memory!
-    working_messages: list[dict[str, Any]] = list(session["llm_history"][-16:])
-    working_messages.append({"role": "user", "content": message})
+    working_input: list[dict[str, Any]] = _history_to_interaction_steps(session["llm_history"][-16:])
+    working_input.append({"type": "user_input", "content": [{"type": "text", "text": message}]})
 
-    system_prompt, injected_memory_ids = _build_system_prompt(state, session)
+    due_before = due_commitments(state)
+    surfaced_commitment_id = due_before[0]["id"] if due_before else None
+    system_prompt, injected_memory_ids = _build_system_prompt(state, session, increment_commitments=False)
 
     started = time.perf_counter()
     tool_calls_trace: list[dict[str, Any]] = []
@@ -2235,46 +2512,39 @@ def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
 
     max_steps = 6
     try:
+        client = _get_client()
         for step in range(max_steps):
-            response = client.messages.create(
+            interaction = client.interactions.create(
                 model=model_id,
-                max_tokens=1400,
-                system=system_prompt,
+                store=False,
+                system_instruction=system_prompt,
                 tools=CHAT_TOOLS,
-                messages=working_messages,
+                generation_config={"thinking_level": "low"},
+                input=working_input,
             )
-            total_in += getattr(response.usage, "input_tokens", 0) or 0
-            total_out += getattr(response.usage, "output_tokens", 0) or 0
+            step_in, step_out = _extract_usage(interaction)
+            total_in += step_in
+            total_out += step_out
 
-            assistant_blocks = []
-            tool_uses = []
-            step_texts = []
-            for block in response.content:
-                if block.type == "text":
-                    step_texts.append(block.text)
-                    assistant_blocks.append({"type": "text", "text": block.text})
-                elif block.type == "tool_use":
-                    tool_uses.append(block)
-                    assistant_blocks.append({
-                        "type": "tool_use",
-                        "id": block.id,
-                        "name": block.name,
-                        "input": block.input,
-                    })
+            steps = list(getattr(interaction, "steps", None) or [])
+            _append_model_steps(working_input, steps)
 
-            working_messages.append({"role": "assistant", "content": assistant_blocks})
+            function_calls = _extract_function_calls(interaction)
+            step_text = _extract_text(interaction)
 
-            if response.stop_reason != "tool_use" or not tool_uses:
-                final_text_parts.extend(step_texts)
+            if not function_calls:
+                if step_text:
+                    final_text_parts.append(step_text)
                 break
 
-            tool_results = []
-            for tu in tool_uses:
-                result_payload, meta = _execute_tool(tu.name, tu.input, state, session)
+            for fc in function_calls:
+                fc_args = dict(getattr(fc, "arguments", None) or {})
+                fc_id = getattr(fc, "id", "") or f"call_{step}_{fc.name}"
+                result_payload, meta = _execute_tool(fc.name, fc_args, state, session)
                 tool_calls_trace.append({
                     "step": step + 1,
-                    "name": tu.name,
-                    "input": tu.input,
+                    "name": fc.name,
+                    "input": fc_args,
                     "output": result_payload,
                 })
                 if meta["kind"] == "saved":
@@ -2288,13 +2558,15 @@ def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
                 elif meta["kind"] == "episode":
                     recorded_episode = True
 
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": tu.id,
-                    "content": json.dumps(result_payload),
+                working_input.append({
+                    "type": "function_result",
+                    "name": fc.name,
+                    "call_id": fc_id,
+                    "result": [{"type": "text", "text": json.dumps(result_payload)}],
                 })
 
-            working_messages.append({"role": "user", "content": tool_results})
+            # Refresh system prompt so updated slots / next_question apply on the very next step
+            system_prompt, _ = _build_system_prompt(state, session, increment_commitments=False)
     except Exception as exc:
         # Rule B12: preserve Camille's unsent text & drop unacknowledged duplicate user message
         if session["messages"] and session["messages"][-1]["role"] == "user":
@@ -2303,6 +2575,13 @@ def run_mo_chat(message: str, model: str = "claude-sonnet") -> dict[str, Any]:
         before["last_error"] = str(exc)
         save_state(state)
         raise
+
+    # Only increment overdue commitment surfaced_count after a successful response
+    if surfaced_commitment_id:
+        for c in state.get("commitments", []):
+            if c.get("id") == surfaced_commitment_id and c.get("status") == "scheduled":
+                c["surfaced_count"] = c.get("surfaced_count", 0) + 1
+                break
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     reply_text = "\n\n".join(t.strip() for t in final_text_parts if t.strip()).strip()
@@ -2362,7 +2641,9 @@ def summarize_doctor_visit(
     appointment_date: str,
     doctor_name: str = "",
     specialty: str = "",
-    model: str = "claude-sonnet",
+    model: str = DEFAULT_MODEL,
+    followup_points: list[str] | None = None,
+    uncovered_points: list[str] | None = None,
 ) -> dict[str, Any]:
     """
     Processes a recorded doctor–patient conversation:
@@ -2371,7 +2652,7 @@ def summarize_doctor_visit(
     - Syncs durable clinical updates to Memory Vault (and skips small talk via skip_memory)
     - Drops a clean Visit Summary Card into the active session so the user can ask follow-ups
     """
-    model_id = ALLOWED_MODELS.get(model, "claude-sonnet")
+    model_id = _resolve_model(model)
     state = load_state()
     session = _get_active_session(state)
     client = _get_client()
@@ -2380,6 +2661,8 @@ def summarize_doctor_visit(
     date_display = _format_date_display(clean_date)
     clean_doctor = doctor_name.strip() or "Doctor"
     clean_specialty = specialty.strip()
+    clean_followup_points = [str(p).strip() for p in (followup_points or []) if str(p).strip()]
+    clean_uncovered_points = [str(p).strip() for p in (uncovered_points or []) if str(p).strip()]
 
     # Build system prompt combining visit rules + existing memory
     active_mems = [m for m in state["memories"] if m["status"] == "active"]
@@ -2426,13 +2709,18 @@ def summarize_doctor_visit(
         + ":\n\n"
         + transcript.strip()
     )
-    working_messages: list[dict[str, Any]] = [{"role": "user", "content": user_prompt}]
+    working_input: list[dict[str, Any]] = [
+        {"type": "user_input", "content": [{"type": "text", "text": user_prompt}]}
+    ]
 
     started = time.perf_counter()
     tool_calls_trace: list[dict[str, Any]] = []
     saved_ids: list[str] = []
+    saved_memory_items: list[dict[str, Any]] = []
     updated_ids: list[str] = []
     skipped_items: list[dict[str, Any]] = []
+    created_pending_items: list[dict[str, Any]] = []
+    created_commitments: list[dict[str, Any]] = []
     recorded_summary: dict[str, Any] | None = None
     total_in = 0
     total_out = 0
@@ -2442,100 +2730,94 @@ def summarize_doctor_visit(
     visit_session_proxy = {**session, "date_label": date_display}
 
     for step in range(6):
-        # No tool_choice at all. Bedrock behind the LiteLLM gateway rejects
-        # "any" and "tool", and omitting the parameter is the most portable
-        # option: the SDK default is already auto. The summary is requested in
-        # the prompt, and if the model answers in prose anyway there is an
-        # explicit retry after this loop.
-        response = client.messages.create(
+        interaction = client.interactions.create(
             model=model_id,
-            max_tokens=2400,
-            system=system_prompt,
+            store=False,
+            system_instruction=system_prompt,
             tools=visit_tools,
-            messages=working_messages,
+            generation_config={"thinking_level": "low"},
+            input=working_input,
         )
-        total_in += getattr(response.usage, "input_tokens", 0) or 0
-        total_out += getattr(response.usage, "output_tokens", 0) or 0
+        step_in, step_out = _extract_usage(interaction)
+        total_in += step_in
+        total_out += step_out
 
-        assistant_blocks = []
-        tool_uses = []
-        step_texts = []
-        for block in response.content:
-            if block.type == "text":
-                step_texts.append(block.text)
-                assistant_blocks.append({"type": "text", "text": block.text})
-            elif block.type == "tool_use":
-                tool_uses.append(block)
-                assistant_blocks.append({
-                    "type": "tool_use",
-                    "id": block.id,
-                    "name": block.name,
-                    "input": block.input,
-                })
+        steps = list(getattr(interaction, "steps", None) or [])
+        _append_model_steps(working_input, steps)
 
-        working_messages.append({"role": "assistant", "content": assistant_blocks})
+        function_calls = _extract_function_calls(interaction)
+        step_text = _extract_text(interaction)
 
-        if response.stop_reason != "tool_use" or not tool_uses:
-            final_text_parts.extend(step_texts)
+        if not function_calls:
+            if step_text:
+                final_text_parts.append(step_text)
             break
 
-        tool_results = []
-        for tu in tool_uses:
-            if tu.name == "record_visit_summary":
-                recorded_summary = tu.input
+        for fc in function_calls:
+            fc_args = dict(getattr(fc, "arguments", None) or {})
+            fc_id = getattr(fc, "id", "") or f"call_{step}_{fc.name}"
+            if fc.name == "record_visit_summary":
+                recorded_summary = fc_args
                 result_payload = {"status": "visit_summary_captured"}
             else:
-                result_payload, meta = _execute_tool(tu.name, tu.input, state, visit_session_proxy)
+                result_payload, meta = _execute_tool(fc.name, fc_args, state, visit_session_proxy)
                 if meta["kind"] == "saved":
                     saved_ids.append(meta["item"]["id"])
+                    saved_memory_items.append(meta["item"])
                 elif meta["kind"] == "updated":
                     updated_ids.append(meta["item"]["id"])
                 elif meta["kind"] == "skipped":
                     skipped_items.append(meta["item"])
+                elif meta["kind"] == "pending_fact":
+                    created_pending_items.append(meta["item"])
+                elif meta["kind"] == "commitment":
+                    created_commitments.append(meta["item"])
 
             tool_calls_trace.append({
                 "step": step + 1,
-                "name": tu.name,
-                "input": tu.input,
+                "name": fc.name,
+                "input": fc_args,
                 "output": result_payload,
             })
-            tool_results.append({
-                "type": "tool_result",
-                "tool_use_id": tu.id,
-                "content": json.dumps(result_payload),
+            working_input.append({
+                "type": "function_result",
+                "name": fc.name,
+                "call_id": fc_id,
+                "result": [{"type": "text", "text": json.dumps(result_payload)}],
             })
-
-        working_messages.append({"role": "user", "content": tool_results})
 
     latency_ms = int((time.perf_counter() - started) * 1000)
     reply_text = "\n\n".join(t.strip() for t in final_text_parts if t.strip()).strip()
 
-    # The model sometimes answers in prose instead of calling the tool. Without
-    # tool_choice there is nothing forcing it, so ask once more, plainly, with
-    # only the summary tool on the table. An empty summary is the one failure a
-    # member would actually notice.
+    # If the model answered in prose without calling record_visit_summary, ask once more with tool_choice="any".
     if recorded_summary is None:
         try:
-            retry = client.messages.create(
-                model=model_id,
-                max_tokens=2000,
-                system=system_prompt,
-                tools=[RECORD_VISIT_TOOL],
-                messages=working_messages
-                + [{
-                    "role": "user",
-                    "content": (
+            retry_input = working_input + [{
+                "type": "user_input",
+                "content": [{
+                    "type": "text",
+                    "text": (
                         "You have not recorded the visit yet. Call record_visit_summary now, "
                         "grounded strictly in the transcript above. Do not reply in prose."
                     ),
                 }],
+            }]
+            retry = client.interactions.create(
+                model=model_id,
+                store=False,
+                system_instruction=system_prompt,
+                tools=[RECORD_VISIT_TOOL],
+                generation_config={"thinking_level": "low", "tool_choice": "any"},
+                input=retry_input,
             )
-            total_in += getattr(retry.usage, "input_tokens", 0) or 0
-            total_out += getattr(retry.usage, "output_tokens", 0) or 0
-            for block in retry.content:
-                if block.type == "tool_use" and block.name == "record_visit_summary":
-                    recorded_summary = block.input
-                    tool_calls_trace.append({"name": block.name, "input": block.input, "retry": True})
+            r_in, r_out = _extract_usage(retry)
+            total_in += r_in
+            total_out += r_out
+            for fc in _extract_function_calls(retry):
+                if fc.name == "record_visit_summary":
+                    fc_args = dict(getattr(fc, "arguments", None) or {})
+                    recorded_summary = fc_args
+                    tool_calls_trace.append({"name": fc.name, "input": fc_args, "retry": True})
                     break
         except Exception:
             # The fallback below still produces a usable record.
@@ -2553,6 +2835,14 @@ def summarize_doctor_visit(
 
     visit_id = f"visit_{state['next_visit_num']}"
     state["next_visit_num"] += 1
+
+    # Rule A10 provenance tagging: link all artifacts created during THIS visit to visit_id
+    for m in saved_memory_items:
+        m["visit_id"] = visit_id
+    for p in created_pending_items:
+        p["visit_id"] = visit_id
+    for c in created_commitments:
+        c["visit_id"] = visit_id
 
     # Always save a durable visit memory (summary + full transcript) into the user's longitudinal memory
     visit_mem_id = f"mem_{state['next_memory_num']}"
@@ -2595,6 +2885,8 @@ def summarize_doctor_visit(
         "key_findings": recorded_summary.get("key_findings", []),
         "plan_and_medications": recorded_summary.get("plan_and_medications", []),
         "follow_ups": recorded_summary.get("follow_ups", []),
+        "followup_points": clean_followup_points,
+        "uncovered_points": clean_uncovered_points,
         "transcript": transcript.strip(),
         "saved_memory_ids": saved_ids,
         "updated_memory_ids": updated_ids,
@@ -2604,28 +2896,35 @@ def summarize_doctor_visit(
     }
 
     # --- Post-visit rules. Nothing below consults the model. ---
-    fresh_pending = [p for p in state["pending_confirmations"] if p["status"] == "pending"]
-    visit_record["pending_confirmation_ids"] = [p["id"] for p in fresh_pending]
+    # Scope pending confirmations and unsourced_quantities strictly to items created in THIS visit
+    visit_record["pending_confirmation_ids"] = [p["id"] for p in created_pending_items]
 
     # Any dose in the summary must have been proposed. A number with no
     # provenance is not evidence, so flag it rather than let it stand.
     summary_blob = " ".join(
         [visit_record["summary"], *visit_record["key_findings"], *visit_record["plan_and_medications"]]
     )
-    proposed_blob = " ".join(p["proposed_text"] for p in fresh_pending)
+    proposed_blob = " ".join(p["proposed_text"] for p in created_pending_items)
     visit_record["unsourced_quantities"] = [
         q for q in re.findall(r"\b\d+(?:[.,]\d+)?\s?(?:mg|ml|g|µg|mcg|UI|IU)\b", summary_blob, re.I)
         if q.lower() not in proposed_blob.lower()
     ]
 
-    visit_record["scheduled_commitment_ids"] = [
-        c["id"] for c in schedule_commitments(state, clean_date)
-    ]
+    scheduled = schedule_commitments(state, clean_date)
+    visit_record["scheduled_commitment_ids"] = (
+        [c["id"] for c in created_commitments]
+        if created_commitments
+        else [c["id"] for c in scheduled if c.get("visit_id") == visit_id]
+    )
     episode_labels = {
         e["label"] for e in state.get("episodes", [])
         if any(s.get("session_date") == date_display for s in (e.get("slots") or {}).values())
     }
     visit_record["episodes_under_care"] = reconcile_episodes(state, clean_date, episode_labels)
+
+    # Mark any active Guided During visit as handed off so reopening During won't treat it as in progress
+    if isinstance(state.get("during"), dict):
+        state["during"]["state"] = "HANDOFF_AFTER"
 
     state["visits"].append(visit_record)
     # Keep medical history timeline ordered chronologically (newest first or sortable on client)
@@ -2685,10 +2984,10 @@ def generate_mo_visit_share(
     transcript: str = "",
     prompt_text: str = "",
     lang: str = "en-US",
-    model: str = "claude-sonnet",
+    model: str = DEFAULT_MODEL,
 ) -> dict[str, Any]:
     """Generate a concise text-only recall when the member explicitly invites Mo to chime in during a visit."""
-    model_id = ALLOWED_MODELS.get(model, "claude-sonnet")
+    model_id = _resolve_model(model)
     state = load_state()
     session = _get_active_session(state)
     client = _get_client()
@@ -2764,17 +3063,17 @@ def generate_mo_visit_share(
     user_content = "\n\n".join(user_parts)
 
     started = time.perf_counter()
-    response = client.messages.create(
+    interaction = client.interactions.create(
         model=model_id,
-        max_tokens=900,
-        system=system_prompt,
-        messages=[{"role": "user", "content": user_content}],
+        store=False,
+        system_instruction=system_prompt,
+        generation_config={"thinking_level": "low"},
+        input=user_content,
     )
     latency_ms = int((time.perf_counter() - started) * 1000)
-    total_in = getattr(response.usage, "input_tokens", 0) or 0
-    total_out = getattr(response.usage, "output_tokens", 0) or 0
+    total_in, total_out = _extract_usage(interaction)
 
-    reply_text = "".join(b.text for b in response.content if b.type == "text").strip()
+    reply_text = _extract_text(interaction)
     if not reply_text:
         reply_text = (
             "Je n'ai rien d'enregistré dans votre mémoire à ce sujet."
@@ -2785,7 +3084,7 @@ def generate_mo_visit_share(
     trace_entry = {
         "id": str(uuid.uuid4())[:8],
         "session_id": session["id"],
-        "session_date": f"During · Mo chime-in",
+        "session_date": "During · Mo chime-in",
         "input_preview": (prompt_text.strip() or transcript.strip() or "Mo chime-in")[:120],
         "model": model_id,
         "injected_memory_ids": injected_memory_ids,
@@ -2814,3 +3113,106 @@ def generate_mo_visit_share(
         "trace": trace_entry,
         "state": state,
     }
+
+
+_AUDIO_MIME_ALIASES = {
+    "audio/mp4": "audio/m4a",
+    "audio/x-m4a": "audio/m4a",
+    "audio/x-wav": "audio/wav",
+    "audio/wave": "audio/wav",
+    "video/webm": "audio/webm",
+}
+_LANG_SHORT_TO_BCP47 = {
+    "en": "en-US",
+    "fr": "fr-FR",
+}
+
+
+def _normalize_audio_mime(mime_type: str | None) -> str:
+    base = (mime_type or "audio/webm").split(";", 1)[0].strip().lower()
+    if not base:
+        return "audio/webm"
+    return _AUDIO_MIME_ALIASES.get(base, base)
+
+
+def _normalize_language_codes(lang: str | None) -> list[str]:
+    clean = (lang or "").strip()
+    if not clean:
+        return []
+    mapped = _LANG_SHORT_TO_BCP47.get(clean.lower())
+    if mapped:
+        return [mapped]
+    return [clean]
+
+
+def transcribe_audio(
+    audio_base64: str,
+    mime_type: str = "audio/webm",
+    lang: str = "en-US",
+) -> dict[str, Any]:
+    """Transcribe an inline base64 audio clip using Gemini 3.5 Transcribe (`v1beta`)."""
+    raw = (audio_base64 or "").strip()
+    if "," in raw[:80] and raw.lower().startswith("data:"):
+        raw = raw.split(",", 1)[1].strip()
+    if not raw:
+        return {"text": "", "model": TRANSCRIBE_MODEL, "latency_ms": 0}
+
+    clean_mime = _normalize_audio_mime(mime_type)
+    language_codes = _normalize_language_codes(lang)
+
+    client = _get_client()
+    started = time.perf_counter()
+    interaction = client.interactions.create(
+        model=TRANSCRIBE_MODEL,
+        api_version="v1beta",
+        store=False,
+        input=[{
+            "type": "audio",
+            "data": raw,
+            "mime_type": clean_mime,
+        }],
+        generation_config={
+            "transcription_config": {
+                "language_codes": language_codes,
+            }
+        },
+    )
+    latency_ms = int((time.perf_counter() - started) * 1000)
+    text = _extract_text(interaction)
+    total_in, total_out = _extract_usage(interaction)
+
+    if total_in or total_out:
+        try:
+            state = load_state()
+            state.setdefault("totals", {"turns": 0, "input_tokens": 0, "output_tokens": 0})
+            state["totals"]["input_tokens"] = state["totals"].get("input_tokens", 0) + total_in
+            state["totals"]["output_tokens"] = state["totals"].get("output_tokens", 0) + total_out
+            save_state(state)
+        except Exception:
+            pass
+
+    return {
+        "text": text,
+        "model": TRANSCRIBE_MODEL,
+        "latency_ms": latency_ms,
+    }
+
+
+def get_live_client() -> genai.Client:
+    """Return a Google GenAI client configured for v1beta Live API streaming."""
+    api_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    if not api_key:
+        raise RuntimeError("Missing GEMINI_API_KEY in environment.")
+    return genai.Client(api_key=api_key, http_options={"api_version": "v1beta"})
+
+
+def build_live_transcribe_config(lang: str = "en-US") -> genai_types.LiveConnectConfig:
+    """Build LiveConnectConfig for real-time verbatim transcription with interim + final events."""
+    language_codes = _normalize_language_codes(lang)
+    return genai_types.LiveConnectConfig(
+        response_modalities=["TEXT"],
+        input_audio_transcription=genai_types.AudioTranscriptionConfig(
+            language_codes=language_codes,
+            mode="VERBATIM",
+        ),
+    )

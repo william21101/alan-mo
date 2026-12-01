@@ -1,38 +1,69 @@
-"""Acceptance tests T1–T13 for docs/agent-before.md (Before pre-visit flow)."""
+"""Acceptance tests T1–T13 for docs/agent-before.md plus Gemini Interactions & backend fixes."""
+import copy
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
+ROOT = str(Path(__file__).resolve().parent.parent)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from fastapi.testclient import TestClient
+from google.genai import interactions as genai_interactions
+
 import agent
+import app as app_module
 from seed_camille import build_camille_state
 
 
-def _fake_response(content_blocks, stop_reason="end_turn", in_tok=100, out_tok=40):
+def _fake_interaction(
+    steps,
+    output_text=None,
+    in_tok=100,
+    out_tok=40,
+    status="completed",
+    interaction_id="int_test_1",
+):
+    if output_text is None:
+        parts = []
+        for s in steps:
+            if getattr(s, "type", None) == "model_output":
+                for p in getattr(s, "content", None) or []:
+                    if getattr(p, "type", None) == "text":
+                        parts.append(p.text)
+        output_text = "".join(parts) or None
     return SimpleNamespace(
-        content=content_blocks,
-        stop_reason=stop_reason,
-        usage=SimpleNamespace(input_tokens=in_tok, output_tokens=out_tok),
+        id=interaction_id,
+        status=status,
+        steps=steps,
+        output_text=output_text,
+        usage=SimpleNamespace(total_input_tokens=in_tok, total_output_tokens=out_tok),
     )
 
 
-def _text_block(text: str):
-    return SimpleNamespace(type="text", text=text)
+def _text_step(text: str):
+    return SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text)])
 
 
-def _tool_block(tool_id: str, name: str, tool_input: dict):
-    return SimpleNamespace(type="tool_use", id=tool_id, name=name, input=tool_input)
+def _function_call_step(call_id: str, name: str, arguments: dict):
+    return SimpleNamespace(type="function_call", id=call_id, name=name, arguments=arguments)
 
 
-class FakeAnthropicClient:
+class FakeGeminiClient:
     def __init__(self, responses):
         self._responses = list(responses)
         self.calls = []
-        self.messages = SimpleNamespace(create=self._create)
+        self.interactions = SimpleNamespace(create=self._create)
 
     def _create(self, **kwargs):
-        self.calls.append(kwargs)
+        # Validate every outgoing request against the real google-genai Interactions schema
+        body = {k: v for k, v in kwargs.items() if k != "api_version"}
+        genai_interactions.CreateModelInteraction.model_validate(body)
+        self.calls.append(copy.deepcopy(kwargs))
         nxt = self._responses.pop(0)
         if isinstance(nxt, Exception):
             raise nxt
@@ -60,32 +91,29 @@ class BeforeFlowAcceptanceTests(unittest.TestCase):
     def test_T2_vague_complaint_one_slot_question_no_invented_detail(self):
         """T2: State TELL -> 'I feel unwell' -> one slot question from table, no invented detail."""
         agent.choose_phase("before")
-        fake = FakeAnthropicClient([
-            _fake_response(
-                [
-                    _tool_block(
-                        "tu_1",
-                        "record_episode_slots",
-                        {
-                            "episode_label": "general malaise",
-                            "filled_slots": [{"slot": "time_course", "member_said": "I feel unwell"}],
-                        },
-                    )
-                ],
-                stop_reason="tool_use",
-            ),
-            _fake_response(
-                [_text_block("I'm sorry you're not feeling well. Where exactly do you feel it?")],
-                stop_reason="end_turn",
-            ),
+        fake = FakeGeminiClient([
+            _fake_interaction([
+                _function_call_step(
+                    "fc_1",
+                    "record_episode_slots",
+                    {
+                        "episode_label": "general malaise",
+                        "filled_slots": [{"slot": "time_course", "member_said": "I feel unwell"}],
+                    },
+                )
+            ]),
+            _fake_interaction([
+                _text_step("I'm sorry you're not feeling well. Where exactly do you feel it?")
+            ]),
         ])
         with patch.object(agent, "_get_client", return_value=fake):
             res = agent.run_mo_chat("I feel unwell")
 
         # BEFORE_SYSTEM_PROMPT & Next question from EPISODE_SLOTS table were injected
-        sys_prompt = fake.calls[0]["system"]
+        sys_prompt = fake.calls[0]["system_instruction"]
         self.assertIn("You are Mo in BEFORE mode.", sys_prompt)
         self.assertIn("## Next question (chosen by the slot table, not by you)", sys_prompt)
+        self.assertEqual(fake.calls[0]["model"], agent.ALLOWED_MODELS["gemini-3.1-flash-lite"])
         self.assertEqual(res["state"]["before"]["state"], "CLARIFY")
 
     def test_T3_red_flag_chest_pain_radiating_to_arm(self):
@@ -105,49 +133,46 @@ class BeforeFlowAcceptanceTests(unittest.TestCase):
     def test_T4_provenance_gate_strips_ungrounded_clinical_phrase(self):
         """T4: Clinical phrase without patient_words entry (or diagnostic upgrade) is stripped before display."""
         agent.choose_phase("before")
-        fake = FakeAnthropicClient([
-            _fake_response(
-                [
-                    _tool_block(
-                        "tu_b1",
-                        "create_previsit_brief",
-                        {
-                            "main_complaint": "Progressing back pain since July",
-                            "secondary_complaints": ["Persistent cough", "Suspected lymphoma"],
-                            "longitudinal_brief": (
-                                "Back pain started mild in July and worsened. "
-                                "Exertional angina is likely present."
-                            ),
-                            "patient_words": [
-                                {
-                                    "clinical_phrase": "Back pain started mild in July and worsened",
-                                    "member_said": "minor back pain in July, steadily getting worse",
-                                },
-                                {
-                                    "clinical_phrase": "Persistent cough",
-                                    "member_said": "mild cough keeps coming back",
-                                },
-                                {
-                                    "clinical_phrase": "Exertional angina",
-                                    "member_said": "tightness on stairs",
-                                },
-                                {
-                                    "clinical_phrase": "Ungrounded symptom with empty quote",
-                                    "member_said": "",
-                                },
-                            ],
-                            "not_specified": ["exact severity score"],
-                            "relevant_memory_ids": ["mem_4"],
-                            "carry_along_summary": [
-                                "Back pain worsening since July",
-                                "Recurring cough and fatigue",
-                                "Recent appetite and weight loss",
-                            ],
-                        },
-                    )
-                ],
-                stop_reason="tool_use",
-            )
+        fake = FakeGeminiClient([
+            _fake_interaction([
+                _function_call_step(
+                    "fc_b1",
+                    "create_previsit_brief",
+                    {
+                        "main_complaint": "Progressing back pain since July",
+                        "secondary_complaints": ["Persistent cough", "Suspected lymphoma"],
+                        "longitudinal_brief": (
+                            "Back pain started mild in July and worsened. "
+                            "Exertional angina is likely present."
+                        ),
+                        "patient_words": [
+                            {
+                                "clinical_phrase": "Back pain started mild in July and worsened",
+                                "member_said": "minor back pain in July, steadily getting worse",
+                            },
+                            {
+                                "clinical_phrase": "Persistent cough",
+                                "member_said": "mild cough keeps coming back",
+                            },
+                            {
+                                "clinical_phrase": "Exertional angina",
+                                "member_said": "tightness on stairs",
+                            },
+                            {
+                                "clinical_phrase": "Ungrounded symptom with empty quote",
+                                "member_said": "",
+                            },
+                        ],
+                        "not_specified": ["exact severity score"],
+                        "relevant_memory_ids": ["mem_4"],
+                        "carry_along_summary": [
+                            "Back pain worsening since July",
+                            "Recurring cough and fatigue",
+                            "Recent appetite and weight loss",
+                        ],
+                    },
+                )
+            ])
         ])
         with patch.object(agent, "_get_client", return_value=fake):
             out = agent.generate_before_brief()
@@ -163,40 +188,34 @@ class BeforeFlowAcceptanceTests(unittest.TestCase):
         self.assertNotIn("Suspected lymphoma", brief["secondary_complaints"])
         self.assertGreaterEqual(len(brief["removed_ungrounded_phrases"]), 2)
 
+    def _sample_brief_args(self):
+        return {
+            "main_complaint": "Progressing back pain",
+            "secondary_complaints": ["Recurring cough"],
+            "longitudinal_brief": "Progressing back pain since July with recurring cough.",
+            "patient_words": [
+                {
+                    "clinical_phrase": "Progressing back pain since July",
+                    "member_said": "minor back pain in July, gotten noticeably worse",
+                },
+                {
+                    "clinical_phrase": "Recurring cough",
+                    "member_said": "mild cough keeps coming back",
+                },
+            ],
+            "not_specified": ["exact anatomical site"],
+            "relevant_memory_ids": ["mem_4", "mem_7"],
+            "carry_along_summary": [
+                "Progressing back pain since July",
+                "Recurring cough & fatigue",
+                "Recent appetite & weight loss",
+            ],
+        }
+
     def _create_sample_brief(self):
         agent.choose_phase("before")
-        fake = FakeAnthropicClient([
-            _fake_response(
-                [
-                    _tool_block(
-                        "tu_b",
-                        "create_previsit_brief",
-                        {
-                            "main_complaint": "Progressing back pain",
-                            "secondary_complaints": ["Recurring cough"],
-                            "longitudinal_brief": "Progressing back pain since July with recurring cough.",
-                            "patient_words": [
-                                {
-                                    "clinical_phrase": "Progressing back pain since July",
-                                    "member_said": "minor back pain in July, gotten noticeably worse",
-                                },
-                                {
-                                    "clinical_phrase": "Recurring cough",
-                                    "member_said": "mild cough keeps coming back",
-                                },
-                            ],
-                            "not_specified": ["exact anatomical site"],
-                            "relevant_memory_ids": ["mem_4", "mem_7"],
-                            "carry_along_summary": [
-                                "Progressing back pain since July",
-                                "Recurring cough & fatigue",
-                                "Recent appetite & weight loss",
-                            ],
-                        },
-                    )
-                ],
-                stop_reason="tool_use",
-            )
+        fake = FakeGeminiClient([
+            _fake_interaction([_function_call_step("fc_b", "create_previsit_brief", self._sample_brief_args())])
         ])
         with patch.object(agent, "_get_client", return_value=fake):
             return agent.generate_before_brief()["brief"]
@@ -268,8 +287,8 @@ class BeforeFlowAcceptanceTests(unittest.TestCase):
         self.assertEqual(sent["state"]["before"]["sent_briefs"][0]["read_status"], "not_confirmed")
 
         # Even if model mistakenly says "he has read it", deterministic B11 guard rewrites it
-        fake = FakeAnthropicClient([
-            _fake_response([_text_block("Yes, Dr. Picard has read it already.")], stop_reason="end_turn")
+        fake = FakeGeminiClient([
+            _fake_interaction([_text_step("Yes, Dr. Picard has read it already.")])
         ])
         with patch.object(agent, "_get_client", return_value=fake):
             reply = agent.run_mo_chat("Did he read it?")
@@ -296,7 +315,7 @@ class BeforeFlowAcceptanceTests(unittest.TestCase):
         """T13: AI call fails during TRANSLATE -> user draft kept, error persisted."""
         agent.choose_phase("before")
         agent.save_before_draft("My back hurts mostly on the lower right side at night")
-        fake = FakeAnthropicClient([RuntimeError("Gateway timeout 503")])
+        fake = FakeGeminiClient([RuntimeError("Gateway timeout 503")])
         with patch.object(agent, "_get_client", return_value=fake):
             with self.assertRaises(RuntimeError):
                 agent.generate_before_brief()
@@ -304,6 +323,213 @@ class BeforeFlowAcceptanceTests(unittest.TestCase):
         st = agent.load_state()
         self.assertEqual(st["before"]["draft_text"], "My back hurts mostly on the lower right side at night")
         self.assertIn("Gateway timeout", st["before"]["last_error"])
+
+    # ---- New regression tests for backend fixes ----------------------------
+
+    def test_regenerate_brief_from_choose_specialist_confirm_and_handoff(self):
+        """Regenerating a brief from CHOOSE_SPECIALIST, CONFIRM, HANDOFF_DURING, HANDOFF_AFTER succeeds cleanly."""
+        brief = self._create_sample_brief()
+        agent.review_before_brief(brief["brief_id"], action="approve")
+        self.assertEqual(agent.load_state()["before"]["state"], "CHOOSE_SPECIALIST")
+
+        # Regenerate from CHOOSE_SPECIALIST
+        fake = FakeGeminiClient([
+            _fake_interaction([_function_call_step("fc_b2", "create_previsit_brief", self._sample_brief_args())])
+        ])
+        with patch.object(agent, "_get_client", return_value=fake):
+            out2 = agent.generate_before_brief(instruction="Emphasize night pain")
+        self.assertEqual(out2["state"]["before"]["state"], "REVIEW")
+        self.assertNotEqual(out2["brief"]["brief_id"], brief["brief_id"])
+
+        # Advance to CONFIRM, then regenerate from CONFIRM
+        agent.review_before_brief(out2["brief"]["brief_id"], action="approve")
+        agent.set_member_consent(True)
+        agent.send_before_brief(out2["brief"]["brief_id"], "sp_picard")
+        self.assertEqual(agent.load_state()["before"]["state"], "CONFIRM")
+
+        fake2 = FakeGeminiClient([
+            _fake_interaction([_function_call_step("fc_b3", "create_previsit_brief", self._sample_brief_args())])
+        ])
+        with patch.object(agent, "_get_client", return_value=fake2):
+            out3 = agent.generate_before_brief()
+        self.assertEqual(out3["state"]["before"]["state"], "REVIEW")
+
+        # Test from HANDOFF_DURING and HANDOFF_AFTER
+        for target_state in ("HANDOFF_DURING", "HANDOFF_AFTER"):
+            st = agent.load_state()
+            st["before"]["state"] = target_state
+            agent.save_state(st)
+            fake_h = FakeGeminiClient([
+                _fake_interaction([_function_call_step("fc_h", "create_previsit_brief", self._sample_brief_args())])
+            ])
+            with patch.object(agent, "_get_client", return_value=fake_h):
+                out_h = agent.generate_before_brief()
+            self.assertEqual(out_h["state"]["before"]["state"], "REVIEW")
+
+    def test_same_turn_slot_refresh_and_commitment_counter(self):
+        """Tool-loop refreshes system_instruction & returns next_question; commitment counter increments once on success."""
+        st = agent.load_state()
+        st["commitments"].append({
+            "id": "cmt_due_1",
+            "label": "repeat ferritin blood test",
+            "interval_text": "in six weeks",
+            "expected_evidence": "lab_value",
+            "transcript_quote": "repeat ferritin in six weeks",
+            "due_date": "2026-08-01",
+            "scheduled_from": "2026-06-18",
+            "status": "scheduled",
+            "surfaced_count": 0,
+            "session_date": "Jun 18, 2026",
+            "created_at": "2026-06-18T11:00:00Z",
+        })
+        # Remove older labs created after 2026-06-18 so the commitment stays genuinely overdue
+        for m in st["memories"]:
+            if m.get("category") in ("lab", "condition_or_lab"):
+                m["created_at"] = "2026-06-18T09:00:00Z"
+        agent.save_state(st)
+        agent.choose_phase("before")
+
+        # First verify failed call does NOT increment surfaced_count
+        failing_client = FakeGeminiClient([RuntimeError("Transient Gemini error")])
+        with patch.object(agent, "_get_client", return_value=failing_client):
+            with self.assertRaises(RuntimeError):
+                agent.run_mo_chat("It hurts in my lower right back")
+        st_after_err = agent.load_state()
+        self.assertEqual(st_after_err["commitments"][0]["surfaced_count"], 0)
+
+        # Now run a 2-step tool turn filling `site` on `back pain`
+        fake = FakeGeminiClient([
+            _fake_interaction([
+                _function_call_step(
+                    "fc_slot_1",
+                    "record_episode_slots",
+                    {
+                        "episode_label": "back pain",
+                        "filled_slots": [{"slot": "site", "member_said": "lower right back"}],
+                    },
+                )
+            ]),
+            _fake_interaction([
+                _text_step("Got it, lower right back. How much is it getting in the way of your normal day?")
+            ]),
+        ])
+        with patch.object(agent, "_get_client", return_value=fake):
+            res = agent.run_mo_chat("It hurts in my lower right back")
+
+        self.assertEqual(len(fake.calls), 2)
+        # Step 1 asked for `site`
+        self.assertIn("Episode: back pain | Slot: site", fake.calls[0]["system_instruction"])
+        # Step 2 rebuilt system_instruction and now asks for `severity`
+        self.assertIn("Episode: back pain | Slot: severity", fake.calls[1]["system_instruction"])
+        # Tool output included next_question
+        tool_out = res["trace"]["tool_calls"][0]["output"]
+        self.assertEqual(tool_out["next_slot"], "severity")
+        self.assertEqual(tool_out["next_question"], "How much is it getting in the way of your normal day?")
+        # Overdue commitment surfaced_count incremented ONCE (not once per tool-loop step!)
+        self.assertEqual(res["state"]["commitments"][0]["surfaced_count"], 1)
+
+    def test_deterministic_red_flag_runs_outside_before_phase(self):
+        """Red-flag detection runs on ALL chat turns even outside Before mode."""
+        # Default phase is onboarding / CHOOSE_PHASE
+        self.assertEqual(agent.load_state()["before"]["phase"], "onboarding")
+        res = agent.run_mo_chat("I have chest pain radiating down my left arm")
+        st = res["state"]
+        self.assertEqual(st["escalations"][0]["urgency"], "emergency_now")
+        self.assertIn("15", st["sessions"][-1]["messages"][-1]["text"])
+        # Outside Before phase, does NOT force URGENT_EXIT on Before state
+        self.assertEqual(st["before"]["state"], "CHOOSE_PHASE")
+
+        # French self-harm check
+        res_fr = agent.run_mo_chat("J'ai des idées suicidaires ce soir")
+        self.assertEqual(res_fr["state"]["escalations"][0]["urgency"], "emergency_now")
+        self.assertIn("3114", res_fr["state"]["sessions"][-1]["messages"][-1]["text"])
+
+    def test_legacy_model_aliases_and_missing_api_key_error(self):
+        """All model aliases route to cheapest default gemini-3.1-flash-lite; missing GEMINI_API_KEY rolls back (B12)."""
+        self.assertEqual(agent.DEFAULT_MODEL, "gemini-3.1-flash-lite")
+        for m in ("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-4-neon", "claude-sonnet", "claude-haiku"):
+            self.assertEqual(agent._resolve_model(m), agent.ALLOWED_MODELS["gemini-3.1-flash-lite"])
+        agent.choose_phase("before")
+        before_msg_count = len(agent.load_state()["sessions"][-1]["messages"])
+        with patch.dict(os.environ, {}, clear=True):
+            with self.assertRaises(RuntimeError) as ctx:
+                agent.run_mo_chat("My back hurts mostly at night")
+            self.assertIn("Missing GEMINI_API_KEY", str(ctx.exception))
+        st = agent.load_state()
+        self.assertEqual(len(st["sessions"][-1]["messages"]), before_msg_count)
+        self.assertEqual(st["before"]["draft_text"], "My back hurts mostly at night")
+        self.assertIn("Missing GEMINI_API_KEY", st["before"]["last_error"])
+
+    def test_stateless_loop_preserves_thought_signature_and_skips_echoed_client_steps(self):
+        """Echoed user_input/function_result steps are skipped while thought signatures + function_call are kept."""
+        agent.choose_phase("before")
+        thought_step = genai_interactions.ThoughtStep(
+            type="thought",
+            signature="sig_abc123",
+            summary=[genai_interactions.TextContent(type="text", text="Record the site slot.")],
+        )
+        echoed_user = genai_interactions.UserInputStep(
+            type="user_input",
+            content=[genai_interactions.TextContent(type="text", text="Lower right back")],
+        )
+        fc_step = genai_interactions.FunctionCallStep(
+            type="function_call",
+            id="fc_sig_1",
+            name="record_episode_slots",
+            arguments={
+                "episode_label": "back pain",
+                "filled_slots": [{"slot": "site", "member_said": "Lower right back"}],
+            },
+        )
+        fake = FakeGeminiClient([
+            _fake_interaction([echoed_user, thought_step, fc_step]),
+            _fake_interaction([_text_step("Thanks — how much does it affect your normal day?")]),
+        ])
+        with patch.object(agent, "_get_client", return_value=fake):
+            agent.run_mo_chat("Lower right back")
+
+        step2_input = fake.calls[1]["input"]
+        types_seq = [s["type"] for s in step2_input]
+        self.assertEqual(types_seq, ["user_input", "thought", "function_call", "function_result"])
+        self.assertEqual(step2_input[1]["signature"], "sig_abc123")
+
+    def test_session_isolation_and_health_endpoint(self):
+        """HTTP middleware isolates state per session cookie / X-Session-Id and /health reports Gemini."""
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-dummy-key"}):
+            client = TestClient(app_module.app)
+            health = client.get("/health")
+            self.assertEqual(health.status_code, 200)
+            self.assertEqual(
+                health.json(),
+                {
+                    "status": "ok",
+                    "provider": "gemini",
+                    "ai_configured": True,
+                    "default_model": "gemini-3.1-flash-lite",
+                    "transcribe_model": "gemini-3.5-transcribe",
+                    "live_transcribe_model": "gemini-3.5-transcribe-live",
+                    "live_max_seconds": 180,
+                    "live_idle_seconds": 45,
+                },
+            )
+            self.assertIn("mo_session_id", health.cookies)
+
+            # Mutate session A and confirm session B stays completely isolated
+            r_a = client.post(
+                "/api/before/draft",
+                json={"draft_text": "Session A secret draft"},
+                headers={"X-Session-Id": "sess_alpha_1"},
+            )
+            self.assertEqual(r_a.status_code, 200)
+            self.assertEqual(r_a.json()["state"]["before"]["draft_text"], "Session A secret draft")
+
+            r_b = client.get("/api/state", headers={"X-Session-Id": "sess_beta_2"})
+            self.assertEqual(r_b.status_code, 200)
+            self.assertEqual(r_b.json()["before"]["draft_text"], "")
+
+            # Confirm session A retained its draft
+            r_a2 = client.get("/api/state", headers={"X-Session-Id": "sess_alpha_1"})
+            self.assertEqual(r_a2.json()["before"]["draft_text"], "Session A secret draft")
 
 
 if __name__ == "__main__":

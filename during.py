@@ -17,6 +17,7 @@ rule checkable.
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from typing import Any
 
@@ -66,36 +67,70 @@ STOPWORDS = set(
     "le la les un une des du de d l et ou en à a au aux que qui quoi je tu il elle on nous vous ils "
     "mon ma mes ton ta tes son sa ses ce cet cette ces pas ne se sur dans pour par avec sans est "
     "the a an and or of to in on at is are was were i you he she we they my your his her it that "
-    "this these those not no for with from by be been "
+    "this these those not no for with from by be been have has had just much "
+    "don't doesn't didn't i've i'm "
     "depuis since plusieurs several tout toute tous toutes temps quelques très bien aussi encore comme déjà "
-    "suis être fait faire avoir ça cela lui leur passe passer".split()
+    "suis être fait faire avoir ça cela lui leur passe passer plus peu".split()
 )
+_ELISION_RE = re.compile(r"\b(?:[cdjlmnst]|qu)['’]", re.IGNORECASE)
 
-# Light FR/EN stems so "depuis plusieurs mois" matches "for about six months".
-SYNONYMS: dict[str, list[str]] = {
-    "mois": ["month", "months", "mois"],
-    "month": ["mois", "months", "duration"],
-    "months": ["mois", "month", "duration"],
-    "duree": ["depuis", "since", "month", "mois", "weeks", "semaines", "lasted", "durée"],
-    "duration": ["months", "month", "weeks", "lasted", "since"],
-    "fatigue": ["tired", "fatigu", "exhaust", "épuis"],
-    "exhausted": ["fatigu", "exhaust", "tired", "épuis"],
-    "épuisée": ["fatigu", "épuis", "tired", "exhaust", "crevée"],
-    "toux": ["cough", "toux", "touss"],
-    "cough": ["toux", "cough"],
-    "sommeil": ["sleep", "sommeil", "dormir", "nuit", "night"],
-    "poids": ["weight", "poids", "maigr"],
-    "souffle": ["breath", "souffle", "essouffl"],
-    "cheville": ["ankle", "cheville", "gonfl", "swelling"],
-    "ankle": ["cheville", "swelling", "gonfl"],
-}
+
+def _norm(text: str) -> str:
+    s = (text or "").lower().replace("’", "'")
+    return "".join(ch for ch in unicodedata.normalize("NFKD", s) if not unicodedata.combining(ch))
+
+
+_STOPWORDS_NORM = {_norm(w) for w in STOPWORDS}
+
+
+def _build_synonyms() -> dict[str, list[str]]:
+    # Light FR/EN stems so Before-brief items match live EN/FR speech cleanly.
+    groups: list[tuple[list[str], list[str]]] = [
+        (["mois", "month", "months"], ["mois", "month", "months", "duration"]),
+        (["semaine", "semaines", "week", "weeks"], ["semain", "week"]),
+        (["duree", "durée", "duration"], ["depuis", "since", "month", "mois", "week", "semain", "lasted", "durée", "duree", "duration"]),
+        (["fatigue", "fatigued", "fatigué", "fatiguée", "tired", "exhausted", "exhaustion", "épuisée", "épuisé", "epuisee", "crevée"], ["tired", "fatigu", "exhaust", "épuis", "epuis", "creve"]),
+        (["toux", "tousse", "tousser", "cough", "coughs", "coughing"], ["cough", "toux", "touss"]),
+        (["sommeil", "sleep", "sleeping", "dormir"], ["sleep", "sommeil", "dorm", "nuit", "night"]),
+        (["souffle", "essoufflement", "essoufflée", "essoufflé", "breath", "breathing", "breathless"], ["breath", "souffl", "essouffl"]),
+        (["cheville", "chevilles", "ankle", "ankles", "swelling", "swollen", "gonflement", "gonflée", "gonflées"], ["ankle", "chevill", "gonfl", "swell", "swoll"]),
+        # Camille's story symptoms & bilingual clinical terms
+        (["back", "dos", "dorsal", "lombaire", "lombaires", "lumbar"], ["back", "dos", "dorsal", "lombair", "lumbar"]),
+        (["pain", "pains", "painful", "ache", "aches", "aching", "hurt", "hurts", "hurting", "douleur", "douleurs", "douloureux", "douloureuse", "mal", "maux"], ["pain", "ache", "achin", "hurt", "douleur", "doulour", "mal", "maux"]),
+        (["lower", "low", "bas", "basse", "basses"], ["lower", "bas", "basse"]),
+        (["appetite", "appetit", "appétit", "faim"], ["appetite", "appetit", "appétit", "faim"]),
+        (["weight", "poids", "kilo", "kilos", "kilogram", "kilograms", "kilogramme", "kilogrammes", "maigr", "maigri", "maigrir", "maigris", "amaigrissement"], ["weight", "poids", "kilo", "maigr", "amaigr"]),
+        (["loss", "lost", "lose", "losing", "perte", "perdu", "perdue", "perdre"], ["loss", "lost", "lose", "losin", "perte", "perdu", "perdr"]),
+        (["fever", "fevers", "feverish", "fievre", "fièvre", "fievres", "fièvres", "febrile", "fébrile"], ["fever", "fievre", "fièvre", "fievr", "febril"]),
+        (["sweat", "sweats", "sweating", "sweaty", "sueur", "sueurs", "transpir", "transpire", "transpires", "transpirer", "transpiration"], ["sweat", "sueur", "transpir"]),
+        (["nausea", "nauseous", "nausee", "nausée", "nausees", "nausées", "nauseeux", "nauséeux", "nauseeuse", "nauséeuse"], ["nausea", "nausée", "nausee", "nause"]),
+        (["allergy", "allergies", "allergic", "allergie", "allergique", "allergiques"], ["allergy", "allergie", "allerg"]),
+        (["penicillin", "penicilline", "pénicilline", "amoxicillin", "amoxicilline"], ["penicillin", "penicilline", "pénicilline", "penicill", "amoxicill"]),
+        (["hives", "urticaire"], ["hives", "urticair"]),
+        (["evening", "evenings", "soir", "soirs", "soirée", "soiree", "soirées", "soirees"], ["evening", "soir"]),
+        (["night", "nights", "nocturnal", "nocturne", "nocturnes", "nuit", "nuits"], ["night", "nuit", "nocturn"]),
+        (["worse", "worsening", "pire", "aggrave", "aggravé", "aggravée"], ["worse", "pire", "aggrav"]),
+        (["work", "travail", "boulot"], ["work", "travail", "boulot"]),
+    ]
+    table: dict[str, list[str]] = {}
+    for keys, stems in groups:
+        for k in keys:
+            table[k] = list(stems)
+    return table
+
+
+SYNONYMS: dict[str, list[str]] = _build_synonyms()
 
 
 # ============================================================================
 # Text helpers
 # ============================================================================
 def _words(text: str) -> list[str]:
-    return [w for w in re.findall(r"[\w'’]+", (text or "").lower()) if len(w) > 2 and w not in STOPWORDS]
+    cleaned = _ELISION_RE.sub(" ", (text or "").lower())
+    return [
+        w for w in re.findall(r"[\w'’]+", cleaned)
+        if len(w) > 2 and w not in STOPWORDS and _norm(w) not in _STOPWORDS_NORM
+    ]
 
 
 def _sentences(text: str) -> list[str]:
@@ -110,14 +145,29 @@ def _item_keywords(item: dict[str, Any]) -> list[set[str]]:
     """One concept per content word of the item: its stem plus its synonyms."""
     concepts = []
     for w in _words(item["text"]):
-        c = {w[:STEM]} | {syn[:STEM] for syn in SYNONYMS.get(w, [])}
+        nw = _norm(w)
+        syns = SYNONYMS.get(w) or SYNONYMS.get(nw)
+        if not syns:
+            for key, vals in SYNONYMS.items():
+                nk = _norm(key)
+                if len(nk) >= 5 and nw.startswith(nk):
+                    syns = vals
+                    break
+        if syns:
+            c = {_norm(s) for s in syns}
+            c.add(nw)
+        else:
+            c = {nw[:STEM]}
         concepts.append(c)
     return concepts
 
 
 def _hits(concepts: list[set[str]], sentence: str) -> int:
-    toks = [w[:STEM] for w in _words(sentence)]
-    return sum(1 for c in concepts if any(t.startswith(k) for k in c for t in toks))
+    toks = [_norm(w) for w in _words(sentence)]
+    return sum(
+        1 for c in concepts
+        if any((t == k if len(k) <= 3 else t.startswith(k)) for k in c for t in toks)
+    )
 
 
 def is_restricted(text: str) -> bool:
@@ -151,6 +201,20 @@ def _is_en(visit: dict[str, Any] | None) -> bool:
 
 
 def _latest_brief(state: dict[str, Any]) -> dict[str, Any] | None:
+    before = state.get("before") or {}
+    before_brief = before.get("brief") if isinstance(before, dict) else None
+    if isinstance(before_brief, dict):
+        has_pw = any(
+            isinstance(pw, dict)
+            and ((pw.get("member_said") or "").strip() or (pw.get("clinical_phrase") or "").strip())
+            for pw in (before_brief.get("patient_words") or [])
+        )
+        has_ns = any(
+            isinstance(ns, str) and ns.strip()
+            for ns in (before_brief.get("not_specified") or [])
+        )
+        if has_pw or has_ns:
+            return before_brief
     esc = state.get("escalations") or []
     return esc[0] if esc else None
 
@@ -178,12 +242,16 @@ def load_checklist(brief: dict[str, Any] | None, state: dict[str, Any] | None = 
     items: list[dict[str, Any]] = []
     if not brief:
         return items
-    for pw in brief.get("patient_words", []):
-        text = pw.get("member_said") or pw.get("clinical_phrase", "")
+    for pw in brief.get("patient_words") or []:
+        if not isinstance(pw, dict):
+            continue
+        text = (pw.get("member_said") or "").strip() or (pw.get("clinical_phrase") or "").strip()
         if text:
             items.append(_make_item(text, "patient_words", _priority(text, False)))
-    for ns in brief.get("not_specified", []):
-        items.append(_make_item(ns, "not_specified", _priority(ns, False)))
+    for ns in brief.get("not_specified") or []:
+        text = str(ns or "").strip()
+        if text:
+            items.append(_make_item(text, "not_specified", _priority(text, False)))
     # Empty history slots of an open episode (the third allowed source, D3).
     if state:
         from agent import EPISODE_SLOTS
@@ -256,6 +324,23 @@ def begin(use_demo_brief: bool = False, quick_answers: list[str] | None = None, 
 
 def set_left_office(visit: dict[str, Any], left: bool = True) -> dict[str, Any]:
     visit["left_office"] = left
+    return visit
+
+
+def set_lang(visit: dict[str, Any], lang: str) -> dict[str, Any]:
+    """Update visit language and refresh untouched demo checklist before listening starts."""
+    visit["lang"] = (lang or "").strip() or "en-US"
+    if (
+        visit.get("brief_source") == "demo"
+        and visit.get("spans") == []
+        and visit.get("state") in ("LOAD_CHECKLIST", "CONSENT_GIVEN")
+    ):
+        demo_brief = DEMO_BRIEF_EN if _is_en(visit) else DEMO_BRIEF
+        preserved = [
+            i for i in visit.get("checklist", [])
+            if i.get("source") not in ("patient_words", "not_specified")
+        ]
+        visit["checklist"] = load_checklist(demo_brief) + preserved
     return visit
 
 

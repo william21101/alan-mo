@@ -1,4 +1,11 @@
 """Acceptance tests T1-T18 from docs/agent-during.md (deterministic, no model call)."""
+import sys
+from pathlib import Path
+
+ROOT = str(Path(__file__).resolve().parent.parent)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
 import pytest
 
 import agent
@@ -227,3 +234,228 @@ def test_step7_is_fully_spoken_no_buttons_en():
     r = during.route_question(v, "I've left the office")
     assert r["kind"] == "left_office" and v["left_office"] and "follow-up note" in r["messages"][0]
     assert during.route_question(v, "Did I forget anything?")["kind"] == "forgotten_check"
+
+
+def test_loads_checklist_from_before_brief_over_escalations():
+    state = agent.load_state()
+    state["escalations"] = [
+        {
+            "id": "esc_1",
+            "patient_words": [{"clinical_phrase": "old escalation", "member_said": "old escalation symptom"}],
+            "not_specified": ["old gap"],
+        }
+    ]
+    state["before"]["brief"] = {
+        "brief_id": "brf_1",
+        "main_complaint": "Progressive lower back pain",
+        "patient_words": [
+            {
+                "clinical_phrase": "progressive lower back pain over several months",
+                "member_said": "my back pain has been getting worse over recent months",
+            },
+            {
+                "clinical_phrase": "loss of appetite",
+                "member_said": "I just don't have much of an appetite",
+            },
+        ],
+        "not_specified": ["exact localisation of back pain"],
+    }
+    agent.save_state(state)
+
+    v = during.begin(use_demo_brief=True, lang="en-US")
+    assert v["brief_source"] == "brief"
+    assert v["state"] == "LOAD_CHECKLIST"
+    texts = [i["text"] for i in v["checklist"]]
+    assert "my back pain has been getting worse over recent months" in texts
+    assert "I just don't have much of an appetite" in texts
+    assert "exact localisation of back pain" in texts
+    assert "old escalation symptom" not in texts
+    assert "for several months" not in texts
+
+    back_item = item(v, "back pain")
+    appetite_item = item(v, "appetite")
+    ns_item = item(v, "localisation")
+    assert back_item["source"] == "patient_words" and back_item["priority"] == "high"
+    assert appetite_item["source"] == "patient_words" and appetite_item["priority"] == "normal"
+    assert ns_item["source"] == "not_specified" and ns_item["priority"] == "normal"
+
+
+def test_latest_brief_falls_back_to_escalations_when_before_brief_empty():
+    esc_brief = {
+        "id": "esc_fallback",
+        "patient_words": [{"clinical_phrase": "dizziness", "member_said": "dizzy for 3 weeks"}],
+        "not_specified": [],
+    }
+    state = agent.load_state()
+    state["escalations"] = [esc_brief]
+
+    # Empty before brief -> falls back to escalation
+    state["before"]["brief"] = {"brief_id": "brf_empty", "patient_words": [], "not_specified": []}
+    assert during._latest_brief(state) is esc_brief
+
+    # None before brief -> falls back to escalation
+    state["before"]["brief"] = None
+    assert during._latest_brief(state) is esc_brief
+
+    # Before brief with only not_specified -> still preferred over escalation
+    ns_only = {"brief_id": "brf_ns", "patient_words": [], "not_specified": ["exact onset date"]}
+    state["before"]["brief"] = ns_only
+    assert during._latest_brief(state) is ns_only
+
+
+def test_set_lang_refreshes_demo_checklist_before_listening_and_preserves_slots():
+    v = during.begin(use_demo_brief=True)
+    assert v["lang"] == "fr"
+    initial_slots = [i["text"] for i in v["checklist"] if i["source"] == "slot"]
+    assert any("plusieurs mois" in i["text"] for i in v["checklist"])
+
+    # Switch FR -> EN in LOAD_CHECKLIST
+    res = during.set_lang(v, "en-US")
+    assert res is v
+    assert v["lang"] == "en-US"
+    texts = [i["text"] for i in v["checklist"]]
+    assert "for several months" in texts
+    assert "I am exhausted all the time" in texts
+    assert "depuis plusieurs mois" not in texts
+    assert [i["text"] for i in v["checklist"] if i["source"] == "slot"] == initial_slots
+
+    # Switch EN -> FR in CONSENT_GIVEN (still no spans)
+    during.give_consent(v, True, True)
+    assert v["state"] == "CONSENT_GIVEN"
+    during.set_lang(v, "fr-FR")
+    assert v["lang"] == "fr-FR"
+    texts_fr = [i["text"] for i in v["checklist"]]
+    assert "depuis plusieurs mois" in texts_fr
+    assert "for several months" not in texts_fr
+    assert [i["text"] for i in v["checklist"] if i["source"] == "slot"] == initial_slots
+
+    # Empty lang defaults to en-US
+    during.set_lang(v, "")
+    assert v["lang"] == "en-US"
+    assert any("for several months" in i["text"] for i in v["checklist"])
+
+
+def test_set_lang_preserves_checklist_when_listening_has_spans_or_real_brief():
+    # Once listening / spans exist, set_lang updates lang but never overwrites checklist
+    v = new_visit()
+    assert v["lang"] == "fr"
+    before_ids = [(i["id"], i["text"]) for i in v["checklist"]]
+    during.set_lang(v, "en-US")
+    assert v["lang"] == "en-US"
+    assert [(i["id"], i["text"]) for i in v["checklist"]] == before_ids
+
+    during.match_span(v, "Ça dure depuis plusieurs mois.", 15)
+    after_span = [(i["id"], i["text"], i["status"]) for i in v["checklist"]]
+    during.set_lang(v, "fr-FR")
+    assert v["lang"] == "fr-FR"
+    assert [(i["id"], i["text"], i["status"]) for i in v["checklist"]] == after_span
+
+    # Even if state were CONSENT_GIVEN with non-empty spans, checklist is preserved
+    v["state"] = "CONSENT_GIVEN"
+    during.set_lang(v, "en-US")
+    assert [(i["id"], i["text"], i["status"]) for i in v["checklist"]] == after_span
+
+    # Real Before brief is never replaced with demo items on set_lang
+    state = agent.load_state()
+    state["before"]["brief"] = {
+        "patient_words": [{"clinical_phrase": "back pain", "member_said": "my back hurts"}],
+        "not_specified": [],
+    }
+    agent.save_state(state)
+    v_real = during.begin(use_demo_brief=True, lang="en-US")
+    assert v_real["brief_source"] == "brief"
+    during.set_lang(v_real, "fr-FR")
+    assert v_real["lang"] == "fr-FR"
+    assert any(i["text"] == "my back hurts" for i in v_real["checklist"])
+    assert not any("plusieurs mois" in i["text"] for i in v_real["checklist"])
+
+
+def test_bilingual_matching_camille_before_brief_en_items_fr_speech():
+    state = agent.load_state()
+    state["before"]["brief"] = {
+        "brief_id": "brf_camille_en",
+        "patient_words": [
+            {"clinical_phrase": "lower back pain", "member_said": "lower back pain getting worse over recent months"},
+            {"clinical_phrase": "loss of appetite", "member_said": "I just don't have much of an appetite"},
+            {"clinical_phrase": "weight loss", "member_said": "unintentional weight loss over recent months"},
+            {"clinical_phrase": "fever", "member_said": "no fever"},
+            {"clinical_phrase": "night sweats", "member_said": "night sweats"},
+            {"clinical_phrase": "nausea", "member_said": "nausea"},
+            {"clinical_phrase": "penicillin allergy", "member_said": "allergic to penicillin"},
+            {"clinical_phrase": "evening ache", "member_said": "ache worse in the evening"},
+        ],
+        "not_specified": [],
+    }
+    agent.save_state(state)
+
+    v = during.begin(lang="en-US")
+    during.give_consent(v, True, True)
+    during.press_start(v)
+
+    during.match_span(v, "J'ai mal dans le bas du dos depuis plusieurs mois.", 10)
+    assert item(v, "lower back pain")["status"] == "covered"
+    assert "bas du dos" in item(v, "lower back pain")["quote"]
+
+    during.match_span(v, "Je n'ai plus beaucoup d'appétit en ce moment.", 20)
+    assert item(v, "appetite")["status"] == "covered"
+
+    during.match_span(v, "J'ai perdu quatre kilos et j'ai maigri ces derniers mois.", 30)
+    assert item(v, "weight loss")["status"] == "covered"
+
+    during.match_span(v, "Je n'ai pas de fièvre, mais je transpire la nuit.", 40)
+    assert item(v, "no fever")["status"] == "covered"
+    assert item(v, "night sweats")["status"] == "covered"
+
+    during.match_span(v, "J'ai aussi eu des nausées et je suis allergique à la pénicilline.", 50)
+    assert item(v, "nausea")["status"] == "covered"
+    assert item(v, "allergic to penicillin")["status"] == "covered"
+
+    during.match_span(v, "La douleur est pire le soir.", 60)
+    assert item(v, "evening")["status"] == "covered"
+
+
+def test_bilingual_matching_camille_before_brief_fr_items_en_speech_and_no_false_positives():
+    state = agent.load_state()
+    state["before"]["brief"] = {
+        "brief_id": "brf_camille_fr",
+        "patient_words": [
+            {"clinical_phrase": "lombalgie", "member_said": "douleur dans le bas du dos"},
+            {"clinical_phrase": "perte d'appétit", "member_said": "perte d'appétit"},
+            {"clinical_phrase": "amaigrissement", "member_said": "perte de poids"},
+            {"clinical_phrase": "fièvre", "member_said": "fièvre"},
+            {"clinical_phrase": "sueurs nocturnes", "member_said": "sueurs la nuit"},
+            {"clinical_phrase": "allergie pénicilline", "member_said": "allergie à la pénicilline"},
+            {"clinical_phrase": "nausées", "member_said": "nausées"},
+            {"clinical_phrase": "douleur vespérale", "member_said": "mal le soir"},
+        ],
+        "not_specified": [],
+    }
+    agent.save_state(state)
+
+    v = during.begin(lang="fr-FR")
+    during.give_consent(v, True, True)
+    during.press_start(v)
+
+    # Guard against short-stem false positives (dosage/dossier vs dos, aller vs allergie,
+    # maladie vs mal, base vs bas, transports vs transpir)
+    during.match_span(
+        v,
+        "Le docteur vérifie le dosage dans le dossier et va aller voir la maladie de base dans les transports.",
+        10,
+    )
+    for needle in ("bas du dos", "sueurs la nuit", "pénicilline", "mal le soir"):
+        assert item(v, needle)["status"] in ("open", "not_raised")
+
+    during.match_span(v, "My lower back hurts and aches in the evening.", 20)
+    assert item(v, "bas du dos")["status"] == "covered"
+    assert item(v, "mal le soir")["status"] == "covered"
+
+    during.match_span(v, "I have lost weight and have almost no appetite lately.", 30)
+    assert item(v, "perte de poids")["status"] == "covered"
+    assert item(v, "perte d'appétit")["status"] == "covered"
+
+    during.match_span(v, "No fever, some sweating at night, mild nausea, and a penicillin allergy.", 40)
+    assert item(v, "fièvre")["status"] == "covered"
+    assert item(v, "sueurs la nuit")["status"] == "covered"
+    assert item(v, "nausées")["status"] == "covered"
+    assert item(v, "pénicilline")["status"] == "covered"

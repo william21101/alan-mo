@@ -4,15 +4,15 @@ A minimalist, pull-based AI health companion built for **AI Health Hack #2 (Alan
 
 - **Live Production URL:** https://z97e832c4-zc3fda1de-gtw.z3bfa4a28.rustrocks.me
 - **Health Check:** https://z97e832c4-zc3fda1de-gtw.z3bfa4a28.rustrocks.me/health
-- **Stack:** Python 3.11, FastAPI, `uvicorn`, official `anthropic` SDK (`claude-sonnet` / `claude-haiku` via the hackathon Bedrock gateway), single-file Tailwind + vanilla JS iOS PWA shell (`static/index.html`).
+- **Stack:** Python 3.11+, FastAPI, `uvicorn`, official `google-genai` Interactions & Live API (`gemini-3.1-flash-lite` + real-time `gemini-3.5-transcribe-live` over `WS /ws/transcribe` with `gemini-3.5-transcribe` fallback), single-file Tailwind + vanilla JS iOS PWA shell (`static/index.html`).
 
 ---
 
 ## 1. Environment Variables & Secrets
 
-> **Security:** Real API keys are **never** committed to GitHub. `.env`, `.env.local`, `state.json`, and `data/` are all gitignored and excluded from Docker builds (`.dockerignore`).
+> **Security:** Real API keys are **never** committed to GitHub. `.env`, `.env.local`, `state.json`, `.sessions/`, and `data/` are all gitignored and excluded from Docker builds (`.dockerignore`).
 
-Copy `.env.example` to `.env` and fill in the team keys (get the keys from a teammate privately — they are not stored in this repo):
+Copy `.env.example` to `.env` and fill in your Gemini API key:
 
 ```bash
 cp .env.example .env
@@ -20,9 +20,12 @@ cp .env.example .env
 
 | Variable | Required | Description |
 | --- | --- | --- |
-| `HACKATHON_AI_BASE_URL` | Yes | Hackathon Bedrock gateway URL (`https://ze800a795-zaa24ca99-gtw.qovery.dev`) |
-| `HACKATHON_AI_KEY` | Yes | Team app API key used by `agent.py` at runtime |
-| `HACKATHON_AI_CODING_KEY` | No | Team coding key for local AI coding tools (not required to run the server) |
+| `GEMINI_API_KEY` | Yes | Google Gemini API key used by `agent.py` at runtime (`GOOGLE_API_KEY` also accepted as fallback) |
+| `GEMINI_DEFAULT_MODEL` | No | Gemini Interactions model for all text/agent calls (defaults to `gemini-3.1-flash-lite`) |
+| `GEMINI_TRANSCRIBE_MODEL` | No | Batch audio transcription fallback model (`POST /api/transcribe`, defaults to `gemini-3.5-transcribe`) |
+| `GEMINI_LIVE_TRANSCRIBE_MODEL` | No | Real-time streaming transcription model (`WS /ws/transcribe`, defaults to `gemini-3.5-transcribe-live`) |
+| `GEMINI_LIVE_MAX_SECONDS` | No | Max continuous live mic session duration in seconds before auto-pause (defaults to `180`) |
+| `GEMINI_LIVE_IDLE_SECONDS` | No | Max seconds of silence before auto-pausing live mic (defaults to `45`) |
 
 ---
 
@@ -42,13 +45,13 @@ pip install -r requirements.txt
 
 # 3. Configure environment variables
 cp .env.example .env
-# Edit .env and set HACKATHON_AI_KEY
+# Edit .env and set GEMINI_API_KEY
 
 # 4. Start the development server
 uvicorn app:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000 in your browser (or verify http://127.0.0.1:8000/health returns `{"status":"ok"}`).
+Open http://127.0.0.1:8000 in your browser (or verify http://127.0.0.1:8000/health returns `{"status":"ok","provider":"gemini","ai_configured":true}`).
 
 ---
 
@@ -126,13 +129,13 @@ If deploying the repo from scratch to a new Qovery environment (or another conta
 2. Select **Build Mode: Dockerfile** (path: `/Dockerfile`).
 3. Set the exposed application port to **`8000`** and configure the HTTP health check on **`GET /health`**.
 4. Add the following environment variables as **Secrets / Environment Variables** in the hosting console:
-   - `HACKATHON_AI_BASE_URL=https://ze800a795-zaa24ca99-gtw.qovery.dev`
-   - `HACKATHON_AI_KEY=<your-team-app-key>`
-5. Deploy and verify `GET /health` returns `{"status":"ok"}`.
+   - `GEMINI_API_KEY=<your-gemini-api-key>`
+   - Optional: `GEMINI_DEFAULT_MODEL=gemini-3.1-flash-lite`, `GEMINI_TRANSCRIBE_MODEL=gemini-3.5-transcribe`
+5. Deploy and verify `GET /health` returns `{"status":"ok","provider":"gemini","ai_configured":true,"default_model":"gemini-3.1-flash-lite","transcribe_model":"gemini-3.5-transcribe"}`.
 
 ---
 
 ## 5. Runtime Notes
 
-- **Persistence:** Session and memory state is stored locally in `state.json` inside the app directory. On container redeploy or restart, `state.json` starts fresh (you can also reset state anytime via `POST /api/reset` or the UI reset button).
-- **Collaborating safely:** Always `git pull --rebase origin main` (or work on a branch + PR) before pushing so you don't overwrite teammate changes. Never commit `.env`, `state.json`, or `data/`.
+- **Persistence:** Per-browser-session state is isolated automatically under `.sessions/<session_id>.json` via the `mo_session_id` cookie (with atomic thread-safe writes; each fresh session seeds from `seed_camille.py` and can be reset anytime via `POST /api/reset` or the UI reset button).
+- **Collaborating safely:** Always `git pull --rebase origin main` (or work on a branch + PR) before pushing so you don't overwrite teammate changes. Never commit `.env`, `state.json`, `.sessions/`, or `data/`.
